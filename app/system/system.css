@@ -9,6 +9,7 @@
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-archivo), 'Archivo', sans-serif;
+  font-feature-settings: 'zero';
 }
 
 /* Logo — fixed, links home */
@@ -85,7 +86,7 @@
   font-size: var(--text-body);
   line-height: var(--leading-body);
   text-wrap: pretty;
-  color: #333;
+  color: var(--slate-700);
 }
 .system-prose > *:last-child {
   margin-bottom: 0;
@@ -106,6 +107,16 @@
   text-wrap: balance;
   margin: 40px 0 12px;
   scroll-margin-top: 32px;
+}
+.system-prose h4 {
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: var(--leading-caption);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 28px 0 8px;
 }
 
 /* Copyable section anchors */
@@ -183,6 +194,7 @@
 }
 .system-prose code {
   font-family: var(--font-mono);
+  font-weight: 500;
   font-size: 0.875em;
   background: #f5f5f5;
   padding: 2px 6px;
@@ -197,6 +209,7 @@
 /* ─── Token labels (type specimens) ──────────────────────── */
 .token-value {
   font-family: var(--font-mono);
+  font-weight: 500;
   font-size: 12px;
   color: #666;
   background: #f5f5f5;
@@ -378,30 +391,29 @@
 }
 
 /* ─── Component preview ──────────────────────────────────── */
-.component-preview {
+.component-preview,
+.dock-demo-stage,
+.card-stack-demo-frame {
   margin: 24px 0 40px;
-  border: 1px solid #e5e7eb;
   border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--slate-950) 6%, transparent),
+    0 1px 2px -1px color-mix(in srgb, var(--slate-950) 8%, transparent),
+    0 2px 4px color-mix(in srgb, var(--slate-950) 6%, transparent);
+}
+
+.component-preview {
+  container-type: inline-size;
   overflow: hidden;
-}
-.component-preview--square {
-  aspect-ratio: 1 / 1;
-  box-sizing: border-box;
-}
-.component-preview--square .component-preview-canvas {
-  height: 100%;
-  min-height: 0;
-  box-sizing: border-box;
 }
 .component-preview-canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 160px;
+  box-sizing: border-box;
+  min-height: 100cqi;
   padding: 40px 24px;
-}
-.component-preview-canvas--light {
-  background: var(--surface);
 }
 .component-preview-canvas--dark {
   background: #1a1a1a;
@@ -429,7 +441,7 @@
 /* Top-aligned, taller canvas so left/downward popovers aren't clipped by the
    card's overflow:hidden. */
 .component-preview-canvas--tall {
-  min-height: 280px;
+  min-height: max(280px, 100cqi);
   align-items: flex-start;
   padding-top: 28px;
 }
@@ -448,11 +460,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  margin: 24px 0 40px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
   overflow: hidden;
-  background: #fcfcfc;
 }
 .dock-demo-scroll {
   height: 100%;
@@ -593,11 +601,8 @@
 .card-stack-demo-frame {
   display: block;
   width: 100%;
-  height: 720px;
-  margin: 24px 0 40px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: var(--surface);
+  aspect-ratio: 1;
+  min-height: 720px;
 }
 
 /* Logo demo: live Lottie mark with a segmented control to swap faces.
@@ -609,53 +614,25 @@
   gap: 16px;
   margin: 40px 0 12px;
 }
-.logo-demo-header h2 {
+.logo-demo-header h3 {
   margin: 0;
 }
 .logo-demo {
-  width: 88px;
-  height: 88px;
+  width: 200px;
+  height: 200px;
 }
 .logo-demo svg {
   display: block;
 }
 
-/* Segmented control — pill track with a sliding active option. */
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  background: rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 999px;
-}
-.segmented-option {
-  appearance: none;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 6px 16px;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  color: #555;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.segmented-option:hover {
-  color: #1a1a1a;
-}
-.segmented-option--active {
-  background: var(--surface);
-  color: #1a1a1a;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+/* ─── Buttons ────────────────────────────────────────────── */
+.ui-button,
+.ui-switch-row label,
+.dock-demo .mx-dock .dockInfoButton,
+.dock-demo .mx-dock .dockComposerField {
+  font-family: var(--font-inter), sans-serif;
 }
 
-/* ─── Buttons ────────────────────────────────────────────── */
 .ui-button-row {
   display: flex;
   flex-wrap: wrap;
@@ -664,11 +641,10 @@
 }
 .ui-button {
   appearance: none;
-  font-family: var(--font-archivo), 'Archivo', sans-serif;
   font-size: var(--text-button);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.2px;
+  letter-spacing: normal;
   padding: 13px 22px;
   border-radius: 40px;
   border: 1px solid transparent;
@@ -698,14 +674,13 @@
 .ui-button--primary:not(:disabled):hover {
   background: #333;
 }
-/* Secondary — hairline outline on white. */
 .ui-button--secondary {
   background: var(--surface);
-  border-color: #e5e7eb;
-  color: #1a1a1a;
+  border-color: var(--hairline);
+  color: var(--foreground);
 }
 .ui-button--secondary:not(:disabled):hover {
-  background: #f5f5f5;
+  background: var(--background-alt);
 }
 /* Ghost — text-only until hovered. */
 .ui-button--ghost {
@@ -716,83 +691,7 @@
   background: #f5f5f5;
 }
 
-/* ─── Inputs ─────────────────────────────────────────────── */
-/* Mirrors the folio dock composer field. */
-.ui-field-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  width: 100%;
-  max-width: 380px;
-}
-.ui-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.ui-field-label {
-  font-size: var(--text-label);
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  color: #666;
-}
-.ui-input {
-  width: 100%;
-  height: 52px;
-  padding: 0 18px;
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  color: #1a1a1a;
-  background: var(--surface);
-  border: 2px solid rgba(0, 0, 0, 0.15);
-  border-radius: 16px;
-  outline: none;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.ui-input::placeholder {
-  color: #999;
-}
-.ui-input:focus {
-  border-color: #1a1a1a;
-  box-shadow: 0 0 0 3px rgba(26, 26, 26, 0.08);
-}
-/* Composer — text field with an embedded, input-gated submit arrow. */
-.ui-composer {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.ui-composer-input {
-  padding-right: 56px;
-}
-.ui-composer-submit {
-  position: absolute;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: #1a1a1a;
-  color: #fff;
-  cursor: pointer;
-  transition:
-    opacity 0.2s ease,
-    background 0.2s ease;
-}
-.ui-composer-submit:not(:disabled):hover {
-  background: #333;
-}
-.ui-composer-submit:disabled {
-  opacity: 0.25;
-  cursor: not-allowed;
-}
-
+/* ─── Settings panel (pattern) ───────────────────────────── */
 /* ─── Switch ─────────────────────────────────────────────── */
 .ui-switch-list {
   display: flex;
@@ -811,9 +710,10 @@
 }
 .ui-switch-row label {
   flex: 1;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
-  color: #1a1a1a;
+  letter-spacing: normal;
+  color: var(--foreground);
   cursor: pointer;
   user-select: none;
 }
@@ -821,85 +721,16 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
-.ui-switch {
-  --track: 51px;
-  --height: 31px;
-  --knob: 27px;
-  --inset: 2px;
-  --stretch: 8px;
-  --travel: calc(var(--track) - var(--knob) - var(--inset) * 2);
-  position: relative;
-  display: inline-block;
-  flex-shrink: 0;
-  width: var(--track);
-  height: var(--height);
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: #e9e9eb;
-  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.25s cubic-bezier(0.3, 1.15, 0.4, 1);
-}
-.ui-switch[aria-checked='true'] {
-  background: var(--accent);
-}
-.ui-switch:focus-visible {
-  outline: 2px solid #1a1a1a;
-  outline-offset: 3px;
-}
-.ui-switch:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.ui-switch-knob {
-  position: absolute;
-  top: var(--inset);
-  left: var(--inset);
-  width: var(--knob);
-  height: var(--knob);
-  border-radius: 999px;
-  background: #fff;
-  box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.15),
-    0 3px 1px rgba(0, 0, 0, 0.06);
-  pointer-events: none;
-  transition:
-    transform 0.25s cubic-bezier(0.3, 1.15, 0.4, 1),
-    width 0.2s cubic-bezier(0.3, 1.15, 0.4, 1),
-    margin-left 0.2s cubic-bezier(0.3, 1.15, 0.4, 1);
-}
-.ui-switch[aria-checked='true'] .ui-switch-knob {
-  transform: translateX(var(--travel));
-}
-.ui-switch:active:not(:disabled) .ui-switch-knob {
-  width: calc(var(--knob) + var(--stretch));
-}
-.ui-switch:active:not(:disabled)[aria-checked='true'] .ui-switch-knob {
-  margin-left: calc(var(--stretch) * -1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-switch,
-  .ui-switch-knob {
-    transition: none;
-  }
-  .ui-switch:active .ui-switch-knob {
-    width: var(--knob);
-    margin-left: 0;
-  }
-}
 
 /* ─── Chat bubbles ───────────────────────────────────────── */
-/* Specimen mirror of folio chat classes in app/(folio)/folio.css. */
 .chat-demo-thread {
   display: flex;
   flex-direction: column;
   gap: 24px;
   width: 100%;
   max-width: 600px;
+  font: 400 var(--text-body) / var(--leading-body) var(--font-inter), sans-serif;
+  letter-spacing: normal;
 }
 .chat-demo-thread p {
   margin: 0;
@@ -948,51 +779,6 @@
   width: 30px;
 }
 
-/* Menu demo: the labeled popover list. The live rail lives in
-   app/blog/minimap.css (imported by Minimap.tsx). */
-.minimap-popover {
-  background: var(--surface);
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  padding: 8px 0;
-  min-width: 200px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  white-space: nowrap;
-}
-.minimap-popover--demo {
-  position: static;
-  left: auto;
-  margin-left: 0;
-}
-/* The demo lives inside .system-prose, whose `a` rule (underline, hover
-   opacity) out-specifies .minimap-link. Restore the real link styling. */
-.minimap-popover--demo .minimap-link {
-  text-decoration: none;
-}
-.minimap-popover--demo .minimap-link:hover {
-  opacity: 1;
-}
-.minimap-link {
-  display: block;
-  padding: 6px 16px;
-  font-size: 13px;
-  color: #666;
-  text-decoration: none;
-  transition: color 0.15s, background 0.15s;
-}
-.minimap-link--sub {
-  padding-left: 28px;
-  font-size: 12px;
-}
-.minimap-link:hover {
-  color: #1a1a1a;
-  background: #f5f5f5;
-}
-.minimap-link--active {
-  color: #1a1a1a;
-  font-weight: 600;
-}
-
 /* ─── Responsive ─────────────────────────────────────────── */
 @media (max-width: 960px) {
   .system-logo {
@@ -1032,6 +818,6 @@
     font-size: calc(14px * var(--family-scale, 1));
   }
   .card-stack-demo-frame {
-    height: 600px;
+    min-height: 600px;
   }
 }

@@ -1,0 +1,39 @@
+{
+  "name": "@mvxmxm/maxos",
+  "version": "0.5.0",
+  "description": "MaxOS components from the MVXMXM design system",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./segmented-controller.css": "./src/segmented-controller.css",
+    "./slider-scale.css": "./src/slider-scale.css",
+    "./slider-general.css": "./src/slider-general.css",
+    "./switch.css": "./src/switch.css",
+    "./kbd.css": "./src/kbd.css",
+    "./llm-loader.css": "./src/llm-loader.css",
+    "./menu.css": "./src/menu.css",
+    "./settings-panel.css": "./src/settings-panel.css"
+  },
+  "files": [
+    "dist",
+    "src/segmented-controller.css",
+    "src/slider-scale.css",
+    "src/slider-general.css",
+    "src/numeric-readout.css",
+    "src/switch.css",
+    "src/kbd.css",
+    "src/llm-loader.css",
+    "src/menu.css",
+    "src/settings-panel.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  }
+}

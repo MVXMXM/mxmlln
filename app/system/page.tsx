@@ -4,14 +4,19 @@ import matter from 'gray-matter';
 import type { Metadata } from 'next';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import type { MDXComponents } from 'mdx/types';
+import { LLMLoader } from '@mvxmxm/maxos';
+import '@mvxmxm/maxos/llm-loader.css';
 import Minimap from '../blog/Minimap';
 import { Families, Type } from './components/TokenSwatch';
 import { Palette } from './components/ColorScale';
 import { ComponentPreview } from './components/ComponentPreview';
 import { AnchorHeading } from './components/AnchorHeading';
-import { LogoDemo, DockDemo, MenuDemo } from './components/ChromeDemos';
-import { ButtonDemo, InputDemo, SwitchDemo } from './components/FormDemos';
+import { LogoDemo, DockDemo, SegmentedControllerDemo, MenuDemo } from './components/ChromeDemos';
+import { ButtonDemo, KbdDemo, SwitchDemo } from './components/FormDemos';
 import { CardStackDemo } from './components/CardStackDemos';
+import { SettingsPanelDemo } from './components/SettingsPanelDemo';
+import { SliderGeneralDemo } from './components/SliderGeneralDemo';
+import { SliderScaleDemo } from './components/SliderScaleDemo';
 import { ChatDemo } from './components/ChatDemos';
 import './system.css';
 
@@ -47,12 +52,17 @@ const mdxComponents: MDXComponents = {
   ComponentPreview,
   LogoDemo,
   DockDemo,
+  SegmentedControllerDemo,
+  SliderScaleDemo,
+  SliderGeneralDemo,
   MenuDemo,
   ButtonDemo,
-  InputDemo,
   SwitchDemo,
+  KbdDemo,
   CardStackDemo,
   ChatDemo,
+  LLMLoader,
+  SettingsPanelDemo,
 };
 
 export default function SystemPage() {
