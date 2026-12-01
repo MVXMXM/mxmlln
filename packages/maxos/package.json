@@ -1,6 +1,6 @@
 {
   "name": "@mvxmxm/maxos",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "MaxOS components from the MVXMXM design system",
   "type": "module",
   "exports": {

@@ -29,6 +29,6 @@ Pass `label`, `items`, `value`, and `onChange` to `Menu`. Each item accepts an o
 
 Compose a settings surface with `SettingsPanel` plus `SettingsPanelSliderRow`, `SettingsPanelDropdownRow`, and `SettingsPanelControlRow`. Dropdown & control rows take a leading `icon`, `label`, and `labelId`. Put `SliderGeneral` or `Switch` in the row children; load `menu.css`, `slider-general.css`, and `switch.css` alongside `settings-panel.css` when those controls are used.
 
-From the portfolio repo, run `npm pack --workspace @mvxmxm/maxos` to build and create a versioned tarball. Install that tarball in another React project with `npm install /path/to/mvxmxm-maxos-0.5.0.tgz`.
+From the portfolio repo, run `npm pack --workspace @mvxmxm/maxos` to build and create a versioned tarball. Install that tarball in another React project with `npm install /path/to/mvxmxm-maxos-0.5.1.tgz`.
 
 The portfolio builds the workspace package before `npm run dev` and `npm run build`. When editing the package during a dev session, run `npm run build --workspace @mvxmxm/maxos -- --watch` in a second terminal.
