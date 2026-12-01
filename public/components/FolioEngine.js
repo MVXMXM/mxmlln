@@ -986,7 +986,12 @@ function openLightbox(media) {
     hint.append(hintKey, hintLabel);
 
     const player = document.createElement('div');
-    player.className = media.kind === 'image' ? 'lightbox-player is-image' : 'lightbox-player';
+    player.className =
+        media.kind === 'image'
+            ? 'lightbox-player is-image'
+            : media.kind === 'video'
+              ? 'lightbox-player is-file-video'
+              : 'lightbox-player';
 
     if (media.kind === 'youtube') {
         const iframe = document.createElement('iframe');
@@ -999,10 +1004,16 @@ function openLightbox(media) {
     } else if (media.kind === 'video') {
         const video = document.createElement('video');
         video.src = media.src;
-        video.controls = true;
+        video.controls = false;
         video.autoplay = true;
+        video.muted = true;
+        video.defaultMuted = true;
+        video.loop = true;
         video.playsInline = true;
+        video.setAttribute('muted', '');
         video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.play()?.catch(() => {});
         player.appendChild(video);
     } else {
         const img = document.createElement('img');

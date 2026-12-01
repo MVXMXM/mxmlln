@@ -972,7 +972,8 @@ input:focus {
 	border: 0;
 }
 
-.lightbox-player.is-image {
+.lightbox-player.is-image,
+.lightbox-player.is-file-video {
 	width: auto;
 	max-width: min(90vw, 1280px);
 	max-height: min(85vh, 1280px);
@@ -980,7 +981,8 @@ input:focus {
 	background: #000;
 }
 
-.lightbox-player.is-image img {
+.lightbox-player.is-image img,
+.lightbox-player.is-file-video video {
 	width: auto;
 	height: auto;
 	max-width: min(90vw, 1280px);
