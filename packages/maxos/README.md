@@ -16,6 +16,7 @@ Pass an accessible `label`, an `items` array of `{ id, label }` objects, the sel
 | `SliderGeneral` | A 0–100 control with relative dragging & a percentage readout | `@mvxmxm/maxos/slider-general.css` |
 | `Switch` | A controlled on/off toggle, or `variant="cycle"` for labeled option cycling | `@mvxmxm/maxos/switch.css` |
 | `Kbd` | An inline key or shortcut, such as `<Kbd>control + shift + M</Kbd>` | `@mvxmxm/maxos/kbd.css` |
+| `Badge` | A status label, such as `<Badge>BETA</Badge>` | `@mvxmxm/maxos/badge.css` |
 | `LLMLoader` | An animated status while an LLM prepares a response | `@mvxmxm/maxos/llm-loader.css` |
 | `Menu` | Selecting an option from a panel with optional icons | `@mvxmxm/maxos/menu.css` |
 | `SettingsPanel` | A composed settings surface with slider, dropdown, & control rows | `@mvxmxm/maxos/settings-panel.css` |

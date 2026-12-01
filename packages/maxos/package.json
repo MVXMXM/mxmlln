@@ -13,6 +13,7 @@
     "./slider-general.css": "./src/slider-general.css",
     "./switch.css": "./src/switch.css",
     "./kbd.css": "./src/kbd.css",
+    "./badge.css": "./src/badge.css",
     "./llm-loader.css": "./src/llm-loader.css",
     "./menu.css": "./src/menu.css",
     "./settings-panel.css": "./src/settings-panel.css"
@@ -25,6 +26,7 @@
     "src/numeric-readout.css",
     "src/switch.css",
     "src/kbd.css",
+    "src/badge.css",
     "src/llm-loader.css",
     "src/menu.css",
     "src/settings-panel.css"
