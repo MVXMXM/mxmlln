@@ -309,6 +309,15 @@ html:has(.folio-page.is-chat-session) body {
   gap: 0;
 }
 
+@media (max-width: 768px) {
+  .folio-focus-column.is-session:not(.is-answered) {
+    top: auto;
+    bottom: 0;
+    margin-bottom: 50dvh;
+    transform: translateX(-50%);
+  }
+}
+
 .folio-focus-column.is-session:not(.is-answered) .folio-user-msg {
   position: absolute;
   left: 0;
