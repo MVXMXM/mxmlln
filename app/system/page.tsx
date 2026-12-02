@@ -4,7 +4,8 @@ import matter from 'gray-matter';
 import type { Metadata } from 'next';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import type { MDXComponents } from 'mdx/types';
-import { LLMLoader } from '@mvxmxm/maxos';
+import { Badge, LLMLoader } from '@mvxmxm/maxos';
+import '@mvxmxm/maxos/badge.css';
 import '@mvxmxm/maxos/llm-loader.css';
 import Minimap from '../blog/Minimap';
 import { Families, Type } from './components/TokenSwatch';
@@ -59,6 +60,7 @@ const mdxComponents: MDXComponents = {
   ButtonDemo,
   SwitchDemo,
   KbdDemo,
+  Badge,
   CardStackDemo,
   ChatDemo,
   LLMLoader,
