@@ -310,10 +310,13 @@ html:has(.folio-page.is-chat-session) body {
 }
 
 @media (max-width: 768px) {
+  /* Sit just above the dock — --folio-dock-bottom tracks the live OSK inset. */
   .folio-focus-column.is-session:not(.is-answered) {
     top: auto;
-    bottom: 0;
-    margin-bottom: 50dvh;
+    bottom: calc(
+      var(--folio-dock-bottom, 0px) + env(safe-area-inset-bottom, 0px) + 24px + 64px + 16px
+    );
+    margin-bottom: 0;
     transform: translateX(-50%);
   }
 }
