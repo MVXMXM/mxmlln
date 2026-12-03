@@ -43,20 +43,22 @@ export function AboutView() {
     if (!root) return
     fanTimeline(root)
 
-    const openLightbox = (
-      window as Window & {
-        openLightbox?: (media: {
-          kind: 'image' | 'video' | 'youtube'
-          src: string
-          title?: string
-          sourceEl?: Element
-        }) => boolean
-      }
-    ).openLightbox
-
+    // FolioEngine sets window.openLightbox after async boot — resolve on click,
+    // not at bind time, or About mounts before the engine and photos stay dead.
     const onPhotoClick = (event: Event) => {
       const photo = event.currentTarget
-      if (!(photo instanceof HTMLImageElement) || !openLightbox) return
+      if (!(photo instanceof HTMLImageElement)) return
+      const openLightbox = (
+        window as Window & {
+          openLightbox?: (media: {
+            kind: 'image' | 'video' | 'youtube'
+            src: string
+            title?: string
+            sourceEl?: Element
+          }) => boolean
+        }
+      ).openLightbox
+      if (!openLightbox) return
       const src = photo.currentSrc || photo.getAttribute('src')
       if (!src) return
       openLightbox({
