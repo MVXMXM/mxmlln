@@ -310,8 +310,8 @@ html:has(.folio-page.is-chat-session) body {
 }
 
 @media (max-width: 768px) {
-  /* Sit just above the dock — --folio-dock-bottom tracks the live OSK inset. */
-  .folio-focus-column.is-session:not(.is-answered) {
+  /* Empty only — loading keeps resting-center so the orbit origin stays put. */
+  .folio-focus-column.is-session:not(.is-answered):not(:has(.is-loading)) {
     top: auto;
     bottom: calc(
       var(--folio-dock-bottom, 0px) + env(safe-area-inset-bottom, 0px) + 24px + 64px + 16px
