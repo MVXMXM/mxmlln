@@ -15,7 +15,14 @@ import { cardsInPile, PILES, pilesPoses } from './layouts/piles'
 import { expandedLayout, ORCH } from './metrics'
 import { createPresenter, type ActorNode } from './presenter'
 import type { Pose } from './types'
-import type { FolioMode, FolioPileName, PileLayoutState } from './types'
+import type {
+  FolioMode,
+  FolioPileName,
+  FolioStageMode,
+  PileLayoutState,
+  StageLifecycleState,
+  TransitionContract,
+} from './types'
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -189,13 +196,66 @@ export function Orchestrator() {
     const rotations = new Map<string, number>()
     const state: PileLayoutState = { expandedPile: null, hoverPile: null }
     let mode: FolioMode = 'piles'
+    let lifecycle: StageLifecycleState = {
+      mode: 'piles',
+      transitionToken: 0,
+      activeIds: cards.map((card) => card.id),
+    }
     const presenter = createPresenter(actors)
     const pileEls = new Map<FolioPileName, HTMLElement>()
     const stackEls = new Map<FolioPileName, HTMLElement>()
 
+    function toStageMode(next: FolioMode): FolioStageMode {
+      if (next === 'orbit') return 'orbitLoading'
+      if (next === 'carousel') return 'carouselResult'
+      return 'piles'
+    }
+
+    function setLifecycle(
+      nextMode: FolioStageMode,
+      updates: Partial<Pick<StageLifecycleState, 'activeIds'>> = {},
+    ) {
+      lifecycle = {
+        ...lifecycle,
+        mode: nextMode,
+        transitionToken: lifecycle.transitionToken + 1,
+        ...updates,
+      }
+    }
+
+    function transitionContract(
+      toMode: FolioStageMode,
+      nextActiveIds: string[],
+      policy: TransitionContract['nonParticipantPolicy'] = 'hide',
+      completionRule: TransitionContract['completionRule'] = 'settled',
+    ): TransitionContract {
+      const previous = new Set(lifecycle.activeIds)
+      const next = new Set(nextActiveIds)
+      const participantIds = [...new Set([...lifecycle.activeIds, ...nextActiveIds])]
+      const enteringIds = nextActiveIds.filter((id) => !previous.has(id))
+      const leavingIds = lifecycle.activeIds.filter((id) => !next.has(id))
+      return {
+        fromMode: lifecycle.mode,
+        toMode,
+        participantIds,
+        enteringIds,
+        leavingIds,
+        nonParticipantPolicy: policy,
+        completionRule,
+        cancelRule: 'token',
+      }
+    }
+
     function setMode(next: FolioMode) {
       mode = next
       document.body.dataset.folioMode = next
+      const stageMode = toStageMode(next)
+      const activeIds =
+        next === 'piles'
+          ? cards.map((card) => card.id)
+          : lifecycle.activeIds
+      const contract = transitionContract(stageMode, activeIds)
+      setLifecycle(contract.toMode, { activeIds })
       if (next === 'piles') paint(true)
     }
 

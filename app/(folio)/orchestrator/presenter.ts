@@ -70,6 +70,15 @@ export function createPresenter(actors: Map<string, ActorNode>) {
   }
 
   return {
+    apply(targets: Map<string, Pose>) {
+      for (const [id, pose] of targets) {
+        const actor = actors.get(id)
+        if (!actor) continue
+        actor.target = pose
+        actor.current = { ...pose }
+        applyPose(actor.el, pose)
+      }
+    },
     setTargets(targets: Map<string, Pose>, options: SetTargetOptions = {}) {
       const snap = options.snap ?? false
       const lerp = options.lerp ?? true
@@ -87,6 +96,15 @@ export function createPresenter(actors: Map<string, ActorNode>) {
         running = true
         raf = requestAnimationFrame(tick)
       }
+    },
+    poseSnapshot(ids?: string[]) {
+      const pick = ids ? new Set(ids) : null
+      const snapshot = new Map<string, Pose>()
+      for (const [id, actor] of actors) {
+        if (pick && !pick.has(id)) continue
+        snapshot.set(id, { ...actor.current })
+      }
+      return snapshot
     },
     dispose() {
       if (raf) cancelAnimationFrame(raf)

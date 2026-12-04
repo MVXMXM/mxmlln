@@ -1,11 +1,17 @@
 import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
-import type { Pose } from './types'
+import type {
+  FolioStageMode,
+  Pose,
+  StageLifecycleState,
+  TransitionContract,
+} from './types'
 import {
   bindFolioVisualViewport,
   folioViewport,
   syncFolioVisualViewport,
 } from '../folio-viewport'
+import { carouselPoses, orbitPoses } from './layouts/chat'
 
 export {
   bindFolioVisualViewport,
@@ -82,6 +88,7 @@ let motionToken = 0
 let restoreStacks: (() => void) | null = null
 let sessionCards: HTMLElement[] = []
 let orbitCards: HTMLElement[] = []
+let lifecycle: StageLifecycleState = { mode: 'piles', transitionToken: 0, activeIds: [] }
 let orbitRing: HTMLElement | null = null
 let orbitFrame = 0
 let orbitSpin = 0
@@ -177,6 +184,45 @@ function selectOrbitCards(cards: HTMLElement[], limit = ORBIT_LOADING_LIMIT) {
     sampled.push(cards[index]!)
   }
   return sampled
+}
+
+function cardIds(cards: HTMLElement[]) {
+  return cards
+    .map((card) => card.dataset.cardId)
+    .filter((id): id is string => Boolean(id))
+}
+
+function setLifecycle(mode: FolioStageMode, activeIds: string[]) {
+  lifecycle = {
+    mode,
+    activeIds,
+    transitionToken: lifecycle.transitionToken + 1,
+  }
+}
+
+function makeTransition(
+  toMode: FolioStageMode,
+  nextActiveIds: string[],
+  nonParticipantPolicy: TransitionContract['nonParticipantPolicy'] = 'hide',
+  completionRule: TransitionContract['completionRule'] = 'duration',
+): TransitionContract {
+  const previous = new Set(lifecycle.activeIds)
+  const next = new Set(nextActiveIds)
+  const participantIds = [...new Set([...lifecycle.activeIds, ...nextActiveIds])]
+  const enteringIds = nextActiveIds.filter((id) => !previous.has(id))
+  const leavingIds = lifecycle.activeIds.filter((id) => !next.has(id))
+  const contract: TransitionContract = {
+    fromMode: lifecycle.mode,
+    toMode,
+    participantIds,
+    enteringIds,
+    leavingIds,
+    nonParticipantPolicy,
+    completionRule,
+    cancelRule: 'token',
+  }
+  setLifecycle(contract.toMode, nextActiveIds)
+  return contract
 }
 
 function orbitStartAngles(cards: HTMLElement[], orbit: HTMLElement[], spin: number) {
@@ -276,33 +322,19 @@ function styleOrbitThumb(card: HTMLElement, size: number, sizeWide: number) {
   card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.12)`
 }
 
-function orbitPose(index: number, total: number, spin: number, metrics: ReturnType<typeof orbitMetrics>) {
-  const angle = (index / total) * Math.PI * 2 + spin - Math.PI / 2
-  const x = metrics.cx + Math.cos(angle) * metrics.rx - metrics.size / 2
-  const y = metrics.cy + Math.sin(angle) * metrics.ry - metrics.size / 2
-  return {
-    x,
-    y,
-    width: metrics.size,
-    height: metrics.size,
-    rotate: ((angle + Math.PI / 2) * 180) / Math.PI,
-    scale: 1,
-    opacity: 1,
-    z: 30,
-  } satisfies Pose
-}
-
 function paintOrbit(spin: number) {
   if (!orbitSlots.length) return
   const metrics = orbitMetrics(orbitSlots.length)
-  const poses = new Map<string, Pose>()
-  orbitSlots.forEach((slot, index) => {
+  const ids = orbitSlots
+    .map((slot) => slot.firstElementChild)
+    .filter((card): card is HTMLElement => card instanceof HTMLElement)
+    .map((card) => card.dataset.cardId)
+    .filter((id): id is string => Boolean(id))
+  const poses = orbitPoses(ids, spin, metrics)
+  orbitSlots.forEach((slot) => {
     const card = slot.firstElementChild
     if (!(card instanceof HTMLElement)) return
     styleOrbitThumb(card, metrics.size, metrics.sizeWide)
-    const id = card.dataset.cardId
-    if (!id) return
-    poses.set(id, orbitPose(index, orbitSlots.length, spin, metrics))
   })
   window.__folioSetChatPoses?.(poses)
 }
@@ -408,6 +440,9 @@ export function enterChatSession(grid: HTMLElement) {
   const inners = cards.flatMap((card) => [...card.querySelectorAll<HTMLElement>('.CardInnerContainer')])
   const saved = savedStyles([...cards, ...inners])
   sessionCards = cards
+  if (!lifecycle.activeIds.length) {
+    setLifecycle('piles', cardIds(sessionCards))
+  }
   document.body.dataset.folioMode = 'orbit'
   window.__folioSetMode?.('orbit')
   for (const card of sessionCards) dehydrateCard(card)
@@ -474,6 +509,8 @@ export function beginFolioSession(grid: HTMLElement) {
     card.style.opacity = '1'
   }
   orbitCards = selectOrbitCards(sessionCards)
+  const orbitActive = cardIds(orbitCards)
+  makeTransition('orbitLoading', orbitActive, 'hide', 'duration')
   const orbitSet = new Set(orbitCards)
   for (const card of sessionCards) {
     if (orbitSet.has(card)) continue
@@ -866,25 +903,15 @@ function arcAvoidingBarrier(from: number, to: number, barrier: number) {
   return Math.abs(short) <= Math.abs(long) ? short : long
 }
 
-function carouselPose(pose: RingPose, angle: number, scale = 1) {
-  const x = pose.cx + Math.cos(angle) * pose.radius - pose.size / 2
-  const y = pose.cy + Math.sin(angle) * pose.radius - pose.size / 2
-  const rotate = angle + Math.PI / 2
-  const align = Math.cos(angle + Math.PI / 2)
-  return {
-    x,
-    y,
-    width: pose.size,
-    height: pose.size,
-    rotate: (rotate * 180) / Math.PI,
-    scale,
-    opacity: 1,
-    z: Math.round(20 + align * 20),
-  } satisfies Pose
-}
-
 function placeOnRing(card: HTMLElement, pose: RingPose, angle: number, scale = 1) {
-  const next = carouselPose(pose, angle, scale)
+  const id = card.dataset.cardId
+  if (!id) return
+  const next = carouselPoses([id], 0, pose, 0, false).get(id)!
+  next.rotate = ((angle + Math.PI / 2) * 180) / Math.PI
+  next.scale = scale
+  next.z = Math.round(20 + Math.cos(angle + Math.PI / 2) * 20)
+  next.x = pose.cx + Math.cos(angle) * pose.radius - pose.size / 2
+  next.y = pose.cy + Math.sin(angle) * pose.radius - pose.size / 2
   card.style.transition = 'none'
   card.style.left = `${next.x}px`
   card.style.top = `${next.y}px`
@@ -903,15 +930,10 @@ function paintCarousel(logical: number, stepperIndex?: number) {
   if (!total) return
   
   const pose: RingPose = { cx, cy, radius, size }
-  const poses = new Map<string, Pose>()
-  cards.forEach((card, index) => {
-    const angle = -Math.PI / 2 + index * step - logical
-    const align = Math.cos(angle + Math.PI / 2)
-    const scale = 0.9 + 0.1 * Math.max(0, align)
-    const id = card.dataset.cardId
-    if (!id) return
-    poses.set(id, carouselPose(pose, angle, scale))
-  })
+  const ids = cards
+    .map((card) => card.dataset.cardId)
+    .filter((id): id is string => Boolean(id))
+  const poses = carouselPoses(ids, logical, pose, step, true)
   window.__folioSetChatPoses?.(poses)
   carousel.offset = logical
   syncCarouselStepper(stepperIndex)
@@ -1436,6 +1458,8 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
     grid.classList.remove('is-result')
     grid.classList.add('is-orbit')
     orbitCards = selectOrbitCards(sessionCards)
+    const orbitActive = cardIds(orbitCards)
+    makeTransition('orbitLoading', orbitActive, 'hide', 'duration')
     mountOrbitRing(grid)
     for (const card of orbitCards) {
       card.style.display = 'block'
@@ -1493,6 +1517,8 @@ export function revealSessionCards(
   disposeCarousel()
   stopOrbit()
   const keep = new Set(chosen.filter((card) => sessionCards.includes(card)))
+  const carouselActive = cardIds([...keep])
+  makeTransition('carouselResult', carouselActive, 'hide', 'duration')
   const orbitCount = Math.max(orbitCards.length, 1)
   const startMetrics = orbitMetrics(orbitCount)
   const startRing: RingPose = {
@@ -1681,6 +1707,9 @@ export function exitChatSession() {
     delete document.body.dataset.folioMode
     window.__folioSetMode?.('piles')
   }
+  const active = cardIds(sessionCards)
+  makeTransition('chatExit', active, 'keep', 'event')
+  makeTransition('piles', active, 'keep', 'event')
   page()?.classList.remove('is-chat-session')
   if (document.querySelector('.CardStackLabelContainer.expanded')) {
     window.collapseExpandedPile?.()
