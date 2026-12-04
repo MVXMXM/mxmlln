@@ -638,9 +638,13 @@ export function Orchestrator() {
 
     window.__folioReady = true
     window.__folioSetMode = setMode
-    window.__folioSetChatPoses = (targets: Map<string, Pose>) => {
-      presenter.setTargets(targets, { snap: true, lerp: false })
+    window.__folioSetChatPoses = (targets, options) => {
+      presenter.setTargets(targets, {
+        snap: options?.snap ?? true,
+        lerp: options?.lerp ?? false,
+      })
     }
+    window.__folioPoseSnapshot = (ids) => presenter.poseSnapshot(ids)
     window.collapseExpandedPile = collapse
     window.mountCardVideo = mountCardVideo
     window.unmountCardVideo = unmountCardVideo
@@ -659,6 +663,7 @@ export function Orchestrator() {
       delete window.collapseExpandedPile
       delete window.__folioSetMode
       delete window.__folioSetChatPoses
+      delete window.__folioPoseSnapshot
     }
   }, [])
 

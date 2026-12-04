@@ -31,7 +31,11 @@ declare global {
     dehydratePileMedia?: (cardStack: Element) => void
     hydratePileMedia?: (cardStack: Element, options?: { frontOnly?: boolean }) => void
     __folioSetMode?: (mode: 'piles' | 'orbit' | 'carousel') => void
-    __folioSetChatPoses?: (targets: Map<string, Pose>) => void
+    __folioSetChatPoses?: (
+      targets: Map<string, Pose>,
+      options?: { snap?: boolean; lerp?: boolean },
+    ) => void
+    __folioPoseSnapshot?: (ids?: string[]) => Map<string, Pose>
   }
 }
 
@@ -490,9 +494,57 @@ function mountOrbitRing(grid: HTMLElement) {
   })
 }
 
+function prepareOrbitActor(card: HTMLElement, size: number, sizeWide: number) {
+  dehydrateCard(card)
+  card.style.boxSizing = 'border-box'
+  card.style.display = 'block'
+  card.style.margin = '0'
+  card.style.minWidth = '0'
+  card.style.alignSelf = 'start'
+  card.style.pointerEvents = 'none'
+  card.style.opacity = '1'
+  card.style.zIndex = '1'
+  card.style.aspectRatio = ''
+  card.style.cursor = ''
+  card.style.transition = 'none'
+  card.style.contentVisibility = 'visible'
+  styleOrbitThumb(card, size, sizeWide)
+  const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
+  if (inner) {
+    inner.style.height = '0%'
+    inner.style.width = '0%'
+    inner.style.opacity = '0'
+  }
+}
+
+function pilePoseInViewport(card: HTMLElement, pose: Pose, originLeft: number, originTop: number): Pose {
+  const stack = card.closest('.CardStack')
+  const stackRect = stack instanceof HTMLElement ? stack.getBoundingClientRect() : null
+  if (!stackRect) {
+    const rect = card.getBoundingClientRect()
+    return {
+      ...pose,
+      x: rect.left - originLeft,
+      y: rect.top - originTop,
+      width: rect.width,
+      height: rect.height,
+      rotate: 0,
+      scale: 1,
+      opacity: 1,
+      z: 30,
+    }
+  }
+  return {
+    ...pose,
+    x: stackRect.left + pose.x - originLeft,
+    y: stackRect.top + pose.y - originTop,
+    opacity: 1,
+    z: 30,
+  }
+}
+
 export function beginFolioSession(grid: HTMLElement) {
   const token = ++motionToken
-  const duration = motion() ? '0.01s' : `${ORBIT_INTRO_MS}ms`
   syncFolioVisualViewport()
   enterChatSession(grid)
   grid.classList.remove('is-result')
@@ -516,34 +568,44 @@ export function beginFolioSession(grid: HTMLElement) {
     if (orbitSet.has(card)) continue
     card.style.display = 'none'
   }
-  const first = new Map(orbitCards.map((card) => [card, card.getBoundingClientRect()]))
-  mountOrbitRing(grid)
-  for (const card of orbitCards) thumbCard(card)
-  // Seed orbit poses before FLIP measurement; otherwise last rects are unstable.
-  paintOrbit(orbitSpin)
 
+  // Capture pile poses in viewport space before reparenting into the orbit ring.
+  const { left: originLeft, top: originTop } = folioViewport()
+  const snapshots = window.__folioPoseSnapshot?.(orbitActive) ?? new Map()
+  const fromPoses = new Map<string, Pose>()
   for (const card of orbitCards) {
-    const start = first.get(card)
-    const last = card.getBoundingClientRect()
-    if (!start || last.width < 2 || start.width < 2) continue
-    const dx = start.left - last.left
-    const dy = start.top - last.top
-    const scale = start.width / last.width
-    card.style.transformOrigin = 'top left'
-    card.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`
+    const id = card.dataset.cardId
+    if (!id) continue
+    const snap = snapshots.get(id)
+    if (!snap) continue
+    fromPoses.set(id, pilePoseInViewport(card, snap, originLeft, originTop))
   }
 
-  window.setTimeout(() => {
+  mountOrbitRing(grid)
+  const metrics = orbitMetrics(orbitCards.length)
+  for (const card of orbitCards) prepareOrbitActor(card, metrics.size, metrics.sizeWide)
+  const toPoses = orbitPoses(orbitActive, orbitSpin, metrics)
+
+  // Presenter owns the handoff — never FLIP to transform:none (that parks cards at the 0×0 slot).
+  if (fromPoses.size) window.__folioSetChatPoses?.(fromPoses, { snap: true, lerp: false })
+  else window.__folioSetChatPoses?.(toPoses, { snap: true, lerp: false })
+
+  const finish = () => {
     if (token !== motionToken) return
-    for (const card of orbitCards) {
-      card.style.transition = `transform ${duration} cubic-bezier(0.22, 1, 0.36, 1)`
-      card.style.transform = 'none'
-    }
-    window.setTimeout(() => {
-      if (token !== motionToken) return
-      runOrbit()
-    }, motion() ? 0 : ORBIT_INTRO_MS)
-  }, 40)
+    runOrbit()
+  }
+
+  if (motion() || !fromPoses.size) {
+    window.__folioSetChatPoses?.(toPoses, { snap: true, lerp: false })
+    finish()
+    return
+  }
+
+  requestAnimationFrame(() => {
+    if (token !== motionToken) return
+    window.__folioSetChatPoses?.(toPoses, { snap: false, lerp: true })
+    window.setTimeout(finish, ORBIT_INTRO_MS)
+  })
 }
 
 function cancelCarouselProgress() {
