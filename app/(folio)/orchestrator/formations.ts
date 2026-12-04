@@ -474,7 +474,12 @@ export function beginFolioSession(grid: HTMLElement) {
     card.style.opacity = '1'
   }
   orbitCards = selectOrbitCards(sessionCards)
-  const first = new Map(sessionCards.map((card) => [card, card.getBoundingClientRect()]))
+  const orbitSet = new Set(orbitCards)
+  for (const card of sessionCards) {
+    if (orbitSet.has(card)) continue
+    card.style.display = 'none'
+  }
+  const first = new Map(orbitCards.map((card) => [card, card.getBoundingClientRect()]))
   mountOrbitRing(grid)
   for (const card of orbitCards) thumbCard(card)
   // Seed orbit poses before FLIP measurement; otherwise last rects are unstable.
