@@ -260,20 +260,6 @@ function orbitPose(index: number, total: number, spin: number, metrics: ReturnTy
   } satisfies Pose
 }
 
-function placeOrbitSlot(
-  slot: HTMLElement,
-  index: number,
-  total: number,
-  spin: number,
-  metrics: ReturnType<typeof orbitMetrics>,
-) {
-  const pose = orbitPose(index, total, spin, metrics)
-  slot.style.width = `${pose.width}px`
-  slot.style.height = `${pose.height}px`
-  slot.style.transformOrigin = 'center center'
-  slot.style.transform = `translate3d(${pose.x}px, ${pose.y}px, 0) rotate(${(pose.rotate * Math.PI) / 180}rad)`
-}
-
 function paintOrbit(spin: number) {
   if (!orbitSlots.length) return
   const metrics = orbitMetrics(orbitSlots.length)
@@ -424,16 +410,16 @@ function mountOrbitRing(grid: HTMLElement) {
   }
   grid.replaceChildren(orbitRing)
   orbitSlots = []
-  const metrics = orbitMetrics(sessionCards.length)
-  sessionCards.forEach((card, index) => {
+  sessionCards.forEach((card) => {
     const slot = document.createElement('div')
     slot.className = 'folio-orbit-slot'
+    slot.style.transform = 'none'
+    slot.style.width = '0'
+    slot.style.height = '0'
     orbitRing!.appendChild(slot)
     orbitSlots.push(slot)
-    placeOrbitSlot(slot, index, sessionCards.length, 0, metrics)
     slot.appendChild(card)
   })
-  return metrics
 }
 
 export function beginFolioSession(grid: HTMLElement) {
