@@ -443,6 +443,8 @@ export function beginFolioSession(grid: HTMLElement) {
   const first = new Map(sessionCards.map((card) => [card, card.getBoundingClientRect()]))
   mountOrbitRing(grid)
   for (const card of sessionCards) thumbCard(card)
+  // Seed orbit poses before FLIP measurement; otherwise last rects are unstable.
+  paintOrbit(orbitSpin)
 
   for (const card of sessionCards) {
     const start = first.get(card)
