@@ -260,6 +260,20 @@ function orbitPose(index: number, total: number, spin: number, metrics: ReturnTy
   } satisfies Pose
 }
 
+function placeOrbitSlot(
+  slot: HTMLElement,
+  index: number,
+  total: number,
+  spin: number,
+  metrics: ReturnType<typeof orbitMetrics>,
+) {
+  const pose = orbitPose(index, total, spin, metrics)
+  slot.style.width = `${pose.width}px`
+  slot.style.height = `${pose.height}px`
+  slot.style.transformOrigin = 'center center'
+  slot.style.transform = `translate3d(${pose.x}px, ${pose.y}px, 0) rotate(${(pose.rotate * Math.PI) / 180}rad)`
+}
+
 function paintOrbit(spin: number) {
   if (!orbitSlots.length) return
   const metrics = orbitMetrics(orbitSlots.length)
@@ -840,6 +854,19 @@ function carouselPose(pose: RingPose, angle: number, scale = 1) {
     opacity: 1,
     z: Math.round(20 + align * 20),
   } satisfies Pose
+}
+
+function placeOnRing(card: HTMLElement, pose: RingPose, angle: number, scale = 1) {
+  const next = carouselPose(pose, angle, scale)
+  card.style.transition = 'none'
+  card.style.left = `${next.x}px`
+  card.style.top = `${next.y}px`
+  card.style.width = `${next.width}px`
+  card.style.height = `${next.height}px`
+  card.style.transformOrigin = 'center center'
+  card.style.transform = `rotate(${(next.rotate * Math.PI) / 180}rad) scale(${next.scale})`
+  card.style.opacity = String(next.opacity)
+  card.style.zIndex = String(next.z)
 }
 
 function paintCarousel(logical: number, stepperIndex?: number) {
