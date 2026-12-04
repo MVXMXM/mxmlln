@@ -174,7 +174,7 @@ export const ORBIT_TRAVEL_MS = 1500
 const ORBIT_REORBIT_CULL_MS = 160
 const ORBIT_REORBIT_MS = 400
 const ORBIT_REORBIT_FOCUS_MS = 280
-const ORBIT_LOADING_LIMIT = 20
+const ORBIT_LOADING_LIMIT = 30
 
 function selectOrbitCards(cards: HTMLElement[], limit = ORBIT_LOADING_LIMIT) {
   if (cards.length <= limit) return [...cards]
@@ -1148,11 +1148,15 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
 
   const onWheel = (event: WheelEvent) => {
     if (!carousel) return
+    // Masonry is pointer-events:none — listen on window so wheel works off-card.
+    if (event.target instanceof Element) {
+      if (event.target.closest('textarea, input, select, [contenteditable="true"]')) return
+    }
     event.preventDefault()
     pauseCarouselAutoplay()
     const { min, max } = carouselBounds()
     const delta = (event.deltaY + event.deltaX) * CAROUSEL_WHEEL_GAIN
-        // Bookends are inert — no rubber, no bounce, no outbound reaction.
+    // Bookends are inert — no rubber, no bounce, no outbound reaction.
     if (
       (carousel.offset >= max - 1e-6 && delta > 0) ||
       (carousel.offset <= min + 1e-6 && delta < 0)
@@ -1160,7 +1164,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
       return
     }
     const now = performance.now()
-        // New interaction once the live window lapses — re-arm even mid-spring so flick-flick isn’t blocked.
+    // New interaction once the live window lapses — re-arm even mid-spring so flick-flick isn’t blocked.
     if (now >= carousel.inputUntil) {
       carousel.gestureOrigin = activeCarouselIndex()
     }
@@ -1244,19 +1248,17 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
     const card = drag.card
     if (!card || !carousel.cards.includes(card)) return
     const index = carousel.cards.indexOf(card)
+    // Pointer capture suppresses the natural click — synthesize one so off-state
+    // taps both slide into focus and open (same path as the focused card).
     if (index !== activeCarouselIndex()) {
-      event.preventDefault()
-      event.stopPropagation()
+      pauseCarouselAutoplay()
       snapCarousel(index)
-      return
     }
-    // Pointer capture suppresses the click FolioEngine listens for.
     event.preventDefault()
     event.stopPropagation()
     card.click()
   }
 
-    // Unfocused cards only scroll into focus; actions stay on the focused card.
   const onClickCapture = (event: MouseEvent) => {
     if (!carousel) return
     if (!(event.target instanceof Element)) return
@@ -1264,8 +1266,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
     if (!card || !carousel.cards.includes(card)) return
     const index = carousel.cards.indexOf(card)
     if (index === activeCarouselIndex()) return
-    event.preventDefault()
-    event.stopPropagation()
+    // Bring off-state cards into focus; leave the event alone so openCard still runs.
     pauseCarouselAutoplay()
     snapCarousel(index)
   }
@@ -1287,7 +1288,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
     syncCarouselStepperPos()
   }
 
-  grid.addEventListener('wheel', onWheel, { passive: false })
+  window.addEventListener('wheel', onWheel, { passive: false })
   grid.addEventListener('pointerdown', onPointerDown, { passive: false })
   grid.addEventListener('pointermove', onPointerMove)
   grid.addEventListener('pointerup', endDrag)
@@ -1320,7 +1321,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
         card.style.filter = 'none'
         card.style.opacity = '1'
       }
-      grid.removeEventListener('wheel', onWheel)
+      window.removeEventListener('wheel', onWheel)
       grid.removeEventListener('pointerdown', onPointerDown)
       grid.removeEventListener('pointermove', onPointerMove)
       grid.removeEventListener('pointerup', endDrag)
