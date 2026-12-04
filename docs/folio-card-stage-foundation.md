@@ -6,9 +6,9 @@ Reference plan for the homepage card system and chat recommend path. Meant to sp
 
 ## Workstreams
 
-1. Add `content/folio` catalog (stage + retrieval fields); migrate off HTML + `folio-meta` + `folio-card-map` as source of truth — **done:** [`content/folio/catalog.ts`](../content/folio/catalog.ts) (work + writing records); [`content/folio-card-map.ts`](../content/folio-card-map.ts) re-exports `targetForCardUrl` from the catalog. Writing MDX lives in [`content/folio/writing/`](../content/folio/writing/). `folio-meta.ts` / `portfolio.html` still drive runtime prompts & markup until later steps.
+1. Add `content/folio` catalog (stage + retrieval fields); migrate off HTML + `folio-meta` + `folio-card-map` as source of truth — **done:** [`content/folio/catalog.ts`](../content/folio/catalog.ts) (work + writing records); [`content/folio-card-map.ts`](../content/folio-card-map.ts) re-exports `targetForCardUrl` from the catalog. Writing MDX lives in [`content/folio/writing/`](../content/folio/writing/).
 2. Build **Orchestrator** in [`app/(folio)/orchestrator/`](../app/(folio)/orchestrator/) (not WebGL): intents → poses → rAF presenter → actors — **done for piles:** viewport scale `1`; piles cutover on `/` via `folioPileCards()` (filter by `pile` tag, catalog order; no curated subset); FolioEngine no longer boots the homepage.
-3. Port orbit + carousel onto Orchestrator; wire HomeDock by card id — **in progress:** formations live in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts); HomeDock resolves answers by catalog id (`data-card-id`); piles presenter yields during chat modes. Still: retire FolioEngine / pile HTML; fold formation rAF into the shared presenter.
+3. Port orbit + carousel onto Orchestrator; wire HomeDock by card id — **in progress:** formations live in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts); HomeDock resolves answers by catalog id (`data-card-id`); piles presenter yields during chat modes; chat formation paint now routes through the shared presenter. Still: retire formation reparenting when the one-stage layout rewrite lands.
 4. Add `/api/folio/system1` (Decisions) + `/api/folio/system2` (Responses blurb); remove `/api/openai/meta` and legacy request/response shapes
 5. Add field, about, and **`read`** as Orchestrator modes; compose `/blog/[slug]` onto the folio shell
 
@@ -16,13 +16,13 @@ Reference plan for the homepage card system and chat recommend path. Meant to sp
 
 The new homepage is already formation-oriented in *behavior*:
 
-- Default: piles via [`public/components/FolioEngine.js`](../public/components/FolioEngine.js)
-- Chat loading: same `.Card` nodes are reparented into an orbit in [`app/(folio)/reveal-card.ts`](../app/(folio)/reveal-card.ts) (`beginFolioSession` / `mountOrbitRing`)
+- Default: piles via [`app/(folio)/orchestrator/runtime.tsx`](../app/(folio)/orchestrator/runtime.tsx)
+- Chat loading: same `.Card` nodes are reparented into an orbit in [`app/(folio)/orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts) (`beginFolioSession` / `mountOrbitRing`)
 - Chat answer: those nodes reorganize into a carousel (`revealSessionCards`)
 - About: React chrome in [`app/(folio)/AboutView.tsx`](../app/(folio)/AboutView.tsx) beside the same deck
 - Dock drives mode transitions from [`app/(folio)/HomeDock.tsx`](../app/(folio)/HomeDock.tsx)
 
-But the *foundation* is still inverted: card identity lives in injected HTML ([`FolioMarkup`](../app/(folio)/FolioMarkup.tsx) → [`content/folio/portfolio.html`](../content/folio/portfolio.html)), stack layout owns the DOM, and every other mode kidnaps nodes and fights with saved inline styles. That scales poorly to field / timeline / future formations.
+But the *foundation* is still partially inverted: formations still reparent the same card actors between orbit and carousel, and mode transitions rely on style save/restore. That scales poorly to field / timeline / future formations.
 
 Chat is equally split today (legacy names we are replacing):
 
@@ -34,13 +34,13 @@ Chat is equally split today (legacy names we are replacing):
 ```mermaid
 flowchart LR
   subgraph today [Today legacy]
-    HTML[portfolio.html Cards]
-    Engine[FolioEngine piles]
-    Reveal[reveal-card orbit and carousel]
+    CatalogDOM[catalog-driven DOM cards]
+    Orchestrator[orchestrator piles]
+    Reveal[formations orbit and carousel]
     Prompt[folio-meta prompt wall]
     LegacyRoute["/api/openai/meta"]
-    HTML --> Engine
-    HTML --> Reveal
+    CatalogDOM --> Orchestrator
+    CatalogDOM --> Reveal
     Prompt --> LegacyRoute
     LegacyRoute --> Reveal
   end
@@ -178,11 +178,11 @@ Once selection is by `cardIds` and the URL bridge is gone, strip this migration 
 - **`FolioCard.urls`** — per-card alias arrays (and the field on the type). Chat stops round-tripping URLs; media/href/slug cover real links.
 - **`byUrl` map**, **`normUrl`**, **`folioCardForUrl`** — only exist to resolve those aliases.
 - **`cardIdsForAnswer`**, **`cardsForAnswer`** in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts) — URL → id client bridge; HomeDock should pass System 1 ids straight into `revealSessionCardIds`.
-- **`PILE_ONLY_URLS`** — **removed.** Unique pieces from [`public/illo.html`](../public/illo.html) / [`public/id.html`](../public/id.html) are normal catalog records (archive assets live under `public/assets/img` & `public/assets/id` like other work). System 1 should never answer with the old collection page URLs; pick card ids instead.
+- **`PILE_ONLY_URLS`** — **removed.** Unique pieces from former collection pages are normal catalog records (archive assets live under `public/assets/img` & `public/assets/id` like other work). System 1 should never answer with the old collection page URLs; pick card ids instead.
 - **`FolioTarget`** type — legacy scrape shape (`pile` / `title` / `badge`).
 - **`targetForCardUrl`** — URL → `FolioTarget` bridge.
 
-Also delete the shim file [`content/folio-card-map.ts`](../content/folio-card-map.ts) (re-exports of the above) and [`app/(folio)/reveal-card.ts`](../app/(folio)/reveal-card.ts) (re-export shim to formations) once nothing imports them.
+Also delete the shim file [`content/folio-card-map.ts`](../content/folio-card-map.ts) (re-exports of the above) once nothing imports it.
 
 **Keep:** `FOLIO_CARDS`, counts, `getFolioCard`, `folioCardForSlug`, `folioCatalogCompact`, and stage/retrieval fields (`id`, `pile`, `media`, `action`, `href`, `slug`, `header`, `description`).
 
@@ -195,8 +195,8 @@ Also delete the shim file [`content/folio-card-map.ts`](../content/folio-card-ma
 
 ## What this deliberately abandons
 
-- HTML as card source of truth (`dangerouslySetInnerHTML` folio body)
-- FolioEngine as the long-term layout owner
+- HTML as card source of truth
+- mode-specific ad hoc style writers
 - Mode-specific DOM reparenting + style save/restore as the transition model
 - A separate infinite-field page that bypasses Next
 - `/api/openai/meta`, `defineProblem`, double-encoded `AiResponse`, and the hand-maintained `folio-meta` case-study wall + URL scrape as the chat → card bridge
@@ -242,4 +242,4 @@ Do not block chat on field/about/read layouts. Do not build the stage before the
 3. Add **`/api/folio/system1`** + **`/api/folio/system2`**; point chat at them; remove `/api/openai/meta` and `folio-meta.ts`.
 4. Then add **read**, **field**, and **about** without new card systems.
 
-Leave `public/components/FolioEngine.js` as a temporary adapter until piles parity lands on the Orchestrator.
+`public/components/FolioEngine.js` remains only for legacy/non-homepage artifacts while they are still present.

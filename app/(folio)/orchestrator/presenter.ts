@@ -7,6 +7,11 @@ export type ActorNode = {
   target: Pose
 }
 
+type SetTargetOptions = {
+  snap?: boolean
+  lerp?: boolean
+}
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 function mixPose(from: Pose, to: Pose, t: number): Pose {
@@ -65,17 +70,19 @@ export function createPresenter(actors: Map<string, ActorNode>) {
   }
 
   return {
-    setTargets(targets: Map<string, Pose>, snap = false) {
+    setTargets(targets: Map<string, Pose>, options: SetTargetOptions = {}) {
+      const snap = options.snap ?? false
+      const lerp = options.lerp ?? true
       for (const [id, pose] of targets) {
         const actor = actors.get(id)
         if (!actor) continue
         actor.target = pose
-        if (snap) {
+        if (snap || !lerp) {
           actor.current = { ...pose }
           applyPose(actor.el, pose)
         }
       }
-      if (snap) return
+      if (snap || !lerp) return
       if (!running) {
         running = true
         raf = requestAnimationFrame(tick)

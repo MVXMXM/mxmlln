@@ -1,5 +1,6 @@
 import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
+import type { Pose } from './types'
 import {
   bindFolioVisualViewport,
   folioViewport,
@@ -24,6 +25,7 @@ declare global {
     dehydratePileMedia?: (cardStack: Element) => void
     hydratePileMedia?: (cardStack: Element, options?: { frontOnly?: boolean }) => void
     __folioSetMode?: (mode: 'piles' | 'orbit' | 'carousel') => void
+    __folioSetChatPoses?: (targets: Map<string, Pose>) => void
   }
 }
 
@@ -242,24 +244,35 @@ function styleOrbitThumb(card: HTMLElement, size: number, sizeWide: number) {
   card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.12)`
 }
 
-function placeOrbitSlot(slot: HTMLElement, index: number, total: number, spin: number, metrics: ReturnType<typeof orbitMetrics>) {
+function orbitPose(index: number, total: number, spin: number, metrics: ReturnType<typeof orbitMetrics>) {
   const angle = (index / total) * Math.PI * 2 + spin - Math.PI / 2
   const x = metrics.cx + Math.cos(angle) * metrics.rx - metrics.size / 2
   const y = metrics.cy + Math.sin(angle) * metrics.ry - metrics.size / 2
-  
-  const rotate = angle + Math.PI / 2
-  slot.style.width = `${metrics.size}px`
-  slot.style.height = `${metrics.size}px`
-  slot.style.transformOrigin = 'center center'
-  slot.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${rotate}rad)`
-  const card = slot.firstElementChild
-  if (card instanceof HTMLElement) styleOrbitThumb(card, metrics.size, metrics.sizeWide)
+  return {
+    x,
+    y,
+    width: metrics.size,
+    height: metrics.size,
+    rotate: ((angle + Math.PI / 2) * 180) / Math.PI,
+    scale: 1,
+    opacity: 1,
+    z: 30,
+  } satisfies Pose
 }
 
 function paintOrbit(spin: number) {
   if (!orbitSlots.length) return
   const metrics = orbitMetrics(orbitSlots.length)
-  orbitSlots.forEach((slot, index) => placeOrbitSlot(slot, index, orbitSlots.length, spin, metrics))
+  const poses = new Map<string, Pose>()
+  orbitSlots.forEach((slot, index) => {
+    const card = slot.firstElementChild
+    if (!(card instanceof HTMLElement)) return
+    styleOrbitThumb(card, metrics.size, metrics.sizeWide)
+    const id = card.dataset.cardId
+    if (!id) return
+    poses.set(id, orbitPose(index, orbitSlots.length, spin, metrics))
+  })
+  window.__folioSetChatPoses?.(poses)
 }
 
 function runOrbit() {
@@ -812,24 +825,21 @@ function arcAvoidingBarrier(from: number, to: number, barrier: number) {
   return Math.abs(short) <= Math.abs(long) ? short : long
 }
 
-function placeOnRing(
-  card: HTMLElement,
-  pose: RingPose,
-  angle: number,
-  scale = 1,
-) {
+function carouselPose(pose: RingPose, angle: number, scale = 1) {
   const x = pose.cx + Math.cos(angle) * pose.radius - pose.size / 2
   const y = pose.cy + Math.sin(angle) * pose.radius - pose.size / 2
   const rotate = angle + Math.PI / 2
   const align = Math.cos(angle + Math.PI / 2)
-  card.style.transition = 'none'
-  card.style.left = `${x}px`
-  card.style.top = `${y}px`
-  card.style.width = `${pose.size}px`
-  card.style.height = `${pose.size}px`
-  card.style.transformOrigin = 'center center'
-  card.style.transform = `rotate(${rotate}rad) scale(${scale})`
-  card.style.zIndex = String(Math.round(20 + align * 20))
+  return {
+    x,
+    y,
+    width: pose.size,
+    height: pose.size,
+    rotate: (rotate * 180) / Math.PI,
+    scale,
+    opacity: 1,
+    z: Math.round(20 + align * 20),
+  } satisfies Pose
 }
 
 function paintCarousel(logical: number, stepperIndex?: number) {
@@ -839,14 +849,16 @@ function paintCarousel(logical: number, stepperIndex?: number) {
   if (!total) return
   
   const pose: RingPose = { cx, cy, radius, size }
+  const poses = new Map<string, Pose>()
   cards.forEach((card, index) => {
     const angle = -Math.PI / 2 + index * step - logical
     const align = Math.cos(angle + Math.PI / 2)
     const scale = 0.9 + 0.1 * Math.max(0, align)
-    placeOnRing(card, pose, angle, scale)
-    card.style.opacity = '1'
-    card.style.filter = 'none'
+    const id = card.dataset.cardId
+    if (!id) return
+    poses.set(id, carouselPose(pose, angle, scale))
   })
+  window.__folioSetChatPoses?.(poses)
   carousel.offset = logical
   syncCarouselStepper(stepperIndex)
 }
@@ -1333,7 +1345,6 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
       const to = toAngles[i]!
       return card === focusCard ? angleDelta(from, to) : arcAvoidingBarrier(from, to, barrier)
     })
-    const cullSet = new Set(culls)
     const cullRamp = ORBIT_REORBIT_MS / Math.max(ORBIT_REORBIT_CULL_MS, 1)
     await animateMs(motion() ? 0 : ORBIT_REORBIT_MS, token, (t) => {
       const radius = lerp(resultRing.radius, startRing.radius, t)

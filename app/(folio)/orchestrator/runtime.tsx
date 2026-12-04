@@ -14,6 +14,7 @@ import {
 import { cardsInPile, PILES, pilesPoses } from './layouts/piles'
 import { expandedLayout, ORCH } from './metrics'
 import { createPresenter, type ActorNode } from './presenter'
+import type { Pose } from './types'
 import type { FolioMode, FolioPileName, PileLayoutState } from './types'
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
@@ -370,7 +371,7 @@ export function Orchestrator() {
     function paint(snap = false) {
       if (mode !== 'piles') return
       const viewportWidth = window.innerWidth
-      presenter.setTargets(pilesPoses(cards, state, rotations, viewportWidth), snap)
+      presenter.setTargets(pilesPoses(cards, state, rotations, viewportWidth), { snap })
       for (const pile of PILES) {
         const label = pileEls.get(pile)
         const stack = stackEls.get(pile)
@@ -576,10 +577,13 @@ export function Orchestrator() {
 
     window.__folioReady = true
     window.__folioSetMode = setMode
+    window.__folioSetChatPoses = (targets: Map<string, Pose>) => {
+      presenter.setTargets(targets, { snap: true, lerp: false })
+    }
     window.collapseExpandedPile = collapse
     window.mountCardVideo = mountCardVideo
     window.unmountCardVideo = unmountCardVideo
-    window.hydratePileMedia = (pile, _opts) => hydratePileMedia(pile)
+    window.hydratePileMedia = (pile) => hydratePileMedia(pile)
     window.dehydratePileMedia = dehydratePileMedia
 
     const grid = 16
@@ -593,6 +597,7 @@ export function Orchestrator() {
       root.replaceChildren()
       delete window.collapseExpandedPile
       delete window.__folioSetMode
+      delete window.__folioSetChatPoses
     }
   }, [])
 

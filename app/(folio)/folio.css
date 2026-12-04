@@ -54,7 +54,7 @@ html:has(.folio-page.is-chat-session) body {
   max-width: none;
 }
 
-/* Also inlined in content/folio/portfolio.html for first paint. */
+/* Keep this with the stage runtime's first-paint background treatment. */
 .folio-page .bottomFade,
 .folio-page .topFade {
   display: none;
