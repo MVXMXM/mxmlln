@@ -1,0 +1,239 @@
+import type { FolioCard } from '@/content/folio/catalog'
+import { ORCH } from './metrics'
+
+const isSafariVideo = /^((?!chrome|android).)*safari/i.test(
+  typeof navigator === 'undefined' ? '' : navigator.userAgent,
+)
+
+function mediaUrl(path: string | undefined) {
+  if (!path) return ''
+  if (path.startsWith('http') || path.startsWith('/')) return path
+  return `/${path}`
+}
+
+function posterFor(card: FolioCard) {
+  if (card.media.kind === 'video') return card.media.poster ?? card.media.src
+  return card.media.src
+}
+
+function posterSrcForVideo(videoSrc: string) {
+  return videoSrc.replace(/\.webm$/i, '.poster.webp')
+}
+
+function resolvedVideoSrc(videoSrc: string) {
+  const src = mediaUrl(videoSrc)
+  return isSafariVideo ? src.replace(/\.webm$/i, '.mp4') : src
+}
+
+function actionId(card: FolioCard) {
+  if (card.action === 'play') return 'cardPlay'
+  if (card.action === 'link' || card.action === 'read') return 'cardLinkOut'
+  return 'cardZoom'
+}
+
+export function applyCardPoster(card: HTMLElement, videoSrc?: string) {
+  const poster =
+    card.dataset.poster ||
+    (videoSrc ? posterSrcForVideo(videoSrc) : undefined) ||
+    card.dataset.src
+  const src = mediaUrl(poster)
+  if (!src) return
+  card.style.backgroundImage = `url('${src}')`
+  card.style.backgroundSize = 'cover'
+  card.style.backgroundPosition = 'center'
+  card.style.overflow = 'hidden'
+  card.style.position = card.style.position || 'absolute'
+}
+
+export function createCardElement(card: FolioCard) {
+  const el = document.createElement('div')
+  el.className = card.action === 'read' ? 'Card card-blog-link' : 'Card'
+  el.dataset.cardId = card.id
+  el.id = actionId(card)
+
+  if (card.media.kind === 'video') {
+    el.dataset.videoSrc = card.media.src.replace(/^\//, '')
+    const poster = (card.media.poster ?? posterSrcForVideo(card.media.src)).replace(/^\//, '')
+    el.dataset.src = poster
+    el.dataset.poster = poster
+  } else {
+    el.dataset.src = card.media.src.replace(/^\//, '')
+  }
+  if (card.href) el.dataset.href = card.href
+
+  el.style.boxSizing = 'border-box'
+  el.style.borderRadius = `${ORCH.radius}px`
+  el.style.border = `${ORCH.border}px solid #ffffff`
+  el.style.backgroundColor = '#314158'
+  el.style.backgroundSize = 'cover'
+  el.style.backgroundPosition = 'center'
+  el.style.overflow = 'hidden'
+  el.style.pointerEvents = 'none'
+  el.style.boxShadow = '0 4px 12px oklch(0.25 0.04 260 / 0.12)'
+
+  const poster = posterFor(card)
+  if (poster) el.style.backgroundImage = `url('${mediaUrl(poster)}')`
+
+  const inner = document.createElement('div')
+  inner.className = 'CardInnerContainer'
+  Object.assign(inner.style, {
+    zIndex: '200',
+    position: 'relative',
+    height: '0%',
+    width: '0%',
+    opacity: '0',
+    display: 'flex',
+    alignContent: 'flex-end',
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
+    backgroundImage:
+      'linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0), rgba(0,0,0,0.5))',
+    transition: 'all 0.5s ease',
+  })
+
+  const content = document.createElement('div')
+  content.className = 'CardContent'
+  Object.assign(content.style, {
+    alignSelf: 'flex-end',
+    display: 'flex',
+    flexDirection: 'column',
+    maxHeight: '175px',
+    margin: '30px',
+  })
+
+  const badge = document.createElement('div')
+  badge.className = 'CardBadge'
+  Object.assign(badge.style, {
+    alignSelf: 'flex-start',
+    display: 'flex',
+    height: '15px',
+    padding: '10px',
+    marginBottom: '10px',
+    borderRadius: '10px',
+    color: '#FFFFFF',
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  })
+  const badgeText = document.createElement('div')
+  badgeText.className = 'BadgeText'
+  Object.assign(badgeText.style, {
+    paddingLeft: '2px',
+    fontFamily: 'Archivo',
+    fontWeight: '600',
+    letterSpacing: '2px',
+    fontSize: '14px',
+  })
+  badgeText.textContent = card.badge
+  badge.append(badgeText)
+
+  const title = document.createElement('div')
+  title.className = 'CardTitle'
+  Object.assign(title.style, {
+    color: '#FFFFFF',
+    fontFamily: 'Archivo',
+    fontWeight: '800',
+    fontSize: '32px',
+    textShadow: '0px 3px 10px rgba(0, 0, 0, 0.25)',
+    textAlign: 'left',
+  })
+  title.textContent = card.title
+
+  content.append(badge, title)
+  inner.append(content)
+  el.append(inner)
+  return el
+}
+
+function ensureCardCursorHit(card: HTMLElement) {
+  if (card.querySelector(':scope > .card-cursor-hit')) return
+  const hit = document.createElement('div')
+  hit.className = 'card-cursor-hit'
+  hit.style.cssText = 'position:absolute;inset:0;z-index:250;background:transparent;'
+  card.appendChild(hit)
+}
+
+export function mountCardVideo(card: HTMLElement) {
+  const videoSrc = card.dataset.videoSrc
+  if (!videoSrc) return
+  if (card.querySelector('.card-media-wrap video.card-media, :scope > video.card-media')) {
+    ensureCardCursorHit(card)
+    return
+  }
+
+  applyCardPoster(card, videoSrc)
+
+  const wrap = document.createElement('div')
+  wrap.className = 'card-media-wrap'
+  wrap.style.cssText = `
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translateZ(0);
+    isolation: isolate;
+  `
+
+  const video = document.createElement('video')
+  video.className = 'card-media'
+  video.style.cssText = `
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateZ(0);
+  `
+  video.muted = true
+  video.defaultMuted = true
+  video.autoplay = true
+  video.loop = true
+  video.playsInline = true
+  video.controls = false
+  video.preload = 'auto'
+  video.setAttribute('muted', '')
+  video.setAttribute('playsinline', '')
+  video.setAttribute('webkit-playsinline', '')
+  video.src = resolvedVideoSrc(videoSrc)
+
+  const reveal = () => {
+    video.style.opacity = '0.999'
+  }
+  video.addEventListener('playing', reveal, { once: true })
+
+  wrap.appendChild(video)
+  card.appendChild(wrap)
+  ensureCardCursorHit(card)
+  void video.play().then(reveal).catch(() => {
+    unmountCardVideo(card)
+  })
+}
+
+export function unmountCardVideo(card: HTMLElement) {
+  const wrap = card.querySelector(':scope > .card-media-wrap')
+  const video =
+    wrap?.querySelector('video.card-media') ||
+    card.querySelector(':scope > video.card-media')
+  if (video instanceof HTMLVideoElement) {
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+  }
+  wrap?.remove()
+  if (video && !wrap) video.remove()
+  card.querySelector(':scope > .card-cursor-hit')?.remove()
+  if (card.dataset.videoSrc) applyCardPoster(card, card.dataset.videoSrc)
+}
+
+export function hydrateStackMedia(stack: Element) {
+  stack.querySelectorAll<HTMLElement>('.Card').forEach((card) => {
+    if (card.dataset.videoSrc) {
+      mountCardVideo(card)
+      return
+    }
+    if (card.dataset.src) applyCardPoster(card)
+  })
+}
+
+export function dehydrateStackMedia(stack: Element) {
+  stack.querySelectorAll<HTMLElement>('.Card[data-video-src]').forEach(unmountCardVideo)
+}

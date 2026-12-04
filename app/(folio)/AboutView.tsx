@@ -21,19 +21,43 @@ export function AboutView() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
+    let disposed = false
+    let detach: (() => void) | undefined
+    let timer = 0
+
+    const attach = (stacksEl: HTMLElement) => {
+      if (disposed || detach) return
+      const stage = document.createElement('div')
+      stage.className = 'folio-stage'
+      const aboutSlot = document.createElement('div')
+      aboutSlot.className = 'folio-about-slot'
+      stacksEl.before(stage)
+      stage.append(stacksEl, aboutSlot)
+      setSlot(aboutSlot)
+      detach = () => {
+        stage.before(stacksEl)
+        stage.remove()
+        setSlot(null)
+      }
+    }
+
     const stacks = document.querySelector('.AllStacks')
-    if (!(stacks instanceof HTMLElement) || !stacks.parentElement) return
-    const stage = document.createElement('div')
-    stage.className = 'folio-stage'
-    const mount = document.createElement('div')
-    mount.className = 'folio-about-slot'
-    stacks.before(stage)
-    stage.append(stacks, mount)
-    setSlot(mount)
+    if (stacks instanceof HTMLElement && stacks.parentElement) {
+      attach(stacks)
+    } else {
+      timer = window.setInterval(() => {
+        const next = document.querySelector('.AllStacks')
+        if (!(next instanceof HTMLElement) || !next.parentElement) return
+        window.clearInterval(timer)
+        timer = 0
+        attach(next)
+      }, 50)
+    }
+
     return () => {
-      stage.before(stacks)
-      stage.remove()
-      setSlot(null)
+      disposed = true
+      if (timer) window.clearInterval(timer)
+      detach?.()
     }
   }, [])
 
@@ -43,20 +67,22 @@ export function AboutView() {
     if (!root) return
     fanTimeline(root)
 
-    const openLightbox = (
-      window as Window & {
-        openLightbox?: (media: {
-          kind: 'image' | 'video' | 'youtube'
-          src: string
-          title?: string
-          sourceEl?: Element
-        }) => boolean
-      }
-    ).openLightbox
-
+    // openLightbox is installed after FolioScripts boots — resolve on click,
+    // not at bind time, or About can mount first and photos stay dead.
     const onPhotoClick = (event: Event) => {
       const photo = event.currentTarget
-      if (!(photo instanceof HTMLImageElement) || !openLightbox) return
+      if (!(photo instanceof HTMLImageElement)) return
+      const openLightbox = (
+        window as Window & {
+          openLightbox?: (media: {
+            kind: 'image' | 'video' | 'youtube'
+            src: string
+            title?: string
+            sourceEl?: Element
+          }) => boolean
+        }
+      ).openLightbox
+      if (!openLightbox) return
       const src = photo.currentSrc || photo.getAttribute('src')
       if (!src) return
       openLightbox({

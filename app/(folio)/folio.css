@@ -654,6 +654,17 @@ html:has(.folio-page.is-chat-session) body {
   }
 }
 
+/* Desktop-only wrap after "with"; mobile stays one run. */
+.folio-page .Title .titleBreak {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .folio-page .Title .titleBreak {
+    display: unset;
+  }
+}
+
 .folio-page.is-chat-session .TitleBlock3 {
   animation: folio-header-out 0.55s ease forwards;
   pointer-events: none;

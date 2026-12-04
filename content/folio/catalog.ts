@@ -17,6 +17,8 @@ export type FolioCard = {
   href?: string
   /** Writing post slug; pairs with action `read` → `/blog/[slug]`. */
   slug?: string
+  /** Homepage pile order; omit = not in default stacks. */
+  stackOrder?: number
   /** Chat / Decisions compact header. */
   header: string
   /** Short retrieval blurb for System 1 / System 2. */
@@ -29,6 +31,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "tokyoiter-cover-animation",
     pile: "animating",
+    stackOrder: 1,
     title: "Cover animation",
     badge: "Tokyoiter",
     media: { kind: 'video', src: "/assets/img/Ramen.webm", poster: "/assets/img/Ramen.poster.webp" },
@@ -41,6 +44,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "milan-records-ryuichi-sakamoto-music-video",
     pile: "animating",
+    stackOrder: 2,
     title: "Ryuichi Sakamoto music video",
     badge: "Milan Records",
     media: { kind: 'video', src: "/assets/AndataFill.webm", poster: "/assets/AndataFill.poster.webp" },
@@ -53,6 +57,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "consequence-ft-royce-da-5-9-cover",
     pile: "animating",
+    stackOrder: 3,
     title: "Consequence ft. Royce Da 5'9\" cover",
     badge: "Consequence",
     media: { kind: 'video', src: "/assets/img/ConsABN.webm", poster: "/assets/img/ConsABN.poster.webp" },
@@ -64,6 +69,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "saud-ft-king-los-visualizer",
     pile: "animating",
+    stackOrder: 4,
     title: "SAÜD ft. King Los visualizer",
     badge: "Saüd",
     media: { kind: 'video', src: "/assets/img/Saud.webm", poster: "/assets/img/Saud.poster.webp" },
@@ -76,6 +82,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "giphy-various-gif-commissions",
     pile: "animating",
+    stackOrder: 5,
     title: "Various GIF commissions",
     badge: "Giphy",
     media: { kind: 'video', src: "/assets/img/Bangkok.webm", poster: "/assets/img/Bangkok.poster.webp" },
@@ -88,6 +95,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "ace-hotel-artist-in-residence-commission",
     pile: "animating",
+    stackOrder: 6,
     title: "Artist-in-residence commission",
     badge: "Ace Hotel",
     media: { kind: 'video', src: "/assets/img/Ace.webm", poster: "/assets/img/Ace.poster.webp" },
@@ -100,6 +108,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "8tracks-playlists-by-people-campaign",
     pile: "animating",
+    stackOrder: 7,
     title: "\"Playlists by People\" campaign",
     badge: "8tracks",
     media: { kind: 'video', src: "/assets/img/HomeAnimation8tracks.webm", poster: "/assets/img/HomeAnimation8tracks.poster.webp" },
@@ -111,6 +120,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "8tracks-still-listening-graphic",
     pile: "animating",
+    stackOrder: 8,
     title: "\"Still listening?\" graphic",
     badge: "8tracks",
     media: { kind: 'video', src: "/assets/img/StillListening.webm", poster: "/assets/img/StillListening.poster.webp" },
@@ -122,6 +132,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "a-tribe-called-quest-monogram",
     pile: "branding",
+    stackOrder: 9,
     title: "Monogram",
     badge: "A Tribe Called Quest",
     media: { kind: 'image', src: "/assets/id/ATCQ_v66E.card.webp" },
@@ -133,6 +144,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "athenian-logomark",
     pile: "branding",
+    stackOrder: 10,
     title: "Logomark",
     badge: "Athenian",
     media: { kind: 'image', src: "/assets/id/Athenian_EditP.card.webp" },
@@ -144,6 +156,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "8tracks-mission-statement",
     pile: "branding",
+    stackOrder: 11,
     title: "Mission statement",
     badge: "8tracks",
     media: { kind: 'image', src: "/assets/img/VinylEyeInsta.card.webp" },
@@ -155,6 +168,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "8tracks-anniversary-poster",
     pile: "branding",
+    stackOrder: 12,
     title: "Anniversary poster",
     badge: "8tracks",
     media: { kind: 'image', src: "/assets/id/8tracksTape.card.webp" },
@@ -166,6 +180,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "8tracks-iconset",
     pile: "branding",
+    stackOrder: 13,
     title: "Iconset",
     badge: "8tracks",
     media: { kind: 'image', src: "/assets/img/8tracksIcons.card.webp" },
@@ -177,6 +192,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "8tracks-branded-sketchbooks",
     pile: "branding",
+    stackOrder: 14,
     title: "Branded sketchbooks",
     badge: "8tracks",
     media: { kind: 'image', src: "/assets/id/8tracksSketchbooks.card.webp" },
@@ -188,6 +204,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "lost-cat-logomark",
     pile: "branding",
+    stackOrder: 15,
     title: "Logomark",
     badge: "Lost Cat",
     media: { kind: 'image', src: "/assets/id/LostCatNeon1.card.webp" },
@@ -199,6 +216,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "lost-cat-logotypes",
     pile: "branding",
+    stackOrder: 16,
     title: "Logotypes",
     badge: "Lost Cat",
     media: { kind: 'video', src: "/assets/id/LostCatLogos.webm", poster: "/assets/id/LostCatLogos.poster.webp" },
@@ -210,6 +228,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "lost-cat-guerrilla-marketing",
     pile: "branding",
+    stackOrder: 17,
     title: "Guerrilla marketing",
     badge: "Lost Cat",
     media: { kind: 'image', src: "/assets/id/LostCatAds.card.webp" },
@@ -221,6 +240,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "lost-cat-catintosh-graphic",
     pile: "branding",
+    stackOrder: 18,
     title: "Catintosh graphic",
     badge: "Lost Cat",
     media: { kind: 'image', src: "/assets/img/Catintosh.card.webp" },
@@ -232,6 +252,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "labor-graphic-tee",
     pile: "branding",
+    stackOrder: 19,
     title: "Graphic tee",
     badge: "Labor",
     media: { kind: 'image', src: "/assets/id/LaborShirt1.card.webp" },
@@ -243,6 +264,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "blue-london-brand-kit",
     pile: "branding",
+    stackOrder: 20,
     title: "Brand kit",
     badge: "Blue London",
     media: { kind: 'video', src: "/assets/id/BlueLondon.webm", poster: "/assets/id/BlueLondon.poster.webp" },
@@ -254,6 +276,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "information-data-systems-logotype",
     pile: "branding",
+    stackOrder: 21,
     title: "Logotype",
     badge: "Information Data Systems",
     media: { kind: 'image', src: "/assets/id/IDS.card.webp" },
@@ -265,6 +288,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "west-point-rugby-crest",
     pile: "branding",
+    stackOrder: 22,
     title: "Rugby crest",
     badge: "West Point",
     media: { kind: 'image', src: "/assets/id/WestPoint.card.webp" },
@@ -276,6 +300,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "damn-jackals-band-logo",
     pile: "branding",
+    stackOrder: 23,
     title: "Band logo",
     badge: "Damn Jackals",
     media: { kind: 'image', src: "/assets/id/DamnJackals_VinylMock.card.webp" },
@@ -287,6 +312,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "bitter-layout-aie-worlds-fair",
     pile: "speaking",
+    stackOrder: 24,
     title: "The Bitter Layout @ AIE World's Fair",
     badge: "Talk",
     media: { kind: 'video', src: "/assets/BitterLayoutSML.webm", poster: "/assets/BitterLayoutSML.poster.webp" },
@@ -299,6 +325,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "workspaces-visits-my-home-office",
     pile: "speaking",
+    stackOrder: 25,
     title: "Workspaces visits my home office",
     badge: "Interview",
     media: { kind: 'image', src: "/assets/Workspace.card.webp" },
@@ -311,6 +338,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "can-nfts-save-artists-from-ai",
     pile: "speaking",
+    stackOrder: 26,
     title: "Can NFTs save artists from AI?",
     badge: "Talk",
     media: { kind: 'image', src: "/assets/NFTNYCTalkSq.card.webp" },
@@ -323,6 +351,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "experience-by-design-asks-me-about-ai-ux",
     pile: "speaking",
+    stackOrder: 27,
     title: "Experience by Design asks me about AI, UX, & our creative future",
     badge: "Podcast",
     media: { kind: 'image', src: "/assets/Dribbble.png" },
@@ -335,6 +364,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "product-explained-asks-me-about-headliner",
     pile: "speaking",
+    stackOrder: 28,
     title: "Product Explained asks me about Headliner's UIUX",
     badge: "Podcast",
     media: { kind: 'image', src: "/assets/VideoFiles.card.webp" },
@@ -347,6 +377,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "designing-ai-beyond-conversational-interfaces",
     pile: "writing",
+    stackOrder: 29,
     title: "When words cannot describe: AI beyond conversational UI",
     badge: "UX Mag",
     media: { kind: 'image', src: "/assets/Abstraction.card.webp" },
@@ -361,6 +392,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "friction-feature-machine-learning-algorithms",
     pile: "writing",
+    stackOrder: 30,
     title: "Using friction as a feature in machine learning algorithms",
     badge: "Smashing Magazine",
     media: { kind: 'image', src: "/assets/Friction3.card.webp" },
@@ -375,6 +407,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "designing-algorithm-friendly-interfaces",
     pile: "writing",
+    stackOrder: 31,
     title: "Designing algorithm-friendly interfaces",
     badge: "UX Collective",
     media: { kind: 'image', src: "/assets/Algo.card.webp" },
@@ -1061,6 +1094,12 @@ for (const card of FOLIO_CARDS) {
     byUrl.set(normUrl(card.media.src), card)
     byUrl.set(normUrl('.' + card.media.src), card)
   }
+}
+
+export function folioStackCards() {
+  return FOLIO_CARDS.filter((card) => card.stackOrder != null).sort(
+    (a, b) => (a.stackOrder ?? 0) - (b.stackOrder ?? 0),
+  )
 }
 
 export function getFolioCard(id: string): FolioCard | undefined {

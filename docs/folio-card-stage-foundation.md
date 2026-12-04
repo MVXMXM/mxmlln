@@ -7,10 +7,10 @@ Reference plan for the homepage card system and chat recommend path. Meant to sp
 ## Workstreams
 
 1. Add `content/folio` catalog (stage + retrieval fields); migrate off HTML + `folio-meta` + `folio-card-map` as source of truth — **done:** [`content/folio/catalog.ts`](../content/folio/catalog.ts) (work + writing records); [`content/folio-card-map.ts`](../content/folio-card-map.ts) re-exports `targetForCardUrl` from the catalog. Writing MDX lives in [`content/folio/writing/`](../content/folio/writing/). `folio-meta.ts` / `portfolio.html` still drive runtime prompts & markup until later steps.
-2. Build DOM CardStage in `app/(folio)/stage/` (not WebGL): persistent actors, pose model, rAF presenter, media hydrate rules — **includes restoring folio viewport to scale `1`** (drop `0.75` in [`app/(folio)/layout.tsx`](../app/(folio)/layout.tsx)) and retuning poses for real CSS pixels
-3. Implement stacks + orbit/carousel layouts; wire HomeDock to stage by card id instead of reveal-card reparenting
+2. Build **Orchestrator** in [`app/(folio)/orchestrator/`](../app/(folio)/orchestrator/) (not WebGL): intents → poses → rAF presenter → actors — **done for stacks:** viewport scale `1`; stacks cutover on `/` from catalog `stackOrder`; FolioEngine no longer boots the homepage.
+3. Port orbit + carousel onto Orchestrator; wire HomeDock by card id — **in progress:** formations live in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts); HomeDock resolves answers by catalog id (`data-card-id`); stacks presenter yields during chat modes. Still: retire FolioEngine / pile HTML; fold formation rAF into the shared presenter.
 4. Add `/api/folio/system1` (Decisions) + `/api/folio/system2` (Responses blurb); remove `/api/openai/meta` and legacy request/response shapes
-5. Add field, about, and **`read`** (in-folio article) as layouts/modes on the same stage; compose `/blog/[slug]` onto the folio shell; retire FolioMarkup/FolioEngine as owners
+5. Add field, about, and **`read`** as Orchestrator modes; compose `/blog/[slug]` onto the folio shell
 
 ## What main is already telling us
 
@@ -165,21 +165,24 @@ Do **not** ship full MDX / essay bodies on the System 1 / Decisions hot path; Sy
 | Handler | One `generateObject` with `folioMetaPrompt` + zod `{ blurb, cardImage, cardHeader, cardDescription, cardURL, cardURLs }` | System 1: Decisions → rank ids → map chrome from catalog. System 2: Responses (or AI SDK wrapping Responses) → blurb for shortlist only |
 | Prompt module | [`content/prompts/folio-meta.ts`](../content/prompts/folio-meta.ts) | [`content/prompts/folio-system2.ts`](../content/prompts/folio-system2.ts) for voice/blurb; compact catalog builder lives next to the typed records for System 1 |
 | [`content/folio-card-map.ts`](../content/folio-card-map.ts) | URL → pile/title/badge | Delete after stage resolves by `id`; keep temporary `urls[]` aliases on records during migration |
-| [`HomeDock.tsx`](../app/(folio)/HomeDock.tsx) / `cardsForAnswer` | Single `fetch('/api/openai/meta')`, `defineProblem`, parse `AiResponse` / `cardURLs`, scrape DOM | On one submit: enter loading once; auto-chain System 1 → System 2 behind it; exit loading only when blurb + `cardIds` are ready for the answer formation |
+| [`HomeDock.tsx`](../app/(folio)/HomeDock.tsx) / answer resolve | Single `fetch('/api/openai/meta')`, `defineProblem`, parse `AiResponse` / `cardURLs`, then **URL → catalog id** via `cardIdsForAnswer` (no title scrape) | On one submit: enter loading once; auto-chain System 1 → System 2 behind it; exit loading only when blurb + `cardIds` are ready — drop the URL bridge |
 | Docs ([`AGENTS.md`](../AGENTS.md)) | References homepage chat as `/api/openai/meta` | Update to System 1 / System 2 (`/api/folio/system1`, `/api/folio/system2`) |
 | Env / SDK | `@ai-sdk/openai` generateObject only | System 1: Decisions client (`gpt-6-luna`). System 2: Responses API (via AI SDK if available). Do not mix responsibilities across the two routes |
 
 ### Catalog deletions when chat reworks (System 1 / 2 + id-based stage)
 
-Once selection is by `cardIds` and the stage no longer scrapes DOM via URL → title, strip this migration glue from [`content/folio/catalog.ts`](../content/folio/catalog.ts):
+**Tech debt (live now):** stage/chat already key cards by catalog `id` (`data-card-id`), but `/api/openai/meta` + `folio-meta` still emit **URLs**. [`cardIdsForAnswer`](../app/(folio)/orchestrator/formations.ts) / `folioCardForUrl` map those URLs → ids so Orchestrator can select actors without title scrape. Remove this bridge when System 1 returns `{ cardIds }` and HomeDock stops parsing `cardURL` / `cardURLs`.
+
+Once selection is by `cardIds` and the URL bridge is gone, strip this migration glue from [`content/folio/catalog.ts`](../content/folio/catalog.ts):
 
 - **`FolioCard.urls`** — per-card alias arrays (and the field on the type). Chat stops round-tripping URLs; media/href/slug cover real links.
 - **`byUrl` map**, **`normUrl`**, **`folioCardForUrl`** — only exist to resolve those aliases.
+- **`cardIdsForAnswer`**, **`cardsForAnswer`** in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts) — URL → id client bridge; HomeDock should pass System 1 ids straight into `revealSessionCardIds`.
 - **`PILE_ONLY_URLS`** — **removed.** Unique pieces from [`public/illo.html`](../public/illo.html) / [`public/id.html`](../public/id.html) are normal catalog records (archive assets live under `public/assets/img` & `public/assets/id` like other work). System 1 should never answer with the old collection page URLs; pick card ids instead.
-- **`FolioTarget`** type — reveal-card scrape shape (`pile` / `title` / `badge`).
+- **`FolioTarget`** type — legacy scrape shape (`pile` / `title` / `badge`).
 - **`targetForCardUrl`** — URL → `FolioTarget` bridge.
 
-Also delete the shim file [`content/folio-card-map.ts`](../content/folio-card-map.ts) (re-exports of the above) and its import in [`app/(folio)/reveal-card.ts`](../app/(folio)/reveal-card.ts) / `cardsForAnswer` once that path is gone.
+Also delete the shim file [`content/folio-card-map.ts`](../content/folio-card-map.ts) (re-exports of the above) and [`app/(folio)/reveal-card.ts`](../app/(folio)/reveal-card.ts) (re-export shim to formations) once nothing imports them.
 
 **Keep:** `FOLIO_CARDS`, counts, `getFolioCard`, `folioCardForSlug`, `folioCatalogCompact`, and stage/retrieval fields (`id`, `pile`, `media`, `action`, `href`, `slug`, `header`, `description`).
 
