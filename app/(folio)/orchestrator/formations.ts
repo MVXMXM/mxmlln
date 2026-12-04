@@ -81,6 +81,7 @@ function restoreStyles(saved: SavedStyle[]) {
 let motionToken = 0
 let restoreStacks: (() => void) | null = null
 let sessionCards: HTMLElement[] = []
+let orbitCards: HTMLElement[] = []
 let orbitRing: HTMLElement | null = null
 let orbitFrame = 0
 let orbitSpin = 0
@@ -162,6 +163,37 @@ export const ORBIT_TRAVEL_MS = 1500
 const ORBIT_REORBIT_CULL_MS = 160
 const ORBIT_REORBIT_MS = 400
 const ORBIT_REORBIT_FOCUS_MS = 280
+const ORBIT_LOADING_LIMIT = 20
+
+function selectOrbitCards(cards: HTMLElement[], limit = ORBIT_LOADING_LIMIT) {
+  if (cards.length <= limit) return [...cards]
+  const sampled: HTMLElement[] = []
+  const used = new Set<number>()
+  const span = cards.length / limit
+  for (let i = 0; i < limit; i += 1) {
+    const index = Math.min(cards.length - 1, Math.floor(i * span))
+    if (used.has(index)) continue
+    used.add(index)
+    sampled.push(cards[index]!)
+  }
+  return sampled
+}
+
+function orbitStartAngles(cards: HTMLElement[], orbit: HTMLElement[], spin: number) {
+  const map = new Map<HTMLElement, number>()
+  const orbitCount = Math.max(orbit.length, 1)
+  orbit.forEach((card, index) => {
+    map.set(card, (index / orbitCount) * Math.PI * 2 + spin - Math.PI / 2)
+  })
+  const overflow = cards.filter((card) => !map.has(card))
+  const fan = Math.max(overflow.length - 1, 1)
+  overflow.forEach((card, index) => {
+    const t = overflow.length <= 1 ? 0.5 : index / fan
+    const spread = (t - 0.5) * (Math.PI * 0.8)
+    map.set(card, Math.PI / 2 + spread)
+  })
+  return map
+}
 
 export function chatSessionOpen() {
   return restoreStacks !== null
@@ -295,7 +327,7 @@ function runOrbit() {
 
 function thumbCard(card: HTMLElement) {
   dehydrateCard(card)
-  const metrics = orbitMetrics(Math.max(1, sessionCards.length || orbitSlots.length))
+  const metrics = orbitMetrics(Math.max(1, orbitCards.length || orbitSlots.length))
   card.style.boxSizing = 'border-box'
   card.style.position = 'relative'
   card.style.left = 'auto'
@@ -391,6 +423,7 @@ export function enterChatSession(grid: HTMLElement) {
     restoreStyles(saved)
     restoreStacks = null
     sessionCards = []
+    orbitCards = []
     orbitStartedAt = 0
     orbitTighten = 0
     orbitTightenTarget = 0
@@ -410,7 +443,7 @@ function mountOrbitRing(grid: HTMLElement) {
   }
   grid.replaceChildren(orbitRing)
   orbitSlots = []
-  sessionCards.forEach((card) => {
+  orbitCards.forEach((card) => {
     const slot = document.createElement('div')
     slot.className = 'folio-orbit-slot'
     slot.style.transform = 'none'
@@ -440,13 +473,14 @@ export function beginFolioSession(grid: HTMLElement) {
     card.style.display = 'block'
     card.style.opacity = '1'
   }
+  orbitCards = selectOrbitCards(sessionCards)
   const first = new Map(sessionCards.map((card) => [card, card.getBoundingClientRect()]))
   mountOrbitRing(grid)
-  for (const card of sessionCards) thumbCard(card)
+  for (const card of orbitCards) thumbCard(card)
   // Seed orbit poses before FLIP measurement; otherwise last rects are unstable.
   paintOrbit(orbitSpin)
 
-  for (const card of sessionCards) {
+  for (const card of orbitCards) {
     const start = first.get(card)
     const last = card.getBoundingClientRect()
     if (!start || last.width < 2 || start.width < 2) continue
@@ -459,7 +493,7 @@ export function beginFolioSession(grid: HTMLElement) {
 
   window.setTimeout(() => {
     if (token !== motionToken) return
-    for (const card of sessionCards) {
+    for (const card of orbitCards) {
       card.style.transition = `transform ${duration} cubic-bezier(0.22, 1, 0.36, 1)`
       card.style.transform = 'none'
     }
@@ -1239,7 +1273,7 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   
   orbitTighten = 1
   orbitTightenTarget = 1
-  const orbitCount = Math.max(sessionCards.length, 1)
+  const orbitCount = Math.max(orbitCards.length, 1)
   const startMetrics = orbitMetrics(orbitCount)
   const startRing: RingPose = {
     cx: startMetrics.cx,
@@ -1250,15 +1284,13 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   const startRatio = startRing.size / Math.max(startRing.radius, 1)
   const endRatio = resultRing.size / Math.max(resultRing.radius, 1)
 
-  const startAngles = new Map<HTMLElement, number>()
-  sessionCards.forEach((card, index) => {
-    startAngles.set(card, (index / orbitCount) * Math.PI * 2 + orbitSpin - Math.PI / 2)
-  })
+  const startAngles = orbitStartAngles(sessionCards, orbitCards, orbitSpin)
 
   const focusCard = kept[Math.min(activeIndex, Math.max(kept.length - 1, 0))] ?? kept[0]
   if (!focusCard) {
     grid.classList.remove('is-carousel', 'is-result')
     grid.classList.add('is-orbit')
+    orbitCards = selectOrbitCards(sessionCards)
     mountOrbitRing(grid)
     orbitStartedAt = performance.now() - ORBIT_INTRO_MS
     runOrbit()
@@ -1398,8 +1430,9 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
 
     grid.classList.remove('is-result')
     grid.classList.add('is-orbit')
+    orbitCards = selectOrbitCards(sessionCards)
     mountOrbitRing(grid)
-    for (const card of sessionCards) {
+    for (const card of orbitCards) {
       card.style.display = 'block'
       card.style.transition = 'none'
       card.style.transform = 'none'
@@ -1455,7 +1488,7 @@ export function revealSessionCards(
   disposeCarousel()
   stopOrbit()
   const keep = new Set(chosen.filter((card) => sessionCards.includes(card)))
-  const orbitCount = Math.max(sessionCards.length, 1)
+  const orbitCount = Math.max(orbitCards.length, 1)
   const startMetrics = orbitMetrics(orbitCount)
   const startRing: RingPose = {
     cx: startMetrics.cx,
@@ -1465,10 +1498,7 @@ export function revealSessionCards(
   }
 
   
-  const startAngles = new Map<HTMLElement, number>()
-  sessionCards.forEach((card, index) => {
-    startAngles.set(card, (index / orbitCount) * Math.PI * 2 + orbitSpin - Math.PI / 2)
-  })
+  const startAngles = orbitStartAngles(sessionCards, orbitCards, orbitSpin)
 
   grid.classList.remove('is-orbit')
   grid.classList.add('is-result')
