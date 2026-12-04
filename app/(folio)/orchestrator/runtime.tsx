@@ -566,7 +566,8 @@ export function Orchestrator() {
       if (!card) continue
       actor.el.addEventListener('click', (event) => {
         event.stopPropagation()
-        if (!state.expandedPile) return
+        const inCarousel = document.body.dataset.folioMode === 'carousel'
+        if (!state.expandedPile && !inCarousel) return
         openCard(card, actor.el)
       })
     }
