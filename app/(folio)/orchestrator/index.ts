@@ -1,4 +1,4 @@
-export { Orchestrator } from './Orchestrator'
+export { Orchestrator } from './runtime'
 export {
   armOrbitHold,
   beginFolioSession,
