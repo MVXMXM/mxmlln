@@ -1,20 +1,20 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { folioStackCards, type FolioCard } from '@/content/folio/catalog'
+import { folioPileCards, type FolioCard } from '@/content/folio/catalog'
 import { openLightbox } from '../lightbox'
 import {
   applyCardPoster,
   createCardElement,
-  dehydrateStackMedia,
-  hydrateStackMedia,
+  dehydratePileMedia,
+  hydratePileMedia,
   mountCardVideo,
   unmountCardVideo,
 } from './actors'
-import { cardsInPile, STACK_PILES, stacksPoses } from './layouts/stacks'
+import { cardsInPile, PILES, pilesPoses } from './layouts/piles'
 import { expandedLayout, ORCH } from './metrics'
 import { createPresenter, type ActorNode } from './presenter'
-import type { FolioMode, FolioPileName, StackLayoutState } from './types'
+import type { FolioMode, FolioPileName, PileLayoutState } from './types'
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -143,7 +143,7 @@ function focusGradeFront(stack: HTMLElement) {
 }
 
 function applyHoverChrome(active: FolioPileName | null, stackEls: Map<FolioPileName, HTMLElement>, pileEls: Map<FolioPileName, HTMLElement>) {
-  for (const pile of STACK_PILES) {
+  for (const pile of PILES) {
     const stack = stackEls.get(pile)
     const label = pileEls.get(pile)
     const value = label?.querySelector<HTMLElement>('.CardStackLabelContainerValue')
@@ -182,12 +182,12 @@ export function Orchestrator() {
     const root = rootRef.current
     if (!root) return
 
-    const cards = folioStackCards()
+    const cards = folioPileCards()
     const byId = new Map(cards.map((card) => [card.id, card]))
     const actors = new Map<string, ActorNode>()
     const rotations = new Map<string, number>()
-    const state: StackLayoutState = { expandedPile: null, hoverPile: null }
-    let mode: FolioMode = 'stacks'
+    const state: PileLayoutState = { expandedPile: null, hoverPile: null }
+    let mode: FolioMode = 'piles'
     const presenter = createPresenter(actors)
     const pileEls = new Map<FolioPileName, HTMLElement>()
     const stackEls = new Map<FolioPileName, HTMLElement>()
@@ -195,7 +195,7 @@ export function Orchestrator() {
     function setMode(next: FolioMode) {
       mode = next
       document.body.dataset.folioMode = next
-      if (next === 'stacks') paint(true)
+      if (next === 'piles') paint(true)
     }
 
     const content = document.createElement('div')
@@ -276,7 +276,7 @@ export function Orchestrator() {
     stackBarClose.style.cursor = 'pointer'
     stackBar.append(stackBarName, stackBarClose)
 
-    for (const pile of STACK_PILES) {
+    for (const pile of PILES) {
       const label = document.createElement('div')
       label.className = 'CardStackLabelContainer'
       label.dataset.pile = pile
@@ -306,8 +306,8 @@ export function Orchestrator() {
         alignItems: 'center',
         flexWrap: 'wrap',
         position: 'relative',
-        width: `${ORCH.stack}px`,
-        height: `${ORCH.stack}px`,
+        width: `${ORCH.pile}px`,
+        height: `${ORCH.pile}px`,
         flexShrink: '0',
         gap: '0px',
         cursor: 'pointer',
@@ -352,14 +352,14 @@ export function Orchestrator() {
       })
 
       stack.addEventListener('mouseenter', () => {
-        if (mode !== 'stacks' || !stackHoverEnabled() || state.expandedPile) return
+        if (mode !== 'piles' || !stackHoverEnabled() || state.expandedPile) return
         state.hoverPile = pile
         focusGradeFront(stack)
         applyHoverChrome(pile, stackEls, pileEls)
         paint()
       })
       stack.addEventListener('mouseleave', () => {
-        if (mode !== 'stacks' || !stackHoverEnabled() || state.expandedPile) return
+        if (mode !== 'piles' || !stackHoverEnabled() || state.expandedPile) return
         state.hoverPile = null
         resetGradeFront()
         applyHoverChrome(null, stackEls, pileEls)
@@ -368,10 +368,10 @@ export function Orchestrator() {
     }
 
     function paint(snap = false) {
-      if (mode !== 'stacks') return
+      if (mode !== 'piles') return
       const viewportWidth = window.innerWidth
-      presenter.setTargets(stacksPoses(cards, state, rotations, viewportWidth), snap)
-      for (const pile of STACK_PILES) {
+      presenter.setTargets(pilesPoses(cards, state, rotations, viewportWidth), snap)
+      for (const pile of PILES) {
         const label = pileEls.get(pile)
         const stack = stackEls.get(pile)
         const value = label?.querySelector<HTMLElement>('.CardStackLabelContainerValue')
@@ -422,8 +422,8 @@ export function Orchestrator() {
           label.style.height = `${ORCH.label}px`
           label.style.minHeight = `${ORCH.label}px`
           label.style.overflow = 'visible'
-          stack.style.width = `${ORCH.stack}px`
-          stack.style.height = `${ORCH.stack}px`
+          stack.style.width = `${ORCH.pile}px`
+          stack.style.height = `${ORCH.pile}px`
           stack.style.minWidth = ''
           stack.style.maxWidth = ''
           stack.style.minHeight = ''
@@ -474,7 +474,7 @@ export function Orchestrator() {
     }
 
     function expand(pile: FolioPileName) {
-      if (mode !== 'stacks') return
+      if (mode !== 'piles') return
       state.expandedPile = pile
       state.hoverPile = null
       applyHoverChrome(null, stackEls, pileEls)
@@ -495,16 +495,16 @@ export function Orchestrator() {
       showTitles(pile, true)
       const stack = stackEls.get(pile)
       if (stack) {
-        for (const other of STACK_PILES) {
+        for (const other of PILES) {
           const s = stackEls.get(other)
-          if (s) dehydrateStackMedia(s)
+          if (s) dehydratePileMedia(s)
         }
         // Re-apply posters/images then mount videos for the open pile.
         stack.querySelectorAll<HTMLElement>('.Card').forEach((el) => {
           if (el.dataset.videoSrc) applyCardPoster(el, el.dataset.videoSrc)
           else if (el.dataset.src) applyCardPoster(el)
         })
-        hydrateStackMedia(stack)
+        hydratePileMedia(stack)
       }
       window.setTimeout(() => {
         const label = pileEls.get(pile)
@@ -515,7 +515,7 @@ export function Orchestrator() {
     }
 
     function collapse() {
-      if (mode !== 'stacks' && !state.expandedPile) return
+      if (mode !== 'piles' && !state.expandedPile) return
       const prev = state.expandedPile
       if (prev) showTitles(prev, false)
       state.expandedPile = null
@@ -536,7 +536,7 @@ export function Orchestrator() {
         transition: 'all 0.3s ease',
       })
       Object.assign(stackBar.style, STACK_BAR_REST)
-      for (const stack of stackEls.values()) dehydrateStackMedia(stack)
+      for (const stack of stackEls.values()) dehydratePileMedia(stack)
       paint()
       applyHoverChrome(null, stackEls, pileEls)
       if (prev) {
@@ -576,11 +576,11 @@ export function Orchestrator() {
 
     window.__folioReady = true
     window.__folioSetMode = setMode
-    window.collapseExpandedStack = collapse
+    window.collapseExpandedPile = collapse
     window.mountCardVideo = mountCardVideo
     window.unmountCardVideo = unmountCardVideo
-    window.hydrateStackMedia = (stack, _opts) => hydrateStackMedia(stack)
-    window.dehydrateStackMedia = dehydrateStackMedia
+    window.hydratePileMedia = (pile, _opts) => hydratePileMedia(pile)
+    window.dehydratePileMedia = dehydratePileMedia
 
     const grid = 16
     const titleCenter = 140 + 200 / 2
@@ -591,7 +591,7 @@ export function Orchestrator() {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', onResize)
       root.replaceChildren()
-      delete window.collapseExpandedStack
+      delete window.collapseExpandedPile
       delete window.__folioSetMode
     }
   }, [])

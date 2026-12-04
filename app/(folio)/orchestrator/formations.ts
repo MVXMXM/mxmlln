@@ -18,12 +18,12 @@ declare global {
     __folioBootStarted?: boolean
     mountScrollThumb?: () => void
     disposeScrollThumb?: () => void
-    collapseExpandedStack?: () => void
+    collapseExpandedPile?: () => void
     unmountCardVideo?: (card: HTMLElement) => void
     mountCardVideo?: (card: HTMLElement) => void
-    dehydrateStackMedia?: (cardStack: Element) => void
-    hydrateStackMedia?: (cardStack: Element, options?: { frontOnly?: boolean }) => void
-    __folioSetMode?: (mode: 'stacks' | 'orbit' | 'carousel') => void
+    dehydratePileMedia?: (cardStack: Element) => void
+    hydratePileMedia?: (cardStack: Element, options?: { frontOnly?: boolean }) => void
+    __folioSetMode?: (mode: 'piles' | 'orbit' | 'carousel') => void
   }
 }
 
@@ -35,11 +35,11 @@ function hydrateCard(card: HTMLElement) {
   window.mountCardVideo?.(card)
 }
 
-function refreshStackMedia() {
-  document.querySelectorAll('.CardStack').forEach((stack) => {
-    const expanded = stack.closest('.CardStackLabelContainer')?.classList.contains('expanded')
-    if (expanded) window.hydrateStackMedia?.(stack, { frontOnly: false })
-    else window.dehydrateStackMedia?.(stack)
+function refreshPileMedia() {
+  document.querySelectorAll('.CardStack').forEach((pile) => {
+    const expanded = pile.closest('.CardStackLabelContainer')?.classList.contains('expanded')
+    if (expanded) window.hydratePileMedia?.(pile, { frontOnly: false })
+    else window.dehydratePileMedia?.(pile)
   })
 }
 
@@ -384,8 +384,8 @@ export function enterChatSession(grid: HTMLElement) {
     grid.classList.remove('is-result', 'is-orbit', 'is-carousel')
     page()?.classList.remove('is-chat-session')
     delete document.body.dataset.folioMode
-    window.__folioSetMode?.('stacks')
-    refreshStackMedia()
+    window.__folioSetMode?.('piles')
+    refreshPileMedia()
   }
 }
 
@@ -1618,10 +1618,10 @@ export function exitChatSession() {
     restore()
   } else {
     delete document.body.dataset.folioMode
-    window.__folioSetMode?.('stacks')
+    window.__folioSetMode?.('piles')
   }
   page()?.classList.remove('is-chat-session')
   if (document.querySelector('.CardStackLabelContainer.expanded')) {
-    window.collapseExpandedStack?.()
+    window.collapseExpandedPile?.()
   }
 }

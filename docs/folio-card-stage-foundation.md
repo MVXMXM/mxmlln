@@ -7,8 +7,8 @@ Reference plan for the homepage card system and chat recommend path. Meant to sp
 ## Workstreams
 
 1. Add `content/folio` catalog (stage + retrieval fields); migrate off HTML + `folio-meta` + `folio-card-map` as source of truth — **done:** [`content/folio/catalog.ts`](../content/folio/catalog.ts) (work + writing records); [`content/folio-card-map.ts`](../content/folio-card-map.ts) re-exports `targetForCardUrl` from the catalog. Writing MDX lives in [`content/folio/writing/`](../content/folio/writing/). `folio-meta.ts` / `portfolio.html` still drive runtime prompts & markup until later steps.
-2. Build **Orchestrator** in [`app/(folio)/orchestrator/`](../app/(folio)/orchestrator/) (not WebGL): intents → poses → rAF presenter → actors — **done for stacks:** viewport scale `1`; stacks cutover on `/` from catalog `stackOrder`; FolioEngine no longer boots the homepage.
-3. Port orbit + carousel onto Orchestrator; wire HomeDock by card id — **in progress:** formations live in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts); HomeDock resolves answers by catalog id (`data-card-id`); stacks presenter yields during chat modes. Still: retire FolioEngine / pile HTML; fold formation rAF into the shared presenter.
+2. Build **Orchestrator** in [`app/(folio)/orchestrator/`](../app/(folio)/orchestrator/) (not WebGL): intents → poses → rAF presenter → actors — **done for piles:** viewport scale `1`; piles cutover on `/` via `folioPileCards()` (filter by `pile` tag, catalog order; no curated subset); FolioEngine no longer boots the homepage.
+3. Port orbit + carousel onto Orchestrator; wire HomeDock by card id — **in progress:** formations live in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts); HomeDock resolves answers by catalog id (`data-card-id`); piles presenter yields during chat modes. Still: retire FolioEngine / pile HTML; fold formation rAF into the shared presenter.
 4. Add `/api/folio/system1` (Decisions) + `/api/folio/system2` (Responses blurb); remove `/api/openai/meta` and legacy request/response shapes
 5. Add field, about, and **`read`** as Orchestrator modes; compose `/blog/[slug]` onto the folio shell
 
@@ -35,7 +35,7 @@ Chat is equally split today (legacy names we are replacing):
 flowchart LR
   subgraph today [Today legacy]
     HTML[portfolio.html Cards]
-    Engine[FolioEngine stacks]
+    Engine[FolioEngine piles]
     Reveal[reveal-card orbit and carousel]
     Prompt[folio-meta prompt wall]
     LegacyRoute["/api/openai/meta"]
@@ -81,12 +81,12 @@ flowchart LR
 2. **Persistent card actors (DOM, not WebGL)**  
    Render with normal **DOM** `img` / `video` nodes (and card chrome), posed via CSS transforms — same family as today’s folio and the field WIP. **Not WebGL / Three / canvas textures** for the first stage. Create actors once (or pool with stable identity) under a single stage root. Modes never recreate cards; they only change which are active and where they sit. Chat answers resolve by `id` → actor, never by scraping `.CardTitle`.
 
-   Keep the foundation **renderer-agnostic** (catalog → poses → presenter). WebGL can be a later presenter swap if field/depth motion needs it; it is not required for stacks/orbit/carousel parity.
+   Keep the foundation **renderer-agnostic** (catalog → poses → presenter). WebGL can be a later presenter swap if field/depth motion needs it; it is not required for piles/orbit/carousel parity.
 
 3. **Pose layouts as pure functions**  
    Each formation is `mode + state + viewport → Map<cardId, Pose>`  
    Pose: position, size, rotation, z, opacity, blur, interactivity, optional slot metadata.  
-   Modes to support from day one of the model (not all ship at once): `stacks`, `orbit`, `carousel`, `field`, `about`.
+   Modes to support from day one of the model (not all ship at once): `piles`, `orbit`, `carousel`, `field`, `about`.
 
 4. **Single presenter loop**  
    One rAF writer that lerps current → target poses and applies `transform` / size / filter / opacity. No CSS transitions on transform (same lesson as the field WIP). Media hydrate/dehydrate from pose visibility/softness, not from stack expand hacks.
@@ -212,7 +212,7 @@ The field WIP’s useful idea (camera + eased poses over one deck) becomes *one 
 ## Writing / blog (folio-owned)
 
 - MDX posts live under [`content/folio/writing/`](../content/folio/writing/) (loaded by [`lib/blog.ts`](../lib/blog.ts)). Public assets stay at `/blog/...` for now.
-- Catalog writing records use `action: 'read'`, `slug`, and `href: /blog/[slug]`. Catalog inclusion ≠ default stack membership (extra essays are retrievable before they appear on the stacks face).
+- Catalog writing records use `action: 'read'`, `slug`, and `href: /blog/[slug]`. Homepage piles include every catalog card for `animating` / `branding` / `speaking` / `writing` (`about` stays off the piles face).
 - **Read mode (later):** opening an article is addressed by `/blog/[slug]`, which should render the shared folio chrome + article body (not a forever-separate blog app, and not in-place state on `/` that loses the URL).
 - System 1 still never receives full MDX bodies — compact catalog fields only.
 
@@ -229,7 +229,7 @@ Catalog + stage vs System 1/2 are **separate problems** that share the catalog.
 Recommended order:
 
 1. **Typed catalog + writing ownership** — **done** for this slice: catalog records, MDX under `content/folio/writing/`, writing `slug` / `read`.
-2. **Card stage + viewport 1** (DOM actors + presenter + stacks/orbit/carousel parity on scale-1) — the larger UX-critical refactor; chat can keep resolving through a temporary id→DOM bridge if needed.
+2. **Card stage + viewport 1** (DOM actors + presenter + piles/orbit/carousel parity on scale-1) — the larger UX-critical refactor; chat can keep resolving through a temporary id→DOM bridge if needed.
 3. **System 1 / System 2 after** (or in parallel once the catalog exists) — does **not** require the stage to be done, only the catalog + `HomeDock` wiring.
 4. **Read mode + `/blog` composition**, then **field / about**.
 
@@ -238,8 +238,8 @@ Do not block chat on field/about/read layouts. Do not build the stage before the
 ## First build slice
 
 1. Land the **typed catalog** + **writing MDX** under `content/folio/` — **done**.
-2. Ship **`app/(folio)/stage/`** with DOM presenter + **stacks** / **orbit** / **carousel** parity on **viewport scale 1**; retire FolioEngine/reveal-card as owners when parity holds.
+2. Ship **`app/(folio)/orchestrator/`** with DOM presenter + **piles** / **orbit** / **carousel** parity on **viewport scale 1**; retire FolioEngine/reveal-card as owners when parity holds.
 3. Add **`/api/folio/system1`** + **`/api/folio/system2`**; point chat at them; remove `/api/openai/meta` and `folio-meta.ts`.
 4. Then add **read**, **field**, and **about** without new card systems.
 
-Leave `public/components/FolioEngine.js` as a temporary adapter until stacks parity lands on the stage.
+Leave `public/components/FolioEngine.js` as a temporary adapter until piles parity lands on the Orchestrator.

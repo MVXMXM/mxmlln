@@ -1,7 +1,7 @@
 /** FolioEngine authored sizes — kept as-is now that viewport scale is 1. */
 export const ORCH = {
   card: 300,
-  stack: 400,
+  pile: 400,
   label: 464,
   fanSpread: 200,
   expandCard: 400,

@@ -224,7 +224,7 @@ export function unmountCardVideo(card: HTMLElement) {
   if (card.dataset.videoSrc) applyCardPoster(card, card.dataset.videoSrc)
 }
 
-export function hydrateStackMedia(stack: Element) {
+export function hydratePileMedia(stack: Element) {
   stack.querySelectorAll<HTMLElement>('.Card').forEach((card) => {
     if (card.dataset.videoSrc) {
       mountCardVideo(card)
@@ -234,6 +234,6 @@ export function hydrateStackMedia(stack: Element) {
   })
 }
 
-export function dehydrateStackMedia(stack: Element) {
+export function dehydratePileMedia(stack: Element) {
   stack.querySelectorAll<HTMLElement>('.Card[data-video-src]').forEach(unmountCardVideo)
 }

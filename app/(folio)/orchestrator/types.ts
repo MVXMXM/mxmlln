@@ -1,4 +1,6 @@
-export type FolioMode = 'stacks' | 'orbit' | 'carousel'
+import type { FolioHomePile } from '@/content/folio/catalog'
+
+export type FolioMode = 'piles' | 'orbit' | 'carousel'
 
 export type Pose = {
   x: number
@@ -12,9 +14,9 @@ export type Pose = {
   blur?: number
 }
 
-export type StackLayoutState = {
+export type PileLayoutState = {
   expandedPile: FolioPileName | null
   hoverPile: FolioPileName | null
 }
 
-export type FolioPileName = 'animating' | 'branding' | 'speaking' | 'writing'
+export type FolioPileName = FolioHomePile

@@ -1,8 +1,8 @@
-import type { FolioCard } from '@/content/folio/catalog'
+import { FOLIO_HOME_PILES, type FolioCard } from '@/content/folio/catalog'
 import { expandedLayout, ORCH } from '../metrics'
-import type { FolioPileName, Pose, StackLayoutState } from '../types'
+import type { FolioPileName, Pose, PileLayoutState } from '../types'
 
-export const STACK_PILES: FolioPileName[] = ['animating', 'branding', 'speaking', 'writing']
+export const PILES: FolioPileName[] = [...FOLIO_HOME_PILES]
 
 export function cardsInPile(cards: FolioCard[], pile: FolioPileName) {
   return cards.filter((card) => card.pile === pile)
@@ -17,15 +17,15 @@ function ensureRotation(rotations: Map<string, number>, id: string) {
   return value
 }
 
-/** Poses are local to each pile's CardStack (0,0 = stack top-left). */
+/** Poses are local to each pile's CardStack (0,0 = pile top-left). */
 export function pileCollapsedPoses(
   group: FolioCard[],
   rotations: Map<string, number>,
   hovering: boolean,
 ): Map<string, Pose> {
   const poses = new Map<string, Pose>()
-  const cx = (ORCH.stack - ORCH.card) / 2
-  const cy = (ORCH.stack - ORCH.card) / 2
+  const cx = (ORCH.pile - ORCH.card) / 2
+  const cy = (ORCH.pile - ORCH.card) / 2
   group.forEach((card, index) => {
     const rotate = ensureRotation(rotations, card.id)
     let scale = 1
@@ -69,14 +69,14 @@ export function pileExpandedPoses(
   return poses
 }
 
-export function stacksPoses(
+export function pilesPoses(
   cards: FolioCard[],
-  state: StackLayoutState,
+  state: PileLayoutState,
   rotations: Map<string, number>,
   viewportWidth = typeof window === 'undefined' ? 1200 : window.innerWidth,
 ): Map<string, Pose> {
   const poses = new Map<string, Pose>()
-  for (const pile of STACK_PILES) {
+  for (const pile of PILES) {
     const group = cardsInPile(cards, pile)
     const local =
       state.expandedPile === pile
