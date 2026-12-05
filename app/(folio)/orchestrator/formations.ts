@@ -1,16 +1,25 @@
 import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
-import { targetForCardUrl } from '@/content/folio-card-map'
+import { folioCardForUrl } from '@/content/folio/catalog'
+import { applyCardSurface } from './actors'
+import type {
+  FolioStageMode,
+  Pose,
+  StageLifecycleState,
+  TransitionContract,
+} from './types'
 import {
   bindFolioVisualViewport,
   folioViewport,
   syncFolioVisualViewport,
-} from './folio-viewport'
+} from '../folio-viewport'
+import { carouselPoses, orbitPoses } from './layouts/chat'
+import { ORCH } from './metrics'
 
 export {
   bindFolioVisualViewport,
   folioViewport,
   syncFolioVisualViewport,
-} from './folio-viewport'
+} from '../folio-viewport'
 
 declare global {
   interface Window {
@@ -18,20 +27,24 @@ declare global {
     __folioBootStarted?: boolean
     mountScrollThumb?: () => void
     disposeScrollThumb?: () => void
-    collapseExpandedStack?: () => void
+    collapseExpandedPile?: () => void
     unmountCardVideo?: (card: HTMLElement) => void
     mountCardVideo?: (card: HTMLElement) => void
-    dehydrateStackMedia?: (cardStack: Element) => void
-    hydrateStackMedia?: (cardStack: Element, options?: { frontOnly?: boolean }) => void
-    lottie?: {
-      loadAnimation: (options: {
-        container: Element
-        renderer: 'svg'
-        loop: boolean
-        autoplay: boolean
-        path: string
-      }) => { addEventListener: (event: string, handler: () => void) => void }
-    }
+    dehydratePileMedia?: (root: Element) => void
+    hydratePileMedia?: (root: Element, options?: { frontOnly?: boolean }) => void
+    __folioSetMode?: (mode: 'piles' | 'field' | 'orbit' | 'carousel') => void
+    __folioSetChatPoses?: (
+      targets: Map<string, Pose>,
+      options?: { snap?: boolean; lerp?: boolean },
+    ) => void
+    __folioPoseSnapshot?: (ids?: string[]) => Map<string, Pose>
+    __folioLockStageOffset?: () => void
+    __folioUnlockStageOffset?: () => void
+    __folioSetLocalPoses?: (
+      targets: Map<string, Pose>,
+      options?: { snap?: boolean; lerp?: boolean },
+    ) => void
+    __folioLocalSnapshot?: (ids?: string[]) => Map<string, Pose>
   }
 }
 
@@ -43,39 +56,24 @@ function hydrateCard(card: HTMLElement) {
   window.mountCardVideo?.(card)
 }
 
-function refreshStackMedia() {
-  document.querySelectorAll('.CardStack').forEach((stack) => {
-    const expanded = stack.closest('.CardStackLabelContainer')?.classList.contains('expanded')
-    if (expanded) window.hydrateStackMedia?.(stack, { frontOnly: false })
-    else window.dehydrateStackMedia?.(stack)
-  })
+function refreshPileMedia() {
+  const stage = document.querySelector('.folio-card-stage')
+  if (stage) window.dehydratePileMedia?.(stage)
 }
 
 function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
-function clean(value: string) {
-  return value.replace(/\s+/g, ' ').trim().toLowerCase()
-}
-
-function findCard(pile: Element, title: string, badge?: string) {
-  const cards = [...pile.querySelectorAll('.Card')].filter((card) => {
-    const text = clean(card.querySelector('.CardTitle')?.textContent ?? '')
-    if (text !== title && !text.includes(title)) return false
-    if (!badge) return true
-    const mark = clean(card.querySelector('.BadgeText')?.textContent ?? '')
-    return mark.includes(badge)
-  })
-    // "logotype" is contained in "logotypes", so an exact title wins.
-  return (
-    cards.find((card) => clean(card.querySelector('.CardTitle')?.textContent ?? '') === title) ??
-    cards[0] ??
-    null
-  )
-}
-
 type SavedStyle = { el: HTMLElement; style: string | null }
+
+function orchestratorCards() {
+  return [...document.querySelectorAll<HTMLElement>('.Card[data-card-id]')]
+}
+
+function cardElement(id: string) {
+  return document.querySelector<HTMLElement>(`.Card[data-card-id="${CSS.escape(id)}"]`)
+}
 
 function motion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -97,13 +95,15 @@ function restoreStyles(saved: SavedStyle[]) {
 }
 
 let motionToken = 0
-let restoreStacks: (() => void) | null = null
+let chatSessionActive = false
 let sessionCards: HTMLElement[] = []
-let orbitRing: HTMLElement | null = null
+let orbitCards: HTMLElement[] = []
+let lifecycle: StageLifecycleState = { mode: 'piles', transitionToken: 0, activeIds: [] }
 let orbitFrame = 0
 let orbitSpin = 0
-let orbitSlots: HTMLElement[] = []
 let orbitStartedAt = 0
+let pileCarouselClose: HTMLElement | null = null
+let pileCarouselCloseGlass: (() => void) | null = null
 
 let orbitTighten = 0
 let orbitTightenTarget = 0
@@ -162,6 +162,22 @@ const CAROUSEL_WHEEL_LIVE_MS = 50
 
 const CAROUSEL_STIFFNESS = 420
 const CAROUSEL_DAMPING = 36
+/** Cap stepper dots only — all cards still ride the ring. */
+const CAROUSEL_MAX_STOPS = 10
+
+function stepperStopCount(cardCount: number) {
+  return Math.min(Math.max(cardCount, 0), CAROUSEL_MAX_STOPS)
+}
+
+function cardIndexForStop(stop: number, cardCount: number, stopCount: number) {
+  if (stopCount <= 1 || cardCount <= 1) return 0
+  return Math.round((stop * (cardCount - 1)) / (stopCount - 1))
+}
+
+function stopForCardIndex(cardIndex: number, cardCount: number, stopCount: number) {
+  if (stopCount <= 1 || cardCount <= 1) return 0
+  return Math.round((cardIndex * (stopCount - 1)) / (cardCount - 1))
+}
 
 let carousel: CarouselState | null = null
 let carouselChrome: HTMLElement | null = null
@@ -173,16 +189,88 @@ let carouselProgress: Animation | null = null
 let headlineFadeTimer = 0
 let carouselGlassDispose: (() => void) | null = null
 
-export const ORBIT_INTRO_MS = 900
+export const ORBIT_INTRO_MS = 700
 export const ORBIT_HOLD_MS = 2000
-export const ORBIT_TRAVEL_MS = 1500
+/** Shorter hold for pile browse — chat keeps ORBIT_HOLD_MS. */
+export const PILE_ORBIT_HOLD_MS = 450
+export const ORBIT_TRAVEL_MS = 1100
 
 const ORBIT_REORBIT_CULL_MS = 160
 const ORBIT_REORBIT_MS = 400
 const ORBIT_REORBIT_FOCUS_MS = 280
+const ORBIT_LOADING_LIMIT = 30
+
+function selectOrbitCards(cards: HTMLElement[], limit = ORBIT_LOADING_LIMIT) {
+  if (cards.length <= limit) return [...cards]
+  const sampled: HTMLElement[] = []
+  const used = new Set<number>()
+  const span = cards.length / limit
+  for (let i = 0; i < limit; i += 1) {
+    const index = Math.min(cards.length - 1, Math.floor(i * span))
+    if (used.has(index)) continue
+    used.add(index)
+    sampled.push(cards[index]!)
+  }
+  return sampled
+}
+
+function cardIds(cards: HTMLElement[]) {
+  return cards
+    .map((card) => card.dataset.cardId)
+    .filter((id): id is string => Boolean(id))
+}
+
+function setLifecycle(mode: FolioStageMode, activeIds: string[]) {
+  lifecycle = {
+    mode,
+    activeIds,
+    transitionToken: lifecycle.transitionToken + 1,
+  }
+}
+
+function makeTransition(
+  toMode: FolioStageMode,
+  nextActiveIds: string[],
+  nonParticipantPolicy: TransitionContract['nonParticipantPolicy'] = 'hide',
+  completionRule: TransitionContract['completionRule'] = 'duration',
+): TransitionContract {
+  const previous = new Set(lifecycle.activeIds)
+  const next = new Set(nextActiveIds)
+  const participantIds = [...new Set([...lifecycle.activeIds, ...nextActiveIds])]
+  const enteringIds = nextActiveIds.filter((id) => !previous.has(id))
+  const leavingIds = lifecycle.activeIds.filter((id) => !next.has(id))
+  const contract: TransitionContract = {
+    fromMode: lifecycle.mode,
+    toMode,
+    participantIds,
+    enteringIds,
+    leavingIds,
+    nonParticipantPolicy,
+    completionRule,
+    cancelRule: 'token',
+  }
+  setLifecycle(contract.toMode, nextActiveIds)
+  return contract
+}
+
+function orbitStartAngles(cards: HTMLElement[], orbit: HTMLElement[], spin: number) {
+  const map = new Map<HTMLElement, number>()
+  const orbitCount = Math.max(orbit.length, 1)
+  orbit.forEach((card, index) => {
+    map.set(card, (index / orbitCount) * Math.PI * 2 + spin - Math.PI / 2)
+  })
+  const overflow = cards.filter((card) => !map.has(card))
+  const fan = Math.max(overflow.length - 1, 1)
+  overflow.forEach((card, index) => {
+    const t = overflow.length <= 1 ? 0.5 : index / fan
+    const spread = (t - 0.5) * (Math.PI * 0.8)
+    map.set(card, Math.PI / 2 + spread)
+  })
+  return map
+}
 
 export function chatSessionOpen() {
-  return restoreStacks !== null
+  return chatSessionActive
 }
 
 export function orbitRevealWaitMs() {
@@ -206,11 +294,6 @@ function stopOrbit() {
   if (orbitFrame) cancelAnimationFrame(orbitFrame)
   orbitFrame = 0
 }
-
-const ORBIT_THUMB_BORDER = 4
-const ORBIT_THUMB_RADIUS = 16
-const ORBIT_THUMB_SHADOW_Y = 8
-const ORBIT_THUMB_SHADOW_BLUR = 18
 
 /** Edge-to-edge along the arc — 1.25 ⇒ a 0.25-card gutter between neighbors. */
 const ORBIT_PACK = 1.25
@@ -251,35 +334,13 @@ function orbitMetrics(count: number) {
   }
 }
 
-function styleOrbitThumb(card: HTMLElement, size: number, sizeWide: number) {
-  const t = size / Math.max(sizeWide, 1)
-  const border = Math.max(1, ORBIT_THUMB_BORDER * t)
-  const radius = Math.max(2, ORBIT_THUMB_RADIUS * t)
-  const shadowY = ORBIT_THUMB_SHADOW_Y * t
-  const shadowBlur = ORBIT_THUMB_SHADOW_BLUR * t
-  card.style.border = `${border}px solid #ffffff`
-  card.style.borderRadius = `${radius}px`
-  card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.12)`
-}
-
-function placeOrbitSlot(slot: HTMLElement, index: number, total: number, spin: number, metrics: ReturnType<typeof orbitMetrics>) {
-  const angle = (index / total) * Math.PI * 2 + spin - Math.PI / 2
-  const x = metrics.cx + Math.cos(angle) * metrics.rx - metrics.size / 2
-  const y = metrics.cy + Math.sin(angle) * metrics.ry - metrics.size / 2
-  
-  const rotate = angle + Math.PI / 2
-  slot.style.width = `${metrics.size}px`
-  slot.style.height = `${metrics.size}px`
-  slot.style.transformOrigin = 'center center'
-  slot.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${rotate}rad)`
-  const card = slot.firstElementChild
-  if (card instanceof HTMLElement) styleOrbitThumb(card, metrics.size, metrics.sizeWide)
-}
-
 function paintOrbit(spin: number) {
-  if (!orbitSlots.length) return
-  const metrics = orbitMetrics(orbitSlots.length)
-  orbitSlots.forEach((slot, index) => placeOrbitSlot(slot, index, orbitSlots.length, spin, metrics))
+  if (!orbitCards.length) return
+  const metrics = orbitMetrics(orbitCards.length)
+  const ids = cardIds(orbitCards)
+  const poses = orbitPoses(ids, spin, metrics)
+  for (const card of orbitCards) applyCardSurface(card, 'orbit', metrics)
+  window.__folioSetChatPoses?.(poses, { snap: true, lerp: false })
 }
 
 function runOrbit() {
@@ -302,46 +363,37 @@ function runOrbit() {
 
 function thumbCard(card: HTMLElement) {
   dehydrateCard(card)
-  const metrics = orbitMetrics(Math.max(1, sessionCards.length || orbitSlots.length))
-  card.style.boxSizing = 'border-box'
-  card.style.position = 'relative'
-  card.style.left = 'auto'
-  card.style.top = 'auto'
-  card.style.display = 'block'
-  card.style.width = '100%'
-  card.style.height = '100%'
-  card.style.aspectRatio = '1'
-  card.style.margin = '0'
-  styleOrbitThumb(card, metrics.size, metrics.sizeWide)
-  card.style.minWidth = '0'
-  card.style.alignSelf = 'start'
-  card.style.pointerEvents = 'none'
-  card.style.opacity = '1'
-  card.style.zIndex = '1'
-  card.style.transformOrigin = 'center center'
-  card.style.transform = 'none'
-  card.style.transition = 'none'
-  card.style.contentVisibility = 'visible'
-  card.style.cursor = ''
-  const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
-  if (inner) {
-    inner.style.height = '0%'
-    inner.style.width = '0%'
-    inner.style.opacity = '0'
+  const metrics = orbitMetrics(Math.max(1, orbitCards.length))
+  applyCardSurface(card, 'orbit', metrics)
+}
+
+/** Resolve meta URLs → catalog ids (Orchestrator actors). */
+export function cardIdsForAnswer(urls: string[]): string[] {
+  const seen = new Set<string>()
+  const ids: string[] = []
+  for (const url of urls.slice(0, 6)) {
+    const card = folioCardForUrl(url)
+    if (!card || seen.has(card.id)) continue
+    seen.add(card.id)
+    ids.push(card.id)
   }
+  return ids
 }
 
 export function cardsForAnswer(urls: string[]): HTMLElement[] {
+  return cardIdsForAnswer(urls)
+    .map((id) => cardElement(id))
+    .filter((card): card is HTMLElement => Boolean(card))
+}
+
+export function cardsFromIds(ids: string[]): HTMLElement[] {
   const seen = new Set<string>()
   const cards: HTMLElement[] = []
-  for (const url of urls.slice(0, 6)) {
-    const target = targetForCardUrl(url)
-    if (!target?.title) continue
-    const key = `${target.pile}\0${target.title}\0${target.badge ?? ''}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    const card = findCard(document.body, target.title, target.badge)
-    if (card) cards.push(card as HTMLElement)
+  for (const id of ids) {
+    if (seen.has(id)) continue
+    seen.add(id)
+    const card = cardElement(id)
+    if (card) cards.push(card)
   }
   return cards
 }
@@ -356,62 +408,49 @@ export function enterChatSessionMobile() {
 
 export function enterChatSession(grid: HTMLElement) {
   markChatSession()
-  if (restoreStacks) return
-  const cards = [...document.querySelectorAll<HTMLElement>('.Card')]
-  const parents = new Map<HTMLElement, Node[]>()
-  for (const card of cards) {
-    const parent = card.parentElement
-    if (parent && !parents.has(parent)) parents.set(parent, [...parent.childNodes])
-  }
-  const inners = cards.flatMap((card) => [...card.querySelectorAll<HTMLElement>('.CardInnerContainer')])
-  const saved = savedStyles([...cards, ...inners])
+  if (chatSessionActive) return
+  chatSessionActive = true
+  // Orchestrator actors only — never scrape anonymous .Card nodes.
+  const cards = orchestratorCards()
   sessionCards = cards
-  for (const card of sessionCards) dehydrateCard(card)
-  restoreStacks = () => {
-    disposeCarousel()
-    stopOrbit()
-    orbitRing?.remove()
-    orbitRing = null
-    orbitSlots = []
-    for (const [parent, nodes] of parents) {
-      for (const node of nodes) parent.appendChild(node)
-    }
-    restoreStyles(saved)
-    restoreStacks = null
-    sessionCards = []
-    orbitStartedAt = 0
-    orbitTighten = 0
-    orbitTightenTarget = 0
-    grid.classList.remove('is-result', 'is-orbit', 'is-carousel')
-    page()?.classList.remove('is-chat-session')
-    refreshStackMedia()
+  if (!lifecycle.activeIds.length) {
+    setLifecycle('piles', cardIds(sessionCards))
   }
+  document.body.dataset.folioMode = 'orbit'
+  window.__folioSetMode?.('orbit')
+  for (const card of sessionCards) dehydrateCard(card)
+  grid.classList.remove('is-result', 'is-carousel')
 }
 
-function mountOrbitRing(grid: HTMLElement) {
-  if (!orbitRing || !orbitRing.isConnected) {
-    orbitRing = document.createElement('div')
-    orbitRing.className = 'folio-orbit-ring'
-    orbitRing.setAttribute('aria-hidden', 'true')
-  }
-  grid.replaceChildren(orbitRing)
-  orbitSlots = []
-  const metrics = orbitMetrics(sessionCards.length)
-  sessionCards.forEach((card, index) => {
-    const slot = document.createElement('div')
-    slot.className = 'folio-orbit-slot'
-    orbitRing!.appendChild(slot)
-    orbitSlots.push(slot)
-    placeOrbitSlot(slot, index, sessionCards.length, 0, metrics)
-    slot.appendChild(card)
-  })
-  return metrics
+function endChatSessionChrome(grid: HTMLElement) {
+  disposeCarousel()
+  stopOrbit()
+  removePileCarouselClose()
+  chatSessionActive = false
+  sessionCards = []
+  orbitCards = []
+  orbitStartedAt = 0
+  orbitTighten = 0
+  orbitTightenTarget = 0
+  grid.classList.remove('is-result', 'is-orbit', 'is-carousel')
+  page()?.classList.remove('is-chat-session')
+  delete document.body.dataset.folioMode
+  delete document.body.dataset.folioCarouselSource
+  for (const card of orchestratorCards()) applyCardSurface(card, 'pile')
+  window.__folioUnlockStageOffset?.()
+  window.__folioSetMode?.('piles')
+  refreshPileMedia()
+}
+
+function prepareOrbitActor(card: HTMLElement, size: number, sizeWide: number) {
+  dehydrateCard(card)
+  applyCardSurface(card, 'orbit', { size, sizeWide })
 }
 
 export function beginFolioSession(grid: HTMLElement) {
   const token = ++motionToken
-  const duration = motion() ? '0.01s' : `${ORBIT_INTRO_MS}ms`
   syncFolioVisualViewport()
+  window.__folioLockStageOffset?.()
   enterChatSession(grid)
   grid.classList.remove('is-result')
   grid.classList.add('is-orbit')
@@ -426,37 +465,68 @@ export function beginFolioSession(grid: HTMLElement) {
     card.style.display = 'block'
     card.style.opacity = '1'
   }
-  const first = new Map(sessionCards.map((card) => [card, card.getBoundingClientRect()]))
-  mountOrbitRing(grid)
-  for (const card of sessionCards) thumbCard(card)
-
+  orbitCards = selectOrbitCards(sessionCards)
+  const orbitActive = cardIds(orbitCards)
+  makeTransition('orbitLoading', orbitActive, 'hide', 'duration')
+  const orbitSet = new Set(orbitCards)
+  const allSnapshots = window.__folioPoseSnapshot?.() ?? new Map()
+  const hidePoses = new Map<string, Pose>()
   for (const card of sessionCards) {
-    const start = first.get(card)
-    const last = card.getBoundingClientRect()
-    if (!start || last.width < 2 || start.width < 2) continue
-    const dx = start.left - last.left
-    const dy = start.top - last.top
-    const scale = start.width / last.width
-    card.style.transformOrigin = 'top left'
-    card.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`
+    if (orbitSet.has(card)) continue
+    card.style.pointerEvents = 'none'
+    const id = card.dataset.cardId
+    if (!id) continue
+    const snap = allSnapshots.get(id)
+    if (snap) hidePoses.set(id, { ...snap, opacity: 0 })
+  }
+  if (hidePoses.size) window.__folioSetChatPoses?.(hidePoses, { snap: true, lerp: false })
+
+  // Pile poses are already in viewport/stage space — no stack offset conversion.
+  const fromPoses = new Map<string, Pose>()
+  for (const card of orbitCards) {
+    const id = card.dataset.cardId
+    if (!id) continue
+    const snap = allSnapshots.get(id)
+    if (!snap) continue
+    fromPoses.set(id, { ...snap, opacity: 1, z: 30 })
   }
 
-  window.setTimeout(() => {
+  const metrics = orbitMetrics(orbitCards.length)
+  for (const card of orbitCards) prepareOrbitActor(card, metrics.size, metrics.sizeWide)
+  const toPoses = orbitPoses(orbitActive, orbitSpin, metrics)
+
+  // Presenter owns the handoff — never FLIP to transform:none (that parks cards at the 0×0 slot).
+  if (fromPoses.size) window.__folioSetChatPoses?.(fromPoses, { snap: true, lerp: false })
+  else window.__folioSetChatPoses?.(toPoses, { snap: true, lerp: false })
+
+  const finish = () => {
     if (token !== motionToken) return
-    for (const card of sessionCards) {
-      card.style.transition = `transform ${duration} cubic-bezier(0.22, 1, 0.36, 1)`
-      card.style.transform = 'none'
-    }
-    window.setTimeout(() => {
-      if (token !== motionToken) return
-      runOrbit()
-    }, motion() ? 0 : ORBIT_INTRO_MS)
-  }, 40)
+    runOrbit()
+  }
+
+  if (motion() || !fromPoses.size) {
+    window.__folioSetChatPoses?.(toPoses, { snap: true, lerp: false })
+    finish()
+    return
+  }
+
+  requestAnimationFrame(() => {
+    if (token !== motionToken) return
+    window.__folioSetChatPoses?.(toPoses, { snap: false, lerp: true })
+    window.setTimeout(finish, ORBIT_INTRO_MS)
+  })
 }
 
 function cancelCarouselProgress() {
   carouselProgress?.cancel()
   carouselProgress = null
+}
+
+function removePileCarouselClose() {
+  pileCarouselCloseGlass?.()
+  pileCarouselCloseGlass = null
+  pileCarouselClose?.remove()
+  pileCarouselClose = null
 }
 
 function disposeCarousel() {
@@ -471,6 +541,7 @@ function disposeCarousel() {
   carouselChrome = null
   carouselHeadline = null
   carouselStepper = null
+  removePileCarouselClose()
   if (!carousel) return
   carousel.dispose()
   carousel = null
@@ -556,8 +627,10 @@ function syncCarouselStepper(activeOverride?: number) {
   syncCarouselStepperPos()
   if (!carouselStepper) return
   const dots = carouselStepper.querySelectorAll<HTMLElement>('.folio-carousel-dot')
+  const stopCount = dots.length
+  const stop = stopForCardIndex(active, carousel.cards.length, stopCount)
   dots.forEach((dot, index) => {
-    const on = index === active
+    const on = index === stop
     dot.classList.toggle('is-active', on)
     dot.setAttribute('aria-selected', on ? 'true' : 'false')
     if (!on) {
@@ -565,8 +638,8 @@ function syncCarouselStepper(activeOverride?: number) {
       if (fill) fill.style.width = '0%'
     }
   })
-  if (active !== carouselStepperIndex) {
-    carouselStepperIndex = active
+  if (stop !== carouselStepperIndex) {
+    carouselStepperIndex = stop
     cancelCarouselProgress()
     if (carouselPlaying) restartCarouselProgress()
     else fillActiveDot()
@@ -585,7 +658,7 @@ function lockCarouselPillWidth(pill: HTMLElement, count: number) {
   pill.style.minWidth = `${width}px`
 }
 
-function mountCarouselStepper(count: number) {
+function mountCarouselStepper(cardCount: number) {
   cancelCarouselProgress()
   carouselChrome?.remove()
   carouselChrome = null
@@ -602,7 +675,8 @@ function mountCarouselStepper(count: number) {
   headline.className = 'folio-carousel-headline'
   chrome.appendChild(headline)
 
-  if (count >= 2) {
+  const stops = stepperStopCount(cardCount)
+  if (stops >= 2) {
     const root = document.createElement('div')
     root.className = 'folio-carousel-stepper'
 
@@ -610,12 +684,13 @@ function mountCarouselStepper(count: number) {
     pill.className = 'folio-carousel-pill'
     pill.setAttribute('role', 'tablist')
     pill.setAttribute('aria-label', 'Card pages')
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < stops; i++) {
+      const cardIndex = cardIndexForStop(i, cardCount, stops)
       const dot = document.createElement('button')
       dot.type = 'button'
       dot.className = 'folio-carousel-dot'
       dot.setAttribute('role', 'tab')
-      dot.setAttribute('aria-label', `Show card ${i + 1}`)
+      dot.setAttribute('aria-label', `Show card ${cardIndex + 1}`)
       const fill = document.createElement('span')
       fill.className = 'folio-carousel-dot-fill'
       fill.setAttribute('aria-hidden', 'true')
@@ -623,11 +698,11 @@ function mountCarouselStepper(count: number) {
       dot.addEventListener('click', (event) => {
         event.preventDefault()
         pauseCarouselAutoplay()
-        snapCarousel(i)
+        snapCarousel(cardIndexForStop(i, cardCount, stops))
       })
       pill.appendChild(dot)
     }
-    lockCarouselPillWidth(pill, count)
+    lockCarouselPillWidth(pill, stops)
     root.appendChild(pill)
     chrome.appendChild(root)
     carouselStepper = root
@@ -716,55 +791,46 @@ function orbitThumbSize(count: number) {
 
 function carouselMetrics(count: number) {
   const { size, focusX, focusY } = folioFocusMetrics()
-  const packCount = Math.max(sessionCards.length, count, 1)
-  const thumb = orbitThumbSize(packCount)
-  const { width, height } = folioViewport()
-  const thumbRadius = Math.max(width, height) / 2 - thumb * 0.2
-  
-  const radius = clampRingRadius(
-    packCount,
-    size * (thumbRadius / Math.max(thumb, 1)),
-    size,
-  )
-  // Same angular step for every carousel length — don’t re-pack mid-session.
+  // Pack to the loading-orbit step so chat answers and pile opens share circumference.
+  // Chat: orbitCards ≈ ORBIT_LOADING_LIMIT. Pile open skips orbit — fall back to that limit
+  // instead of session/pile length (e.g. 8), which widens step to ~45° and drops neighbors.
+  const packCount = Math.max(orbitCards.length || ORBIT_LOADING_LIMIT, count, 1)
   const step = (Math.PI * 2) / packCount
+  const n = Math.max(packCount, 2)
+  // Exact ORBIT_PACK chord (0.25-card gutter) at every screen size.
+  const radius = (size * ORBIT_PACK) / (2 * Math.sin(Math.PI / n))
   return { size, radius, step, cx: focusX, cy: focusY + radius, focusX, focusY }
 }
 
-function styleCarouselCard(card: HTMLElement, size: number) {
+function styleCarouselCard(card: HTMLElement, _size: number) {
   hydrateCard(card)
-  card.style.boxSizing = 'border-box'
-  card.style.position = 'fixed'
-  card.style.margin = '0'
-  card.style.width = `${size}px`
-  card.style.height = `${size}px`
-  card.style.border = '10px solid #ffffff'
-  card.style.borderRadius = '24px'
-  card.style.boxShadow = '0 0px 30px rgba(0, 0, 0, 0.15)'
-  card.style.opacity = '1'
-  card.style.filter = 'none'
-  card.style.display = 'block'
-  card.style.pointerEvents = 'auto'
-  card.style.cursor = 'pointer'
-  card.style.contentVisibility = 'visible'
-  card.style.transformOrigin = 'center center'
-  
-  const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
-  if (inner) {
-    inner.style.height = '0%'
-    inner.style.width = '0%'
-    inner.style.opacity = '0'
-  }
+  applyCardSurface(card, 'carousel')
 }
 
-function carouselBounds() {
-  if (!carousel?.cards.length) return { min: 0, max: 0 }
-  return { min: 0, max: Math.max(0, (carousel.cards.length - 1) * carousel.step) }
+function carouselPeriod() {
+  if (!carousel?.cards.length) return 0
+  return carousel.cards.length * carousel.step
 }
 
-function clampCarouselOffset(logical: number) {
-  const { min, max } = carouselBounds()
-  return Math.min(max, Math.max(min, logical))
+function wrapCarouselIndex(index: number, total = carousel?.cards.length ?? 0) {
+  if (total <= 0) return 0
+  return ((index % total) + total) % total
+}
+
+function shortestCarouselDelta(from: number, to: number, total: number) {
+  if (total <= 0) return 0
+  let d = ((to - from) % total) + total
+  d %= total
+  if (d > total / 2) d -= total
+  return d
+}
+
+function normalizeCarouselOffset(logical: number) {
+  const span = carouselPeriod()
+  if (span <= 0) return 0
+  let next = ((logical % span) + span) % span
+  if (next > span - 1e-9) next = 0
+  return next
 }
 
 function easeOutCubic(t: number) {
@@ -811,24 +877,65 @@ function arcAvoidingBarrier(from: number, to: number, barrier: number) {
   return Math.abs(short) <= Math.abs(long) ? short : long
 }
 
-function placeOnRing(
+function ringPoseFor(
   card: HTMLElement,
   pose: RingPose,
   angle: number,
   scale = 1,
+  opacity = 1,
+): Pose | null {
+  const id = card.dataset.cardId
+  if (!id) return null
+  const next = carouselPoses([id], 0, pose, 0, false).get(id)!
+  next.rotate = ((angle + Math.PI / 2) * 180) / Math.PI
+  next.scale = scale
+  next.z = Math.round(20 + Math.cos(angle + Math.PI / 2) * 20)
+  next.x = pose.cx + Math.cos(angle) * pose.radius - pose.size / 2
+  next.y = pose.cy + Math.sin(angle) * pose.radius - pose.size / 2
+  next.width = pose.size
+  next.height = pose.size
+  next.opacity = opacity
+  return next
+}
+
+function placeOnRingBatch(
+  entries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }>,
 ) {
-  const x = pose.cx + Math.cos(angle) * pose.radius - pose.size / 2
-  const y = pose.cy + Math.sin(angle) * pose.radius - pose.size / 2
-  const rotate = angle + Math.PI / 2
-  const align = Math.cos(angle + Math.PI / 2)
-  card.style.transition = 'none'
-  card.style.left = `${x}px`
-  card.style.top = `${y}px`
-  card.style.width = `${pose.size}px`
-  card.style.height = `${pose.size}px`
-  card.style.transformOrigin = 'center center'
-  card.style.transform = `rotate(${rotate}rad) scale(${scale})`
-  card.style.zIndex = String(Math.round(20 + align * 20))
+  const poses = new Map<string, Pose>()
+  for (const entry of entries) {
+    const id = entry.card.dataset.cardId
+    const next = ringPoseFor(
+      entry.card,
+      entry.pose,
+      entry.angle,
+      entry.scale ?? 1,
+      entry.opacity ?? 1,
+    )
+    if (!id || !next) continue
+    poses.set(id, next)
+  }
+  if (poses.size) window.__folioSetChatPoses?.(poses, { snap: true, lerp: false })
+}
+
+function placeOnRing(card: HTMLElement, pose: RingPose, angle: number, scale = 1, opacity = 1) {
+  placeOnRingBatch([{ card, pose, angle, scale, opacity }])
+}
+
+function applyOrbitSurfaceProgress(
+  card: HTMLElement,
+  size: number,
+  sizeWide: number,
+  t: number,
+) {
+  // t=0 orbit thumb → t=1 carousel/pile chrome
+  const orbitT = size / Math.max(sizeWide, 1)
+  const border = lerp(Math.max(1, 4 * orbitT), ORCH.border, t)
+  const radius = lerp(Math.max(2, 16 * orbitT), ORCH.radius, t)
+  const shadowY = lerp(8 * orbitT, 0, t)
+  const shadowBlur = lerp(18 * orbitT, 30, t)
+  card.style.border = `${border}px solid #ffffff`
+  card.style.borderRadius = `${radius}px`
+  card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.15)`
 }
 
 function paintCarousel(logical: number, stepperIndex?: number) {
@@ -838,14 +945,11 @@ function paintCarousel(logical: number, stepperIndex?: number) {
   if (!total) return
   
   const pose: RingPose = { cx, cy, radius, size }
-  cards.forEach((card, index) => {
-    const angle = -Math.PI / 2 + index * step - logical
-    const align = Math.cos(angle + Math.PI / 2)
-    const scale = 0.9 + 0.1 * Math.max(0, align)
-    placeOnRing(card, pose, angle, scale)
-    card.style.opacity = '1'
-    card.style.filter = 'none'
-  })
+  const ids = cards
+    .map((card) => card.dataset.cardId)
+    .filter((id): id is string => Boolean(id))
+  const poses = carouselPoses(ids, logical, pose, step, true)
+  window.__folioSetChatPoses?.(poses)
   carousel.offset = logical
   syncCarouselStepper(stepperIndex)
 }
@@ -859,16 +963,13 @@ function stopCarouselSpring() {
 function applyCarouselInput(raw: number, originIndex: number) {
   if (!carousel) return raw
   const { step } = carousel
-  const { min, max } = carouselBounds()
-  const lo = Math.max(min, (originIndex - 1) * step)
-  const hi = Math.min(max, (originIndex + 1) * step)
+  const lo = (originIndex - 1) * step
+  const hi = (originIndex + 1) * step
   if (raw < lo) {
-    if (lo <= min) return min
     const over = lo - raw
     return lo - (over * 0.32) / (1 + over * 3.2)
   }
   if (raw > hi) {
-    if (hi >= max) return max
     const over = raw - hi
     return hi + (over * 0.32) / (1 + over * 3.2)
   }
@@ -877,15 +978,13 @@ function applyCarouselInput(raw: number, originIndex: number) {
 
 function resolveGestureSnapIndex(fromOffset: number, originIndex: number, velocity = 0) {
   if (!carousel) return originIndex
-  const { step, cards } = carousel
-  const last = cards.length - 1
-  const origin = Math.min(last, Math.max(0, originIndex))
-  const delta = fromOffset - origin * step
-  let next = origin
-  if (delta > step * CAROUSEL_COMMIT_FRAC || velocity > CAROUSEL_FLICK_VELOCITY) next = origin + 1
-  else if (delta < -step * CAROUSEL_COMMIT_FRAC || velocity < -CAROUSEL_FLICK_VELOCITY) next = origin - 1
-  next = Math.min(origin + 1, Math.max(origin - 1, next))
-  return Math.min(last, Math.max(0, next))
+  const { step } = carousel
+  const delta = fromOffset - originIndex * step
+  let next = originIndex
+  if (delta > step * CAROUSEL_COMMIT_FRAC || velocity > CAROUSEL_FLICK_VELOCITY) next = originIndex + 1
+  else if (delta < -step * CAROUSEL_COMMIT_FRAC || velocity < -CAROUSEL_FLICK_VELOCITY) next = originIndex - 1
+  next = Math.min(originIndex + 1, Math.max(originIndex - 1, next))
+  return next
 }
 
 /**
@@ -895,19 +994,29 @@ function resolveGestureSnapIndex(fromOffset: number, originIndex: number, veloci
  */
 function advanceGestureOriginIfNeeded() {
   if (!carousel) return
-  const { step, cards } = carousel
-  const last = cards.length - 1
+  const { step } = carousel
   const origin = carousel.gestureOrigin
   const delta = carousel.offset - origin * step
-  if (delta >= step * 0.92 && origin < last) carousel.gestureOrigin = origin + 1
-  else if (delta <= -step * 0.92 && origin > 0) carousel.gestureOrigin = origin - 1
+  if (delta >= step * 0.92) carousel.gestureOrigin = origin + 1
+  else if (delta <= -step * 0.92) carousel.gestureOrigin = origin - 1
 }
 
 function syncCarouselRestFromOffset(velocity = 0) {
   if (!carousel) return
-  carousel.offset = clampCarouselOffset(carousel.offset)
   carousel.rest =
     resolveGestureSnapIndex(carousel.offset, carousel.gestureOrigin, velocity) * carousel.step
+}
+
+function settleCarouselSeam() {
+  if (!carousel) return
+  const span = carouselPeriod()
+  if (span <= 0) return
+  const before = carousel.offset
+  carousel.offset = normalizeCarouselOffset(carousel.offset)
+  carousel.rest = normalizeCarouselOffset(carousel.rest)
+  carousel.gestureOrigin = activeCarouselIndex()
+  // Re-paint when we crossed the seam so poses don't keep an unwrapped focus.
+  if (Math.abs(before - carousel.offset) > 1e-6) paintCarousel(carousel.offset)
 }
 
 function ensureCarouselSpring() {
@@ -921,7 +1030,6 @@ function ensureCarouselSpring() {
 
     if (inputOwns) {
       carousel.velocity = 0
-      carousel.offset = clampCarouselOffset(carousel.offset)
       paintCarousel(carousel.offset)
       carousel.springFrame = requestAnimationFrame(tick)
       return
@@ -931,13 +1039,13 @@ function ensureCarouselSpring() {
     const accel = CAROUSEL_STIFFNESS * delta - CAROUSEL_DAMPING * carousel.velocity
     carousel.velocity += accel * dt
     carousel.offset += carousel.velocity * dt
-    carousel.offset = clampCarouselOffset(carousel.offset)
 
     if (Math.abs(carousel.rest - carousel.offset) < 0.0004 && Math.abs(carousel.velocity) < 0.02) {
       carousel.offset = carousel.rest
       carousel.velocity = 0
       carousel.springFrame = 0
-      paintCarousel(carousel.rest)
+      settleCarouselSeam()
+      paintCarousel(carousel.offset)
       return
     }
 
@@ -951,25 +1059,26 @@ function snapCarousel(index?: number) {
   if (!carousel || !carousel.cards.length) return
   const total = carousel.cards.length
   const { step } = carousel
-  const { min, max } = carouselBounds()
-  let target: number
+  const fromIndex = activeCarouselIndex()
+  let toIndex: number
   if (typeof index === 'number') {
-    target = Math.min(max, Math.max(min, (((index % total) + total) % total) * step))
+    toIndex = wrapCarouselIndex(index, total)
     carousel.drag = null
   } else {
-    target = Math.min(
-      max,
-      Math.max(min, resolveGestureSnapIndex(carousel.offset, carousel.gestureOrigin) * step),
-    )
+    toIndex = resolveGestureSnapIndex(carousel.offset, carousel.gestureOrigin)
   }
-  const toIndex = Math.round(target / step)
-  carousel.gestureOrigin = toIndex
+  // Keep travel continuous across the seam (n-1 → n ≡ 0, not a long rewind).
+  const delta = shortestCarouselDelta(fromIndex, wrapCarouselIndex(toIndex, total), total)
+  const target = fromIndex * step + delta * step
+  carousel.gestureOrigin = fromIndex + delta
   carousel.rest = target
   carousel.inputUntil = 0
   if (motion()) {
     stopCarouselSpring()
     carousel.velocity = 0
-    paintCarousel(target, toIndex)
+    carousel.offset = target
+    settleCarouselSeam()
+    paintCarousel(carousel.offset, wrapCarouselIndex(toIndex, total))
     return
   }
   ensureCarouselSpring()
@@ -978,9 +1087,7 @@ function snapCarousel(index?: number) {
 function activeCarouselIndex() {
   if (!carousel?.cards.length) return 0
   const { step, cards } = carousel
-  const clamped = clampCarouselOffset(carousel.offset)
-  const i = Math.round(clamped / step)
-  return Math.min(cards.length - 1, Math.max(0, i))
+  return wrapCarouselIndex(Math.round(carousel.offset / step), cards.length)
 }
 
 function carouselDragGain() {
@@ -997,20 +1104,18 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
 
   const onWheel = (event: WheelEvent) => {
     if (!carousel) return
+    // Masonry is pointer-events:none — listen on window so wheel works off-card.
+    if (event.target instanceof Element) {
+      if (event.target.closest('textarea, input, select, [contenteditable="true"]')) return
+    }
     event.preventDefault()
     pauseCarouselAutoplay()
-    const { min, max } = carouselBounds()
     const delta = (event.deltaY + event.deltaX) * CAROUSEL_WHEEL_GAIN
-        // Bookends are inert — no rubber, no bounce, no outbound reaction.
-    if (
-      (carousel.offset >= max - 1e-6 && delta > 0) ||
-      (carousel.offset <= min + 1e-6 && delta < 0)
-    ) {
-      return
-    }
     const now = performance.now()
-        // New interaction once the live window lapses — re-arm even mid-spring so flick-flick isn’t blocked.
+    // New interaction once the live window lapses — re-arm even mid-spring so flick-flick isn’t blocked.
     if (now >= carousel.inputUntil) {
+      // Normalize so origin stays near [0, n) while offset may sit past the seam.
+      settleCarouselSeam()
       carousel.gestureOrigin = activeCarouselIndex()
     }
     carousel.offset = applyCarouselInput(carousel.offset + delta, carousel.gestureOrigin)
@@ -1025,11 +1130,11 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
   const onPointerDown = (event: PointerEvent) => {
     if (!carousel || event.button > 0) return
     if (!(event.target instanceof Element)) return
-    if (!grid.contains(event.target)) return
     const card = event.target.closest('.Card') as HTMLElement | null
     const hit = card && carousel.cards.includes(card) ? card : null
     if (!hit) return
     pauseCarouselAutoplay()
+    settleCarouselSeam()
     carousel.gestureOrigin = activeCarouselIndex()
     carousel.velocity = 0
     const now = performance.now()
@@ -1093,19 +1198,17 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
     const card = drag.card
     if (!card || !carousel.cards.includes(card)) return
     const index = carousel.cards.indexOf(card)
+    // Pointer capture suppresses the natural click — synthesize one so off-state
+    // taps both slide into focus and open (same path as the focused card).
     if (index !== activeCarouselIndex()) {
-      event.preventDefault()
-      event.stopPropagation()
+      pauseCarouselAutoplay()
       snapCarousel(index)
-      return
     }
-    // Pointer capture suppresses the click FolioEngine listens for.
     event.preventDefault()
     event.stopPropagation()
     card.click()
   }
 
-    // Unfocused cards only scroll into focus; actions stay on the focused card.
   const onClickCapture = (event: MouseEvent) => {
     if (!carousel) return
     if (!(event.target instanceof Element)) return
@@ -1113,8 +1216,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
     if (!card || !carousel.cards.includes(card)) return
     const index = carousel.cards.indexOf(card)
     if (index === activeCarouselIndex()) return
-    event.preventDefault()
-    event.stopPropagation()
+    // Bring off-state cards into focus; leave the event alone so openCard still runs.
     pauseCarouselAutoplay()
     snapCarousel(index)
   }
@@ -1136,13 +1238,13 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
     syncCarouselStepperPos()
   }
 
-  grid.addEventListener('wheel', onWheel, { passive: false })
-  grid.addEventListener('pointerdown', onPointerDown, { passive: false })
-  grid.addEventListener('pointermove', onPointerMove)
-  grid.addEventListener('pointerup', endDrag)
-  grid.addEventListener('pointercancel', endDrag)
-  grid.addEventListener('lostpointercapture', endDrag)
-  grid.addEventListener('click', onClickCapture, true)
+  window.addEventListener('wheel', onWheel, { passive: false })
+  window.addEventListener('pointerdown', onPointerDown, { passive: false })
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', endDrag)
+  window.addEventListener('pointercancel', endDrag)
+  window.addEventListener('lostpointercapture', endDrag)
+  window.addEventListener('click', onClickCapture, true)
   const unbindViewport = bindFolioVisualViewport((layoutChanged) => {
     if (!layoutChanged) return
     onResize()
@@ -1169,13 +1271,13 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
         card.style.filter = 'none'
         card.style.opacity = '1'
       }
-      grid.removeEventListener('wheel', onWheel)
-      grid.removeEventListener('pointerdown', onPointerDown)
-      grid.removeEventListener('pointermove', onPointerMove)
-      grid.removeEventListener('pointerup', endDrag)
-      grid.removeEventListener('pointercancel', endDrag)
-      grid.removeEventListener('lostpointercapture', endDrag)
-      grid.removeEventListener('click', onClickCapture, true)
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', endDrag)
+      window.removeEventListener('pointercancel', endDrag)
+      window.removeEventListener('lostpointercapture', endDrag)
+      window.removeEventListener('click', onClickCapture, true)
       unbindViewport()
       grid.classList.remove('is-carousel')
     },
@@ -1186,15 +1288,14 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
 export function reorbitSession(grid: HTMLElement): Promise<void> {
   const token = ++motionToken
 
-  
   const prior = carousel
   const kept = (prior?.cards.length ? prior.cards : sessionCards.filter((card) => {
-    if (card.style.display === 'none') return false
+    if (card.style.opacity === '0') return false
     const rect = card.getBoundingClientRect()
     return rect.width > 2 && rect.height > 2
   })).filter((card) => sessionCards.includes(card))
   const activeIndex = prior ? activeCarouselIndex() : 0
-  const fromOffset = prior ? clampCarouselOffset(prior.offset) : 0
+  const fromOffset = prior ? normalizeCarouselOffset(prior.offset) : 0
   const resultRing: RingPose = prior
     ? { cx: prior.cx, cy: prior.cy, radius: prior.radius, size: prior.size }
     : (() => {
@@ -1208,10 +1309,9 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   enterChatSession(grid)
   window.scrollTo(0, 0)
 
-  
   orbitTighten = 1
   orbitTightenTarget = 1
-  const orbitCount = Math.max(sessionCards.length, 1)
+  const orbitCount = Math.max(orbitCards.length, 1)
   const startMetrics = orbitMetrics(orbitCount)
   const startRing: RingPose = {
     cx: startMetrics.cx,
@@ -1222,16 +1322,18 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   const startRatio = startRing.size / Math.max(startRing.radius, 1)
   const endRatio = resultRing.size / Math.max(resultRing.radius, 1)
 
-  const startAngles = new Map<HTMLElement, number>()
-  sessionCards.forEach((card, index) => {
-    startAngles.set(card, (index / orbitCount) * Math.PI * 2 + orbitSpin - Math.PI / 2)
-  })
+  const startAngles = orbitStartAngles(sessionCards, orbitCards, orbitSpin)
 
   const focusCard = kept[Math.min(activeIndex, Math.max(kept.length - 1, 0))] ?? kept[0]
   if (!focusCard) {
     grid.classList.remove('is-carousel', 'is-result')
     grid.classList.add('is-orbit')
-    mountOrbitRing(grid)
+    orbitCards = selectOrbitCards(sessionCards)
+    for (const card of orbitCards) {
+      card.style.display = 'block'
+      card.style.opacity = '1'
+      thumbCard(card)
+    }
     orbitStartedAt = performance.now() - ORBIT_INTRO_MS
     runOrbit()
     return Promise.resolve()
@@ -1256,13 +1358,8 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
 
   grid.classList.remove('is-carousel', 'is-orbit')
   grid.classList.add('is-result')
-  grid.replaceChildren()
-  orbitRing = null
-  orbitSlots = []
 
   for (const card of sessionCards) {
-    grid.appendChild(card)
-    card.style.position = 'fixed'
     card.style.boxSizing = 'border-box'
     card.style.margin = '0'
     card.style.pointerEvents = 'none'
@@ -1279,52 +1376,41 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
 
   const singleFocus = !multi && !prior
 
-  
-  
+  const seedEntries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
   for (const card of kept) {
-    card.style.display = 'block'
-    card.style.opacity = '1'
-    card.style.border = '10px solid #ffffff'
-    card.style.borderRadius = '24px'
-    card.style.boxShadow = '0 0px 30px rgba(0, 0, 0, 0.15)'
+    applyCardSurface(card, 'carousel')
     if (singleFocus) continue
     const angle = endAngles.get(card) ?? -Math.PI / 2
     const align = Math.cos(angle + Math.PI / 2)
-    placeOnRing(card, resultRing, angle, multi ? 0.9 + 0.1 * Math.max(0, align) : 1)
+    seedEntries.push({
+      card,
+      pose: resultRing,
+      angle,
+      scale: multi ? 0.9 + 0.1 * Math.max(0, align) : 1,
+      opacity: 1,
+    })
   }
   for (const card of culls) {
-    card.style.display = 'block'
-    card.style.opacity = '0'
-    card.style.border = '10px solid #ffffff'
-    card.style.borderRadius = '24px'
-    card.style.boxShadow = '0 0px 30px rgba(0, 0, 0, 0.15)'
-    placeOnRing(card, resultRing, settledAngles.get(card) ?? -Math.PI / 2, 0)
+    applyCardSurface(card, 'carousel')
+    seedEntries.push({
+      card,
+      pose: resultRing,
+      angle: settledAngles.get(card) ?? -Math.PI / 2,
+      scale: 0,
+      opacity: 0,
+    })
   }
+  if (seedEntries.length) placeOnRingBatch(seedEntries)
 
   const barrier = settledAngles.get(focusCard) ?? -Math.PI / 2
 
   return (async () => {
-    
     if (singleFocus) {
       const card = focusCard
-      const before = card.getBoundingClientRect()
       placeOnRing(card, resultRing, -Math.PI / 2, 1)
-      const last = card.getBoundingClientRect()
-      if (last.width > 2 && before.width > 2) {
-        card.style.transformOrigin = 'top left'
-        card.style.transform = `translate(${before.left - last.left}px, ${before.top - last.top}px) scale(${before.width / Math.max(last.width, 1)})`
-        void grid.offsetHeight
-        card.style.transition = `transform ${motion() ? 0.01 : ORBIT_REORBIT_FOCUS_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
-        card.style.transform = 'none'
-        await wait(motion() ? 0 : ORBIT_REORBIT_FOCUS_MS)
-        if (token !== motionToken) return
-        card.style.transition = 'none'
-        placeOnRing(card, resultRing, -Math.PI / 2, 1)
-      }
       endAngles.set(card, -Math.PI / 2)
     }
 
-    
     const fromAngles = kept.map((card) => endAngles.get(card) ?? -Math.PI / 2)
     const toAngles = kept.map((card) => startAngles.get(card) ?? -Math.PI / 2)
     const slides = fromAngles.map((from, i) => {
@@ -1332,7 +1418,6 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
       const to = toAngles[i]!
       return card === focusCard ? angleDelta(from, to) : arcAvoidingBarrier(from, to, barrier)
     })
-    const cullSet = new Set(culls)
     const cullRamp = ORBIT_REORBIT_MS / Math.max(ORBIT_REORBIT_CULL_MS, 1)
     await animateMs(motion() ? 0 : ORBIT_REORBIT_MS, token, (t) => {
       const radius = lerp(resultRing.radius, startRing.radius, t)
@@ -1344,42 +1429,41 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
         size,
       }
       const cullT = Math.min(1, t * cullRamp)
-      const border = lerp(10, ORBIT_THUMB_BORDER * (startRing.size / startMetrics.sizeWide), t)
-      const radiusPx = lerp(24, ORBIT_THUMB_RADIUS * (startRing.size / startMetrics.sizeWide), t)
-      const shadowY = lerp(0, ORBIT_THUMB_SHADOW_Y * (startRing.size / startMetrics.sizeWide), t)
-      const shadowBlur = lerp(30, ORBIT_THUMB_SHADOW_BLUR * (startRing.size / startMetrics.sizeWide), t)
+      const entries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
       kept.forEach((card, i) => {
         const live = fromAngles[i]! + slides[i]! * t
         const align = Math.cos(live + Math.PI / 2)
         const scale = multi ? 0.9 + 0.1 * Math.max(0, align) : 1
-        card.style.border = `${border}px solid #ffffff`
-        card.style.borderRadius = `${radiusPx}px`
-        card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.15)`
-        card.style.opacity = '1'
-        placeOnRing(card, pose, live, scale)
+        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, 1 - t)
+        entries.push({ card, pose, angle: live, scale, opacity: 1 })
       })
       for (const card of culls) {
         const angle = (startAngles.get(card) ?? 0) + focusSpin * (1 - t)
-        card.style.border = `${border}px solid #ffffff`
-        card.style.borderRadius = `${radiusPx}px`
-        card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.15)`
-        card.style.opacity = String(cullT)
-        placeOnRing(card, pose, angle, cullT)
+        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, 1 - t)
+        entries.push({ card, pose, angle, scale: cullT, opacity: cullT })
       }
+      placeOnRingBatch(entries)
     })
     if (token !== motionToken) return
 
     grid.classList.remove('is-result')
     grid.classList.add('is-orbit')
-    mountOrbitRing(grid)
+    orbitCards = selectOrbitCards(sessionCards)
+    const orbitActive = cardIds(orbitCards)
+    makeTransition('orbitLoading', orbitActive, 'hide', 'duration')
+    const orbitSet = new Set(orbitCards)
     for (const card of sessionCards) {
+      if (!orbitSet.has(card)) {
+        card.style.opacity = '0'
+        card.style.pointerEvents = 'none'
+        continue
+      }
       card.style.display = 'block'
       card.style.transition = 'none'
-      card.style.transform = 'none'
       card.style.opacity = '1'
       thumbCard(card)
     }
-    
+
     orbitStartedAt = performance.now() - ORBIT_INTRO_MS
     runOrbit()
   })()
@@ -1411,6 +1495,14 @@ export type RevealSessionOptions = {
   onCull?: () => void
 }
 
+export function revealSessionCardIds(
+  grid: HTMLElement,
+  ids: string[],
+  options?: RevealSessionOptions,
+) {
+  revealSessionCards(grid, cardsFromIds(ids), options)
+}
+
 export function revealSessionCards(
   grid: HTMLElement,
   chosen: HTMLElement[],
@@ -1419,8 +1511,11 @@ export function revealSessionCards(
   const token = ++motionToken
   disposeCarousel()
   stopOrbit()
+  window.__folioLockStageOffset?.()
   const keep = new Set(chosen.filter((card) => sessionCards.includes(card)))
-  const orbitCount = Math.max(sessionCards.length, 1)
+  const carouselActive = cardIds([...keep])
+  makeTransition('carouselResult', carouselActive, 'hide', 'duration')
+  const orbitCount = Math.max(orbitCards.length, 1)
   const startMetrics = orbitMetrics(orbitCount)
   const startRing: RingPose = {
     cx: startMetrics.cx,
@@ -1429,47 +1524,46 @@ export function revealSessionCards(
     size: startMetrics.size,
   }
 
-  
-  const startAngles = new Map<HTMLElement, number>()
-  sessionCards.forEach((card, index) => {
-    startAngles.set(card, (index / orbitCount) * Math.PI * 2 + orbitSpin - Math.PI / 2)
-  })
+  const startAngles = orbitStartAngles(sessionCards, orbitCards, orbitSpin)
 
   grid.classList.remove('is-orbit')
   grid.classList.add('is-result')
-  grid.replaceChildren()
-  orbitRing = null
-  orbitSlots = []
+  document.body.dataset.folioMode = 'carousel'
+  window.__folioSetMode?.('carousel')
 
   if (!keep.size) {
     for (const card of sessionCards) {
-      grid.appendChild(card)
-      card.style.display = 'none'
+      const id = card.dataset.cardId
+      if (!id) continue
+      // hide via presenter
     }
+    const hide = new Map<string, Pose>()
+    for (const card of sessionCards) {
+      const id = card.dataset.cardId
+      if (!id) continue
+      const snap = window.__folioPoseSnapshot?.([id])?.get(id)
+      if (snap) hide.set(id, { ...snap, opacity: 0 })
+    }
+    if (hide.size) window.__folioSetChatPoses?.(hide, { snap: true, lerp: false })
     options?.onCull?.()
+    window.__folioUnlockStageOffset?.()
     return
   }
 
+  const seed: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
   for (const card of sessionCards) {
     const angle = startAngles.get(card)
     if (angle == null) continue
-    grid.appendChild(card)
-    card.style.position = 'fixed'
-    card.style.boxSizing = 'border-box'
-    card.style.margin = '0'
-    card.style.opacity = '1'
-    card.style.pointerEvents = 'none'
-    card.style.contentVisibility = 'visible'
-    card.style.display = 'block'
-    styleOrbitThumb(card, startRing.size, startMetrics.sizeWide)
-    placeOnRing(card, startRing, angle, 1)
+    applyCardSurface(card, 'orbit', { size: startRing.size, sizeWide: startMetrics.sizeWide })
+    seed.push({ card, pose: startRing, angle, scale: 1, opacity: 1 })
   }
+  placeOnRingBatch(seed)
 
   const culls = sessionCards.filter((card) => !keep.has(card))
   const focusCard =
     chosen.find((card) => keep.has(card)) ??
     [...keep][0]!
-  
+
   const settledAngles = new Map<HTMLElement, number>()
   const focusSpin = angleDelta(startAngles.get(focusCard) ?? -Math.PI / 2, -Math.PI / 2)
   for (const card of sessionCards) {
@@ -1491,7 +1585,7 @@ export function revealSessionCards(
     radius: endMetrics.radius,
     size: endMetrics.size,
   }
-  
+
   const startRatio = startRing.size / Math.max(startRing.radius, 1)
   const endRatio = endRing.size / Math.max(endRing.radius, 1)
   const endAngles = new Map(
@@ -1502,8 +1596,16 @@ export function revealSessionCards(
   )
 
   void (async () => {
-    
-    await animateMs(motion() ? 0 : ORBIT_TRAVEL_MS * 0.55, token, (t) => {
+    const barrier = settledAngles.get(focusCard) ?? -Math.PI / 2
+    const startAs = kept.map((card) => startAngles.get(card) ?? -Math.PI / 2)
+    const settledAs = kept.map((card) => settledAngles.get(card) ?? -Math.PI / 2)
+    const toAngles = kept.map((card) => endAngles.get(card)!)
+    const slides = settledAs.map((from, i) =>
+      kept[i] === focusCard ? 0 : arcAvoidingBarrier(from, toAngles[i]!, barrier),
+    )
+
+    // One continuous expand: grow ring + focus spin + slide into slots + cull.
+    await animateMs(motion() ? 0 : ORBIT_TRAVEL_MS, token, (t) => {
       const radius = lerp(startRing.radius, endRing.radius, t)
       const size = radius * lerp(startRatio, endRatio, t)
       const pose: RingPose = {
@@ -1512,102 +1614,248 @@ export function revealSessionCards(
         radius,
         size,
       }
-      const spin = focusSpin * t
-      const border = lerp(
-        ORBIT_THUMB_BORDER * (startRing.size / startMetrics.sizeWide),
-        10,
-        t,
-      )
-      const radiusPx = lerp(
-        ORBIT_THUMB_RADIUS * (startRing.size / startMetrics.sizeWide),
-        24,
-        t,
-      )
-      const shadowY = lerp(
-        ORBIT_THUMB_SHADOW_Y * (startRing.size / startMetrics.sizeWide),
-        0,
-        t,
-      )
-      const shadowBlur = lerp(
-        ORBIT_THUMB_SHADOW_BLUR * (startRing.size / startMetrics.sizeWide),
-        30,
-        t,
-      )
-      for (const card of sessionCards) {
-        if (card.style.display === 'none') continue
-        const angle = (startAngles.get(card) ?? 0) + spin
-        card.style.border = `${border}px solid #ffffff`
-        card.style.borderRadius = `${radiusPx}px`
-        card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.15)`
-        placeOnRing(card, pose, angle, 1)
-      }
-    })
-    if (token !== motionToken) return
+      const entries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
 
-    
-    for (const card of sessionCards) {
-      if (card.style.display === 'none') continue
-      const angle = settledAngles.get(card)
-      if (angle == null) continue
-      card.style.border = '10px solid #ffffff'
-      card.style.borderRadius = '24px'
-      card.style.boxShadow = '0 0px 30px rgba(0, 0, 0, 0.15)'
-      placeOnRing(card, endRing, angle, 1)
+      kept.forEach((card, i) => {
+        const angle = startAs[i]! + focusSpin * t + slides[i]! * t
+        const align = Math.cos(angle + Math.PI / 2)
+        const scale = multi ? 0.9 + 0.1 * Math.max(0, align) : 1
+        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, t)
+        entries.push({ card, pose, angle, scale, opacity: 1 })
+      })
+
+      for (const card of culls) {
+        const base = startAngles.get(card)
+        if (base == null) continue
+        const angle = base + focusSpin * t
+        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, t)
+        entries.push({ card, pose, angle, scale: 1 - t, opacity: 1 - t })
+      }
+
+      placeOnRingBatch(entries)
+    })
+    if (token !== motionToken) {
+      window.__folioUnlockStageOffset?.()
+      return
     }
 
     options?.onCull?.()
 
-    
-    await animateMs(motion() ? 0 : 420, token, (t) => {
-      const scale = 1 - t
-      for (const card of culls) {
-        const angle = settledAngles.get(card)
-        if (angle == null) continue
-        placeOnRing(card, endRing, angle, scale)
-        card.style.opacity = String(1 - t)
-      }
-    })
-    if (token !== motionToken) return
-    for (const card of culls) card.style.display = 'none'
-
-    // Never slide through the focused card at the top.
-    const barrier = settledAngles.get(focusCard) ?? -Math.PI / 2
-    const fromAngles = kept.map((card) => settledAngles.get(card) ?? -Math.PI / 2)
-    const toAngles = kept.map((card) => endAngles.get(card)!)
-    const slides = fromAngles.map((from, i) =>
-      kept[i] === focusCard ? 0 : arcAvoidingBarrier(from, toAngles[i]!, barrier),
-    )
-    await animateMs(motion() ? 0 : ORBIT_TRAVEL_MS * 0.55, token, (t) => {
-      kept.forEach((card, i) => {
-        const live = fromAngles[i]! + slides[i]! * t
-        const align = Math.cos(live + Math.PI / 2)
-        const scale = multi ? 0.9 + 0.1 * Math.max(0, align) : 1
-        placeOnRing(card, endRing, live, scale)
-      })
-    })
-    if (token !== motionToken) return
-
+    const finalEntries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
     kept.forEach((card) => {
-      styleCarouselCard(card, endRing.size)
+      applyCardSurface(card, 'carousel')
       const angle = endAngles.get(card)!
       const align = Math.cos(angle + Math.PI / 2)
-      placeOnRing(card, endRing, angle, multi ? 0.9 + 0.1 * Math.max(0, align) : 1)
+      finalEntries.push({
+        card,
+        pose: endRing,
+        angle,
+        scale: multi ? 0.9 + 0.1 * Math.max(0, align) : 1,
+        opacity: 1,
+      })
     })
+    for (const card of culls) {
+      applyCardSurface(card, 'orbit', { size: endRing.size, sizeWide: startMetrics.sizeWide })
+      finalEntries.push({
+        card,
+        pose: endRing,
+        angle: settledAngles.get(card) ?? -Math.PI / 2,
+        scale: 0,
+        opacity: 0,
+      })
+    }
+    placeOnRingBatch(finalEntries)
     mountCarousel(grid, kept)
+    window.__folioUnlockStageOffset?.()
   })()
+}
+
+function ensureCarouselHost(): HTMLElement {
+  let host = document.querySelector<HTMLElement>('.folio-carousel-host')
+  if (host) return host
+  host = document.createElement('div')
+  host.className = 'folio-carousel-host folio-masonry'
+  Object.assign(host.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '1',
+    pointerEvents: 'none',
+  })
+  const pageEl = page()
+  if (pageEl) pageEl.append(host)
+  else document.body.append(host)
+  return host
+}
+
+function mountPileCarouselClose() {
+  removePileCarouselClose()
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.className = 'folio-all-work'
+  btn.setAttribute('aria-label', 'All work')
+  btn.textContent = 'all work'
+  btn.addEventListener('click', () => {
+    window.collapseExpandedPile?.()
+  })
+  page()?.append(btn)
+  pileCarouselClose = btn
+  pileCarouselCloseGlass = attachLiquidGlass(btn)
+}
+
+/** Direct pile → carousel lerp (no orbit bridge). */
+export function openPileCarousel(cards: HTMLElement[]) {
+  if (!cards.length) return
+  const token = ++motionToken
+  disposeCarousel()
+  stopOrbit()
+  syncFolioVisualViewport()
+  window.scrollTo(0, 0)
+  window.__folioUnlockStageOffset?.()
+
+  const run = () => {
+    if (token !== motionToken) return
+    syncFolioVisualViewport()
+
+    const host = ensureCarouselHost()
+    host.classList.remove('is-orbit')
+    host.classList.add('is-result', 'is-carousel')
+
+    document.body.dataset.folioCarouselSource = 'pile'
+    document.body.dataset.folioMode = 'carousel'
+    window.__folioSetMode?.('carousel')
+
+    chatSessionActive = false
+    sessionCards = cards
+    orbitCards = []
+
+    const keep = new Set(cards)
+    const ids = cardIds(cards)
+    makeTransition('carouselResult', ids, 'hide', 'event')
+
+    // Stage-local poses — avoids viewport↔stage conversion drift after scroll.
+    const stageEl = document.querySelector<HTMLElement>('.folio-card-stage')
+    const sr = stageEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
+    const snapshots = window.__folioLocalSnapshot?.() ?? new Map()
+    const hidePoses = new Map<string, Pose>()
+    const fromPoses = new Map<string, Pose>()
+    for (const card of orchestratorCards()) {
+      const id = card.dataset.cardId
+      if (!id) continue
+      card.style.transition = 'none'
+      const snap = snapshots.get(id)
+      if (!keep.has(card)) {
+        card.style.pointerEvents = 'none'
+        if (snap) hidePoses.set(id, { ...snap, opacity: 0, blur: 0 })
+        continue
+      }
+      if (snap) fromPoses.set(id, { ...snap, opacity: 1, blur: 0, z: 40 })
+    }
+    if (hidePoses.size) window.__folioSetLocalPoses?.(hidePoses, { snap: true, lerp: false })
+
+    const metrics = carouselMetrics(cards.length)
+    const ring: RingPose = {
+      cx: metrics.cx - sr.left,
+      cy: metrics.cy - sr.top,
+      radius: metrics.radius,
+      size: metrics.size,
+    }
+    for (const card of cards) applyCardSurface(card, 'carousel')
+    const toPoses = carouselPoses(ids, 0, ring, metrics.step, cards.length > 1)
+
+    // mountCarousel / paintCarousel speak viewport — keep those metrics in viewport space.
+    const viewportRing: RingPose = {
+      cx: metrics.cx,
+      cy: metrics.cy,
+      radius: metrics.radius,
+      size: metrics.size,
+    }
+
+    if (fromPoses.size) window.__folioSetLocalPoses?.(fromPoses, { snap: true, lerp: false })
+    else window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
+
+    const finish = () => {
+      if (token !== motionToken) return
+      window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
+      // Seed carousel state with viewport metrics; first paint converts via live stage offset.
+      mountCarousel(host, cards)
+      if (carousel) {
+        carousel.cx = viewportRing.cx
+        carousel.cy = viewportRing.cy
+        carousel.radius = viewportRing.radius
+        carousel.size = viewportRing.size
+        carousel.step = metrics.step
+        paintCarousel(0)
+      }
+      mountPileCarouselClose()
+    }
+
+    if (motion() || !fromPoses.size) {
+      window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
+      finish()
+      return
+    }
+
+    requestAnimationFrame(() => {
+      if (token !== motionToken) return
+      window.__folioSetLocalPoses?.(toPoses, { snap: false, lerp: true })
+      window.setTimeout(finish, ORBIT_INTRO_MS)
+    })
+  }
+
+  requestAnimationFrame(() => requestAnimationFrame(run))
+}
+
+/** Direct carousel → piles handoff (surface restore; runtime lerps poses). */
+export function closePileCarousel(): Promise<void> {
+  const token = ++motionToken
+  removePileCarouselClose()
+  disposeCarousel()
+  stopOrbit()
+
+  const host = document.querySelector<HTMLElement>('.folio-carousel-host')
+  host?.classList.remove('is-result', 'is-orbit', 'is-carousel')
+
+  for (const card of orchestratorCards()) {
+    applyCardSurface(card, 'pile')
+  }
+
+  sessionCards = []
+  orbitCards = []
+  orbitStartedAt = 0
+  chatSessionActive = false
+  delete document.body.dataset.folioMode
+  delete document.body.dataset.folioCarouselSource
+  window.__folioUnlockStageOffset?.()
+  refreshPileMedia()
+
+  if (token !== motionToken) return Promise.resolve()
+  return Promise.resolve()
 }
 
 export function exitChatSession() {
   motionToken += 1
   disposeCarousel()
   stopOrbit()
-  if (restoreStacks) {
-    const restore = restoreStacks
-    restoreStacks = null
-    restore()
+  removePileCarouselClose()
+  const wasPile = document.body.dataset.folioCarouselSource === 'pile'
+  const active = cardIds(sessionCards.length ? sessionCards : orchestratorCards())
+  const grid =
+    document.querySelector<HTMLElement>('.folio-masonry:not(.folio-carousel-host)') ??
+    document.querySelector<HTMLElement>('.folio-masonry') ??
+    document.querySelector<HTMLElement>('.folio-carousel-host')
+  if (chatSessionActive && grid) endChatSessionChrome(grid)
+  else {
+    chatSessionActive = false
+    sessionCards = []
+    orbitCards = []
+    delete document.body.dataset.folioMode
+    delete document.body.dataset.folioCarouselSource
+    for (const card of orchestratorCards()) applyCardSurface(card, 'pile')
+    window.__folioUnlockStageOffset?.()
+    window.__folioSetMode?.('piles')
   }
+  makeTransition('chatExit', active, 'keep', 'event')
+  makeTransition('piles', active, 'keep', 'event')
   page()?.classList.remove('is-chat-session')
-  if (document.querySelector('.CardStackLabelContainer.expanded')) {
-    window.collapseExpandedStack?.()
-  }
+  if (wasPile) window.collapseExpandedPile?.()
 }

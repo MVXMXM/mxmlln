@@ -88,7 +88,7 @@ button:disabled {
 }
 
 /* body > beats base .gradeFront { opacity:0; scale(0) } after deferred sheets.
-   Keep in sync with critical <style> in content/folio/portfolio.html. */
+   Keep in sync with the homepage stage first-paint styles. */
 @media (max-width: 768px) {
 	html,
 	body {
@@ -1496,9 +1496,9 @@ input:focus {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(0, 0, 0, 0.25);
-	backdrop-filter: blur(10px);
-	-webkit-backdrop-filter: blur(10px);
+	background: transparent;
+	backdrop-filter: blur(28px);
+	-webkit-backdrop-filter: blur(28px);
 	cursor: pointer;
 	opacity: 0;
 	transition: opacity 0.2s ease;

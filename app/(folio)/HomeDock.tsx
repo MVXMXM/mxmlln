@@ -11,7 +11,7 @@ import {
 import {
   armOrbitHold,
   beginFolioSession,
-  cardsForAnswer,
+  cardIdsForAnswer,
   enterChatSessionMobile,
   folioFocusMetrics,
   chatSessionOpen,
@@ -19,10 +19,10 @@ import {
   orbitRevealWaitMs,
   exitChatSession,
   reorbitSession,
-  revealSessionCards,
+  revealSessionCardIds,
   setOrbitLoading,
   snapFolioGrid,
-} from './reveal-card'
+} from './orchestrator/formations'
 
 type FolioTurn = {
   userMessage: string
@@ -283,7 +283,7 @@ export function HomeDock() {
   const [chatOpen, setChatOpen] = useState(false)
   const [chatMounted, setChatMounted] = useState(false)
   const [logoIn, setLogoIn] = useState(false)
-  const [answers, setAnswers] = useState<HTMLElement[] | null>(null)
+  const [answers, setAnswers] = useState<string[] | null>(null)
   const [dockLaunch, setDockLaunch] = useState(false)
   const fadeGen = useRef(0)
   const revealTimer = useRef(0)
@@ -381,7 +381,7 @@ export function HomeDock() {
 
     const id = turnId.current
     const blurb = emptyMiss ? NO_CARD_MSG : (turn.current?.assistantMessage ?? '')
-    revealSessionCards(grid, answers, {
+    revealSessionCardIds(grid, answers, {
       onCull: () => {
         void streamBlurb(blurb, setAssistantMessage, () => turnId.current === id)
       },
@@ -508,6 +508,8 @@ export function HomeDock() {
     present(item === 'about')
     if (item === 'chat') openChat()
     else closeChat()
+    if (item === 'field') window.__folioSetMode?.('field')
+    else if (item === 'work' || item === 'about') window.__folioSetMode?.('piles')
   }
 
   async function send(value: string) {
@@ -517,7 +519,7 @@ export function HomeDock() {
     document.querySelector<HTMLInputElement>('.dockComposerField')?.blur()
     const id = ++turnId.current
     if (!chatSessionOpen()) {
-      const restoring = !!document.querySelector('.CardStackLabelContainer.expanded')
+      const restoring = document.body.dataset.folioCarouselSource === 'pile'
       exitChatSession()
       if (restoring) await new Promise((resolve) => window.setTimeout(resolve, 420))
       if (turnId.current !== id) return
@@ -607,7 +609,9 @@ export function HomeDock() {
         ? card.cardURLs.filter((url): url is string => typeof url === 'string')
         : []
       if (turnId.current !== id) return
-      const chosen = cardsForAnswer(urls.length ? urls : turn.current.cardURL ? [turn.current.cardURL] : [])
+      const chosen = cardIdsForAnswer(
+        urls.length ? urls : turn.current.cardURL ? [turn.current.cardURL] : [],
+      )
       const waitMs = orbitRevealWaitMs()
       revealTimer.current = window.setTimeout(() => {
         revealTimer.current = 0

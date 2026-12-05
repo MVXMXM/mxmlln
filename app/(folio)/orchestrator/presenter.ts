@@ -1,0 +1,148 @@
+import type { Pose } from './types'
+
+export type ActorNode = {
+  id: string
+  el: HTMLElement
+  current: Pose
+  target: Pose
+}
+
+type SetTargetOptions = {
+  snap?: boolean
+  lerp?: boolean
+  /** Opacity/blur via CSS 0.3s ease (pile hover); RAF only lerps geometry. */
+  cssFade?: boolean
+  /** Per-frame mix toward target (default 0.18). Higher = snappier. */
+  mix?: number
+}
+
+const FADE_CSS = 'opacity 0.3s ease, filter 0.3s ease'
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+function mixPose(from: Pose, to: Pose, t: number, snapFade: boolean): Pose {
+  return {
+    x: lerp(from.x, to.x, t),
+    y: lerp(from.y, to.y, t),
+    width: lerp(from.width, to.width, t),
+    height: lerp(from.height, to.height, t),
+    rotate: lerp(from.rotate, to.rotate, t),
+    scale: lerp(from.scale, to.scale, t),
+    opacity: snapFade ? to.opacity : lerp(from.opacity, to.opacity, t),
+    z: to.z,
+    blur: snapFade ? (to.blur ?? 0) : lerp(from.blur ?? 0, to.blur ?? 0, t),
+  }
+}
+
+function applyFade(el: HTMLElement, pose: Pose) {
+  el.style.transition = FADE_CSS
+  el.style.opacity = String(pose.opacity)
+  el.style.filter = pose.blur ? `blur(${pose.blur}px)` : 'none'
+}
+
+function applyPose(el: HTMLElement, pose: Pose, cssFade: boolean, origin = 'center center') {
+  el.style.position = 'absolute'
+  el.style.left = '0'
+  el.style.top = '0'
+  el.style.width = `${pose.width}px`
+  el.style.height = `${pose.height}px`
+  el.style.zIndex = String(pose.z)
+  el.style.transformOrigin = origin
+  el.style.transform = `translate(${pose.x}px, ${pose.y}px) rotate(${pose.rotate}deg) scale(${pose.scale})`
+  el.style.willChange = 'transform, opacity'
+  if (cssFade) return
+  el.style.opacity = String(pose.opacity)
+  el.style.filter = pose.blur ? `blur(${pose.blur}px)` : ''
+  el.style.transition = 'none'
+}
+
+export function createPresenter(actors: Map<string, ActorNode>) {
+  let raf = 0
+  let running = false
+  let cssFade = false
+  let mixT = 0.18
+
+  function tick() {
+    raf = 0
+    let busy = false
+    const t = mixT
+    for (const actor of actors.values()) {
+      const next = mixPose(actor.current, actor.target, t, cssFade)
+      const dx = Math.abs(next.x - actor.target.x)
+      const dy = Math.abs(next.y - actor.target.y)
+      const ds = Math.abs(next.scale - actor.target.scale)
+      const dr = Math.abs(next.rotate - actor.target.rotate)
+      if (cssFade) {
+        if (dx + dy + ds + dr > 0.4) busy = true
+        else Object.assign(next, actor.target)
+      } else {
+        const db = Math.abs((next.blur ?? 0) - (actor.target.blur ?? 0))
+        const dop = Math.abs(next.opacity - actor.target.opacity)
+        if (dx + dy + ds + dr + db * 2 + dop * 40 > 0.4) busy = true
+        else Object.assign(next, actor.target)
+      }
+      actor.current = next
+      applyPose(actor.el, next, cssFade)
+    }
+    if (busy) {
+      raf = requestAnimationFrame(tick)
+    } else {
+      running = false
+    }
+  }
+
+  return {
+    apply(targets: Map<string, Pose>) {
+      cssFade = false
+      for (const [id, pose] of targets) {
+        const actor = actors.get(id)
+        if (!actor) continue
+        actor.target = pose
+        actor.current = { ...pose }
+        applyPose(actor.el, pose, false)
+      }
+    },
+    setTargets(targets: Map<string, Pose>, options: SetTargetOptions = {}) {
+      const snap = options.snap ?? false
+      const lerp = options.lerp ?? true
+      cssFade = options.cssFade ?? false
+      mixT = options.mix ?? 0.18
+      for (const [id, pose] of targets) {
+        const actor = actors.get(id)
+        if (!actor) continue
+        actor.target = pose
+        if (cssFade) {
+          applyFade(actor.el, pose)
+          actor.current = {
+            ...actor.current,
+            opacity: pose.opacity,
+            blur: pose.blur ?? 0,
+          }
+        }
+        if (snap || !lerp) {
+          actor.current = { ...pose }
+          applyPose(actor.el, pose, cssFade)
+          if (cssFade) applyFade(actor.el, pose)
+        }
+      }
+      if (snap || !lerp) return
+      if (!running) {
+        running = true
+        raf = requestAnimationFrame(tick)
+      }
+    },
+    poseSnapshot(ids?: string[]) {
+      const pick = ids ? new Set(ids) : null
+      const snapshot = new Map<string, Pose>()
+      for (const [id, actor] of actors) {
+        if (pick && !pick.has(id)) continue
+        snapshot.set(id, { ...actor.current })
+      }
+      return snapshot
+    },
+    dispose() {
+      if (raf) cancelAnimationFrame(raf)
+      running = false
+    },
+  }
+}

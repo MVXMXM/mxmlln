@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import { AboutView } from './AboutView'
-import { FolioMarkup } from './FolioMarkup'
+import { FolioChrome } from './FolioChrome'
 import { FolioScripts } from './FolioScripts'
 import { HomeDock } from './HomeDock'
+import { Orchestrator } from './orchestrator'
 
 const description =
   'The design portfolio of Maximillian Piras: product design for tech startups (user experience & user interfaces) focused on AI, branding, animation, & illustration.'
@@ -25,7 +26,8 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
-      <FolioMarkup />
+      <FolioChrome />
+      <Orchestrator />
       <AboutView />
       <HomeDock />
       <FolioScripts />

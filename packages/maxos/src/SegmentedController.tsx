@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 export function SegmentedController<T extends string>({
   label,
@@ -11,7 +11,7 @@ export function SegmentedController<T extends string>({
   bordered = true,
 }: {
   label: string;
-  items: readonly { id: T; label: string; expanded?: boolean }[];
+  items: readonly { id: T; label: string; icon?: ReactNode; expanded?: boolean }[];
   value: T;
   onChange: (value: T) => void;
   animate?: boolean;
@@ -64,13 +64,14 @@ export function SegmentedController<T extends string>({
       aria-label={label}
       data-static={!animate || undefined}
       data-bordered={bordered || undefined}
+      data-icons={items.some((item) => item.icon) || undefined}
       ref={segmentsRef}
     >
       <span className="segmented-controller-indicator" ref={indicatorRef} aria-hidden="true">
         <span className="segmented-controller-labels">
           {items.map((item) => (
             <span key={item.id} className="segmented-controller-label">
-              {item.label}
+              {item.icon ?? item.label}
             </span>
           ))}
         </span>
@@ -80,11 +81,12 @@ export function SegmentedController<T extends string>({
           key={item.id}
           type="button"
           className="segmented-controller-button"
+          aria-label={item.label}
           aria-pressed={value === item.id}
           aria-expanded={item.expanded}
           onClick={() => onChange(item.id)}
         >
-          {item.label}
+          {item.icon ?? item.label}
         </button>
       ))}
     </div>

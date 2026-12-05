@@ -21,19 +21,43 @@ export function AboutView() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
-    const stacks = document.querySelector('.AllStacks')
-    if (!(stacks instanceof HTMLElement) || !stacks.parentElement) return
-    const stage = document.createElement('div')
-    stage.className = 'folio-stage'
-    const mount = document.createElement('div')
-    mount.className = 'folio-about-slot'
-    stacks.before(stage)
-    stage.append(stacks, mount)
-    setSlot(mount)
+    let disposed = false
+    let detach: (() => void) | undefined
+    let timer = 0
+
+    const attach = (workPane: HTMLElement) => {
+      if (disposed || detach) return
+      const stage = document.createElement('div')
+      stage.className = 'folio-stage'
+      const aboutSlot = document.createElement('div')
+      aboutSlot.className = 'folio-about-slot'
+      workPane.before(stage)
+      stage.append(workPane, aboutSlot)
+      setSlot(aboutSlot)
+      detach = () => {
+        stage.before(workPane)
+        stage.remove()
+        setSlot(null)
+      }
+    }
+
+    const work = document.querySelector('.folio-work-pane')
+    if (work instanceof HTMLElement && work.parentElement) {
+      attach(work)
+    } else {
+      timer = window.setInterval(() => {
+        const next = document.querySelector('.folio-work-pane')
+        if (!(next instanceof HTMLElement) || !next.parentElement) return
+        window.clearInterval(timer)
+        timer = 0
+        attach(next)
+      }, 50)
+    }
+
     return () => {
-      stage.before(stacks)
-      stage.remove()
-      setSlot(null)
+      disposed = true
+      if (timer) window.clearInterval(timer)
+      detach?.()
     }
   }, [])
 
@@ -43,8 +67,8 @@ export function AboutView() {
     if (!root) return
     fanTimeline(root)
 
-    // FolioEngine sets window.openLightbox after async boot — resolve on click,
-    // not at bind time, or About mounts before the engine and photos stay dead.
+    // openLightbox is installed after FolioScripts boots — resolve on click,
+    // not at bind time, or About can mount first and photos stay dead.
     const onPhotoClick = (event: Event) => {
       const photo = event.currentTarget
       if (!(photo instanceof HTMLImageElement)) return

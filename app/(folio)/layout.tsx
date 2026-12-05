@@ -4,9 +4,8 @@ import './folio.css'
 
 export const viewport: Viewport = {
   width: 'device-width',
-  initialScale: 0.75,
-  // Match initial — maximumScale: 1 still allowed Safari to zoom 0.75 → 1 on focus.
-  maximumScale: 0.75,
+  initialScale: 1,
+  maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
   interactiveWidget: 'overlays-content',

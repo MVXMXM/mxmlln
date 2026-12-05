@@ -1,0 +1,898 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import { FOLIO_CARDS, folioPileCards, type FolioCard } from '@/content/folio/catalog'
+import { openLightbox } from '../lightbox'
+import {
+  applyCardSurface,
+  createCardElement,
+  dehydrateCards,
+  hydrateCards,
+  mountCardVideo,
+  unmountCardVideo,
+} from './actors'
+import { closePileCarousel, openPileCarousel } from './formations'
+import {
+  buildFieldSlots,
+  fieldCameraHome,
+  fieldColumnCount,
+  fieldMetrics,
+  fieldPoses,
+  fieldWorldSize,
+  type FieldCamera,
+  type FieldSlot,
+} from './layouts/field'
+import { cardsInPile, PILES, pilesPoses, type PileOrigin } from './layouts/piles'
+import { ORCH } from './metrics'
+import { createPresenter, type ActorNode } from './presenter'
+import type {
+  FolioMode,
+  FolioPileName,
+  FolioStageMode,
+  PileLayoutState,
+  Pose,
+  StageLifecycleState,
+  TransitionContract,
+} from './types'
+
+const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
+  position: 'fixed',
+  zIndex: '2',
+  top: '50%',
+  left: '50%',
+  transform: 'translate(-50%, -50%)',
+  width: '100vw',
+  height: '100lvh',
+  backgroundColor: 'rgba(255, 255, 255, 0.75)',
+  overflow: 'hidden',
+  filter: 'blur(150px)',
+  borderRadius: '0px',
+  opacity: '1',
+  transition: 'all 0.5s ease',
+}
+
+const LABEL_VALUE_REST: Partial<CSSStyleDeclaration> = {
+  opacity: '1',
+  zIndex: '50',
+  filter: 'blur(0px)',
+  fontFamily: '"Homemade Apple", cursive',
+  fontWeight: '500',
+  letterSpacing: '1.5px',
+  fontSize: '18px',
+  color: '#000000',
+  padding: '0px',
+  height: '64px',
+  width: 'auto',
+  flex: '0 0 64px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  overflow: 'visible',
+  textTransform: 'lowercase',
+  transition: 'all 0.15s ease',
+}
+
+function stackHoverEnabled() {
+  return window.matchMedia('(min-width: 769px)').matches
+}
+
+function mediaUrl(path: string | undefined) {
+  if (!path) return ''
+  if (path.startsWith('http') || path.startsWith('/')) return path
+  return `/${path}`
+}
+
+function openCard(card: FolioCard, el: HTMLElement) {
+  const href = card.href
+  if (href && openLightbox({ kind: 'youtube', src: href, sourceEl: el })) return
+
+  if (card.action === 'link' || card.action === 'read') {
+    if (!href) return
+    if (href.startsWith('/blog')) window.open(href, '_blank', 'noopener,noreferrer')
+    else if (href.startsWith('/')) window.location.href = href
+    else window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+
+  if (card.action === 'play' && href) {
+    window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+
+  const video = el.querySelector('video')
+  const videoSrc = mediaUrl(
+    video?.currentSrc || video?.getAttribute('src') || el.dataset.videoSrc || undefined,
+  )
+  if (videoSrc) {
+    openLightbox({ kind: 'video', src: videoSrc, sourceEl: el })
+    return
+  }
+  const imageSrc = mediaUrl(el.dataset.src)
+  if (imageSrc) openLightbox({ kind: 'image', src: imageSrc, sourceEl: el })
+}
+
+function resetGradeFront() {
+  const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
+  if (!gradeFront) return
+  Object.assign(gradeFront.style, GRADE_FRONT_REST)
+}
+
+function focusGradeFront(hit: HTMLElement, opts: { followOnly?: boolean } = {}) {
+  const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
+  if (!gradeFront) return
+  const rect = hit.getBoundingClientRect()
+  const cx = `${rect.left + rect.width / 2}px`
+  const cy = `${rect.top + rect.height / 2}px`
+  if (opts.followOnly) {
+    gradeFront.style.top = cy
+    gradeFront.style.left = cx
+    return
+  }
+  gradeFront.style.width = '600px'
+  gradeFront.style.height = '600px'
+  gradeFront.style.top = cy
+  gradeFront.style.left = cx
+  gradeFront.style.filter = 'blur(50px)'
+  gradeFront.style.borderRadius = '400px'
+  gradeFront.style.opacity = '1'
+  gradeFront.style.transform = 'translate(-50%, -50%)'
+  gradeFront.style.transition =
+    'width 0.45s ease, height 0.45s ease, filter 0.45s ease, border-radius 0.45s ease, top 0.25s linear, left 0.25s linear'
+}
+
+function applyHoverChrome(
+  active: FolioPileName | null,
+  hitEls: Map<FolioPileName, HTMLElement>,
+  pileEls: Map<FolioPileName, HTMLElement>,
+) {
+  for (const pile of PILES) {
+    const hit = hitEls.get(pile)
+    const label = pileEls.get(pile)
+    const value = label?.querySelector<HTMLElement>('.folio-pile-label')
+    if (!hit || !label || !value) continue
+    const isActive = active === pile
+    const dim = Boolean(active) && !isActive
+    hit.style.transition = 'opacity 0.3s ease, filter 0.3s ease, z-index 0.3s ease'
+    value.style.transition = 'opacity 0.3s ease, filter 0.3s ease'
+    if (!active) {
+      hit.style.opacity = '1'
+      hit.style.filter = 'none'
+      hit.style.zIndex = '100'
+      Object.assign(value.style, LABEL_VALUE_REST)
+      continue
+    }
+    if (dim) {
+      hit.style.opacity = '0.8'
+      hit.style.filter = 'blur(20px)'
+      hit.style.zIndex = '30'
+      value.style.opacity = '0.8'
+      value.style.filter = 'blur(20px)'
+    } else {
+      hit.style.opacity = '1'
+      hit.style.filter = 'none'
+      hit.style.zIndex = '800'
+      value.style.opacity = '1'
+      value.style.filter = 'none'
+    }
+  }
+}
+
+export function Orchestrator() {
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const rootEl = rootRef.current
+    if (!rootEl) return
+    const root = rootEl
+
+    const cards = folioPileCards()
+    const pileIds = new Set(cards.map((card) => card.id))
+    const fieldCards = FOLIO_CARDS
+    const byId = new Map(fieldCards.map((card) => [card.id, card]))
+    const actors = new Map<string, ActorNode>()
+    const rotations = new Map<string, number>()
+    const state: PileLayoutState = { hoverPile: null }
+    const initialFieldCell = fieldMetrics().cell
+    let fieldSlots: FieldSlot[] = buildFieldSlots(
+      fieldCards,
+      fieldColumnCount(window.innerWidth, initialFieldCell),
+    )
+    let fieldCamera: FieldCamera = fieldCameraHome(fieldSlots, initialFieldCell)
+    let mode: FolioMode = 'piles'
+    let lifecycle: StageLifecycleState = {
+      mode: 'piles',
+      transitionToken: 0,
+      activeIds: cards.map((card) => card.id),
+    }
+    const presenter = createPresenter(actors)
+    const pileEls = new Map<FolioPileName, HTMLElement>()
+    const hitEls = new Map<FolioPileName, HTMLElement>()
+    let fieldDrag: {
+      x: number
+      y: number
+      camX: number
+      camY: number
+      moved: boolean
+      pointerId: number
+      card: FolioCard | null
+    } | null = null
+    let fieldRaf = 0
+    let fieldCamTarget: FieldCamera = { ...fieldCamera }
+    let fieldHoverId: string | null = null
+
+    const workPane = document.createElement('div')
+    workPane.className = 'folio-work-pane'
+    Object.assign(workPane.style, {
+      position: 'relative',
+      width: '100%',
+      minHeight: '100%',
+    })
+
+    const stage = document.createElement('div')
+    stage.className = 'folio-card-stage'
+    Object.assign(stage.style, {
+      position: 'absolute',
+      inset: '0',
+      zIndex: '600',
+      pointerEvents: 'none',
+      overflow: 'visible',
+    })
+
+    const content = document.createElement('div')
+    content.className = 'ContentContainer'
+    Object.assign(content.style, {
+      // relative so title/chrome contribute page height (absolute collapsed scroll).
+      position: 'relative',
+      zIndex: '500',
+      width: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      visibility: 'hidden',
+      transform: 'translateY(200%)',
+      overflow: 'visible',
+    })
+
+    const title = document.createElement('div')
+    title.className = 'TitleBlock3'
+    Object.assign(title.style, {
+      position: 'relative',
+      display: 'flex',
+      flexDirection: 'column',
+      flexWrap: 'nowrap',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: '100%',
+      maxWidth: '800px',
+      height: '200px',
+      marginTop: '140px',
+      marginBottom: '40px',
+      opacity: '1',
+      overflow: 'hidden',
+      transition: 'all 0.3s ease',
+    })
+    title.innerHTML = `<div class="Text" style="text-align:center;">
+      <div class="Name" id="Siggy" style="padding:0px;font-size:20px;">Design Portfolio by Maximillian Piras</div>
+      <div class="Title" style="padding:0px;">Amplifying human capabilities with<br class="titleBreak">
+        delightful <div class="ampersand">&amp;</div>
+        instinctual technology.
+      </div>
+    </div>`
+
+    const chrome = document.createElement('div')
+    chrome.className = 'folio-work-chrome'
+    Object.assign(chrome.style, {
+      display: 'flex',
+      flexDirection: 'row',
+      height: 'auto',
+      width: '100vw',
+      maxWidth: '1024px',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: '80px',
+      margin: '76px 0 200px',
+      transition: 'all 0.15s ease',
+      boxSizing: 'border-box',
+    })
+
+    function toStageMode(next: FolioMode): FolioStageMode {
+      if (next === 'orbit') return 'orbitLoading'
+      if (next === 'carousel') return 'carouselResult'
+      return next
+    }
+
+    function syncFieldGrid() {
+      const { cell } = fieldMetrics(window.innerWidth)
+      const cols = fieldColumnCount(window.innerWidth, cell)
+      const prev = fieldWorldSize(fieldSlots, cell)
+      if (cols === prev.cols) return
+      fieldSlots = buildFieldSlots(fieldCards, cols)
+      const next = fieldWorldSize(fieldSlots, cell)
+      const nx = prev.periodX > 0 ? (fieldCamera.x / prev.periodX) * next.periodX : next.periodX * 0.5
+      const ny = prev.periodY > 0 ? (fieldCamera.y / prev.periodY) * next.periodY : next.periodY * 0.5
+      fieldCamera = { x: nx, y: ny }
+      fieldCamTarget = {
+        x: prev.periodX > 0 ? (fieldCamTarget.x / prev.periodX) * next.periodX : nx,
+        y: prev.periodY > 0 ? (fieldCamTarget.y / prev.periodY) * next.periodY : ny,
+      }
+    }
+
+    function fieldViewMetrics() {
+      syncFieldGrid()
+      const { cell, base } = fieldMetrics(window.innerWidth)
+      const { cols, rows } = fieldWorldSize(fieldSlots, cell)
+      return {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        cell,
+        base,
+        cols,
+        rows,
+      }
+    }
+
+    function syncFieldDots() {
+      const tile = 16
+      const wrap = (n: number) => ((n % tile) + tile) % tile
+      // Cards draw as world − camera; slide the lattice the same way.
+      document.documentElement.style.setProperty('--field-dot-x', `${wrap(-fieldCamera.x)}px`)
+      document.documentElement.style.setProperty('--field-dot-y', `${wrap(-fieldCamera.y)}px`)
+    }
+
+    function paintField(snap = false) {
+      if (mode !== 'field') return
+      const metrics = fieldViewMetrics()
+      const poses = fieldPoses(fieldSlots, fieldCamera, metrics, fieldHoverId)
+      presenter.setTargets(poses, {
+        snap,
+        lerp: !snap,
+        cssFade: true,
+        mix: snap ? undefined : 0.35,
+      })
+      syncFieldDots()
+      if (fieldHoverId) {
+        const hoverEl = actors.get(fieldHoverId)?.el
+        if (hoverEl) focusGradeFront(hoverEl, { followOnly: true })
+      }
+    }
+
+    function setFieldHover(next: string | null) {
+      if (next === fieldHoverId) return
+      fieldHoverId = next
+      stage.style.cursor = fieldDrag ? 'grabbing' : next ? 'pointer' : 'grab'
+      const hoverEl = next ? actors.get(next)?.el : null
+      if (hoverEl) focusGradeFront(hoverEl)
+      else resetGradeFront()
+      paintField(false)
+    }
+
+    function tickFieldCam() {
+      fieldRaf = 0
+      if (mode !== 'field') return
+      const dx = fieldCamTarget.x - fieldCamera.x
+      const dy = fieldCamTarget.y - fieldCamera.y
+      if (Math.abs(dx) + Math.abs(dy) < 0.2) {
+        fieldCamera = { ...fieldCamTarget }
+        paintField(true)
+        return
+      }
+      fieldCamera = {
+        x: fieldCamera.x + dx * 0.22,
+        y: fieldCamera.y + dy * 0.22,
+      }
+      paintField(true)
+      fieldRaf = requestAnimationFrame(tickFieldCam)
+    }
+
+    function nudgeFieldCam(dx: number, dy: number) {
+      fieldCamTarget = { x: fieldCamTarget.x + dx, y: fieldCamTarget.y + dy }
+      if (!fieldRaf) fieldRaf = requestAnimationFrame(tickFieldCam)
+    }
+
+    function attachStageField() {
+      Object.assign(stage.style, {
+        position: 'fixed',
+        inset: '0',
+        zIndex: '600',
+        pointerEvents: 'auto',
+        cursor: 'grab',
+        overflow: 'hidden',
+      })
+      if (stage.parentElement !== root) root.append(stage)
+      document.documentElement.classList.add('folio-field-active')
+      window.scrollTo(0, 0)
+    }
+
+    function attachStagePiles() {
+      Object.assign(stage.style, {
+        position: 'absolute',
+        inset: '0',
+        zIndex: '600',
+        pointerEvents: 'none',
+        cursor: '',
+        overflow: 'visible',
+      })
+      if (stage.parentElement !== content) content.append(stage)
+      document.documentElement.classList.remove('folio-field-active')
+    }
+
+    function setLifecycle(
+      nextMode: FolioStageMode,
+      updates: Partial<Pick<StageLifecycleState, 'activeIds'>> = {},
+    ) {
+      lifecycle = {
+        ...lifecycle,
+        mode: nextMode,
+        transitionToken: lifecycle.transitionToken + 1,
+        ...updates,
+      }
+    }
+
+    function transitionContract(
+      toMode: FolioStageMode,
+      nextActiveIds: string[],
+      policy: TransitionContract['nonParticipantPolicy'] = 'hide',
+      completionRule: TransitionContract['completionRule'] = 'settled',
+    ): TransitionContract {
+      const previous = new Set(lifecycle.activeIds)
+      const next = new Set(nextActiveIds)
+      const participantIds = [...new Set([...lifecycle.activeIds, ...nextActiveIds])]
+      const enteringIds = nextActiveIds.filter((id) => !previous.has(id))
+      const leavingIds = lifecycle.activeIds.filter((id) => !next.has(id))
+      return {
+        fromMode: lifecycle.mode,
+        toMode,
+        participantIds,
+        enteringIds,
+        leavingIds,
+        nonParticipantPolicy: policy,
+        completionRule,
+        cancelRule: 'token',
+      }
+    }
+
+    let lockedStageOffset: { left: number; top: number } | null = null
+
+    function stageOffset() {
+      if (lockedStageOffset) return lockedStageOffset
+      const rect = stage.getBoundingClientRect()
+      return { left: rect.left, top: rect.top }
+    }
+
+    /** Hit origins in stage-local space (stable under ContentContainer intro transform). */
+    function pileOrigins(): Map<FolioPileName, PileOrigin> {
+      const origins = new Map<FolioPileName, PileOrigin>()
+      const origin = stageOffset()
+      for (const pile of PILES) {
+        const hit = hitEls.get(pile)
+        if (!hit) continue
+        const rect = hit.getBoundingClientRect()
+        origins.set(pile, { left: rect.left - origin.left, top: rect.top - origin.top })
+      }
+      return origins
+    }
+
+    let pileExitTimer = 0
+
+    function paint(snap = false, mix?: number) {
+      if (mode !== 'piles') return
+      for (const pile of PILES) {
+        const label = pileEls.get(pile)
+        const hit = hitEls.get(pile)
+        if (!label || !hit) continue
+        label.style.display = 'flex'
+        label.style.width = `${ORCH.label}px`
+        label.style.height = `${ORCH.label}px`
+        label.style.minHeight = `${ORCH.label}px`
+        label.style.overflow = 'visible'
+        hit.style.width = `${ORCH.pile}px`
+        hit.style.height = `${ORCH.pile}px`
+        hit.style.cursor = 'pointer'
+      }
+      chrome.style.maxWidth = '1024px'
+      chrome.style.gap = '80px'
+      chrome.style.margin = '76px 0 200px'
+      chrome.style.justifyContent = 'center'
+      applyHoverChrome(state.hoverPile, hitEls, pileEls)
+      const poses = pilesPoses(cards, state, rotations, pileOrigins())
+      for (const [id, actor] of actors) {
+        if (poses.has(id)) continue
+        poses.set(id, {
+          ...actor.current,
+          opacity: 0,
+          blur: 0,
+          z: 0,
+        })
+      }
+      presenter.setTargets(poses, {
+        snap,
+        cssFade: true,
+        mix,
+      })
+    }
+
+    function setMode(next: FolioMode) {
+      if (next === mode && next !== 'piles') return
+      const from = mode
+      mode = next
+      document.body.dataset.folioMode = next
+      if (next === 'piles') delete document.body.dataset.folioCarouselSource
+      const stageMode = toStageMode(next)
+      const activeIds =
+        next === 'piles'
+          ? cards.map((card) => card.id)
+          : next === 'field'
+            ? fieldCards.map((card) => card.id)
+            : lifecycle.activeIds
+      const contract = transitionContract(stageMode, activeIds)
+      setLifecycle(contract.toMode, { activeIds })
+      const showChrome = next === 'piles'
+      chrome.style.visibility = showChrome ? '' : 'hidden'
+      chrome.style.pointerEvents = showChrome ? '' : 'none'
+      title.style.visibility = showChrome ? '' : 'hidden'
+      content.style.visibility = next === 'field' ? 'hidden' : ''
+
+      if (next === 'field') {
+        if (pileExitTimer) {
+          window.clearTimeout(pileExitTimer)
+          pileExitTimer = 0
+        }
+        state.hoverPile = null
+        fieldHoverId = null
+        applyHoverChrome(null, hitEls, pileEls)
+        resetGradeFront()
+        attachStageField()
+        syncFieldGrid()
+        const { cell } = fieldMetrics()
+        fieldCamera = fieldCameraHome(fieldSlots, cell)
+        fieldCamTarget = { ...fieldCamera }
+        for (const actor of actors.values()) {
+          applyCardSurface(actor.el, 'field')
+          hydrateCards([actor.el])
+        }
+        paintField(from !== 'field')
+        return
+      }
+
+      if (from === 'field') {
+        fieldDrag = null
+        fieldHoverId = null
+        if (fieldRaf) {
+          cancelAnimationFrame(fieldRaf)
+          fieldRaf = 0
+        }
+        document.documentElement.style.removeProperty('--field-dot-x')
+        document.documentElement.style.removeProperty('--field-dot-y')
+        attachStagePiles()
+        for (const actor of actors.values()) {
+          if (!pileIds.has(actor.id)) {
+            actor.el.style.pointerEvents = 'none'
+          }
+        }
+      }
+
+      if (next === 'piles') {
+        for (const actor of actors.values()) {
+          applyCardSurface(actor.el, 'pile')
+        }
+        if (pileExitTimer) {
+          window.clearTimeout(pileExitTimer)
+          pileExitTimer = 0
+        }
+        // Resize/hover: snap. Field/carousel exit: short snappy lerp then settle.
+        if (from === 'piles') {
+          paint(true)
+        } else {
+          paint(false, 0.55)
+          pileExitTimer = window.setTimeout(() => {
+            pileExitTimer = 0
+            if (mode === 'piles') paint(true)
+          }, 140)
+        }
+      }
+    }
+
+    function openPile(pile: FolioPileName) {
+      if (mode !== 'piles') return
+      state.hoverPile = null
+      applyHoverChrome(null, hitEls, pileEls)
+      resetGradeFront()
+      const group = cardsInPile(cards, pile)
+        .map((card) => actors.get(card.id)?.el)
+        .filter((el): el is HTMLElement => Boolean(el))
+      if (!group.length) return
+      document.body.dataset.folioCarouselSource = 'pile'
+      openPileCarousel(group)
+    }
+
+    function closePileView() {
+      if (mode === 'piles') return
+      void closePileCarousel().then(() => {
+        if (document.body.dataset.folioCarouselSource === 'pile') return
+        setMode('piles')
+      })
+    }
+
+    for (const pile of PILES) {
+      const label = document.createElement('div')
+      label.className = 'folio-pile'
+      label.dataset.pile = pile
+      Object.assign(label.style, {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+        position: 'relative',
+        width: `${ORCH.label}px`,
+        height: `${ORCH.label}px`,
+        minHeight: `${ORCH.label}px`,
+        overflow: 'visible',
+        margin: '0px',
+        flexShrink: '0',
+        cursor: 'pointer',
+        transition: 'all 0.25s ease',
+      })
+
+      const hit = document.createElement('div')
+      hit.className = 'folio-pile-hit'
+      hit.id = `pile-${pile}`
+      Object.assign(hit.style, {
+        position: 'relative',
+        width: `${ORCH.pile}px`,
+        height: `${ORCH.pile}px`,
+        flexShrink: '0',
+        cursor: 'pointer',
+        margin: '0px',
+        overflow: 'visible',
+      })
+
+      const value = document.createElement('div')
+      value.className = 'folio-pile-label'
+      value.textContent = pile
+      Object.assign(value.style, LABEL_VALUE_REST)
+
+      const group = cardsInPile(cards, pile)
+      for (const card of group) {
+        const el = createCardElement(card)
+        el.style.pointerEvents = 'none'
+        stage.append(el)
+        const pose = {
+          x: 0,
+          y: 0,
+          width: ORCH.card,
+          height: ORCH.card,
+          rotate: 0,
+          scale: 1,
+          opacity: 1,
+          z: 1,
+        }
+        actors.set(card.id, { id: card.id, el, current: pose, target: pose })
+      }
+
+      label.append(hit, value)
+      chrome.append(label)
+      pileEls.set(pile, label)
+      hitEls.set(pile, hit)
+
+      label.addEventListener('click', () => {
+        if (mode !== 'piles') return
+        openPile(pile)
+      })
+
+      hit.addEventListener('mouseenter', () => {
+        if (mode !== 'piles' || !stackHoverEnabled()) return
+        state.hoverPile = pile
+        focusGradeFront(hit)
+        applyHoverChrome(pile, hitEls, pileEls)
+        paint()
+      })
+      hit.addEventListener('mouseleave', () => {
+        if (mode !== 'piles' || !stackHoverEnabled()) return
+        state.hoverPile = null
+        resetGradeFront()
+        applyHoverChrome(null, hitEls, pileEls)
+        paint()
+      })
+    }
+
+    for (const card of fieldCards) {
+      if (actors.has(card.id)) continue
+      const el = createCardElement(card)
+      el.style.pointerEvents = 'none'
+      stage.append(el)
+      const pose = {
+        x: 0,
+        y: 0,
+        width: ORCH.card,
+        height: ORCH.card,
+        rotate: 0,
+        scale: 1,
+        opacity: 0,
+        z: 0,
+      }
+      actors.set(card.id, { id: card.id, el, current: pose, target: pose })
+    }
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (document.body.dataset.folioCarouselSource === 'pile') closePileView()
+    }
+    const onResize = () => {
+      if (mode === 'field') {
+        syncFieldGrid()
+        paintField(true)
+      } else paint()
+    }
+    const onFieldWheel = (event: WheelEvent) => {
+      if (mode !== 'field') return
+      event.preventDefault()
+      nudgeFieldCam(event.deltaX, event.deltaY)
+    }
+    const onFieldPointerDown = (event: PointerEvent) => {
+      if (mode !== 'field' || event.button > 0) return
+      const target = event.target
+      const cardEl =
+        target instanceof Element ? target.closest<HTMLElement>('.Card') : null
+      const cardId = cardEl?.dataset.cardId
+      fieldDrag = {
+        x: event.clientX,
+        y: event.clientY,
+        camX: fieldCamTarget.x,
+        camY: fieldCamTarget.y,
+        moved: false,
+        pointerId: event.pointerId,
+        card: cardId ? byId.get(cardId) ?? null : null,
+      }
+      stage.setPointerCapture?.(event.pointerId)
+      stage.style.cursor = 'grabbing'
+    }
+    const onFieldPointerMove = (event: PointerEvent) => {
+      if (mode !== 'field') return
+      if (fieldDrag && event.pointerId === fieldDrag.pointerId) {
+        const dx = event.clientX - fieldDrag.x
+        const dy = event.clientY - fieldDrag.y
+        if (Math.hypot(dx, dy) > 4) {
+          fieldDrag.moved = true
+          if (fieldHoverId) setFieldHover(null)
+        }
+        if (!fieldDrag.moved) return
+        fieldCamTarget = {
+          x: fieldDrag.camX - dx,
+          y: fieldDrag.camY - dy,
+        }
+        fieldCamera = { ...fieldCamTarget }
+        paintField(true)
+        return
+      }
+      if (fieldDrag) return
+      const under = document.elementFromPoint(event.clientX, event.clientY)
+      const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
+      setFieldHover(cardEl?.dataset.cardId ?? null)
+    }
+    const onFieldPointerUp = (event: PointerEvent) => {
+      if (!fieldDrag || event.pointerId !== fieldDrag.pointerId) return
+      const drag = fieldDrag
+      fieldDrag = null
+      try {
+        stage.releasePointerCapture?.(drag.pointerId)
+      } catch {
+        /* already released */
+      }
+      if (!drag.moved && drag.card) {
+        const el = actors.get(drag.card.id)?.el
+        if (el) openCard(drag.card, el)
+      }
+      const under = document.elementFromPoint(event.clientX, event.clientY)
+      const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
+      setFieldHover(cardEl?.dataset.cardId ?? null)
+    }
+    const onFieldPointerLeave = () => {
+      if (mode !== 'field' || fieldDrag) return
+      setFieldHover(null)
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onResize)
+    window.addEventListener('wheel', onFieldWheel, { passive: false })
+    stage.addEventListener('pointerdown', onFieldPointerDown)
+    stage.addEventListener('pointerleave', onFieldPointerLeave)
+    window.addEventListener('pointermove', onFieldPointerMove)
+    window.addEventListener('pointerup', onFieldPointerUp)
+    window.addEventListener('pointercancel', onFieldPointerUp)
+
+    for (const [id, actor] of actors) {
+      const card = byId.get(id)
+      if (!card) continue
+      actor.el.addEventListener('click', (event) => {
+        event.stopPropagation()
+        if (document.body.dataset.folioMode === 'carousel') {
+          openCard(card, actor.el)
+          return
+        }
+        // Field opens via pointerup (drag vs click). Ignore native click.
+      })
+    }
+
+    // Stage lives under ContentContainer so intro translate + page scroll move piles with chrome.
+    content.append(title, chrome, stage)
+    workPane.append(content)
+    root.append(workPane)
+    paint(true)
+
+    window.__folioReady = true
+    window.__folioSetMode = setMode
+    // Formations speak viewport space; presenter stores stage-local.
+    // Lock offset for a transition token so scroll/layout mid-lerp cannot jump cards.
+    window.__folioLockStageOffset = () => {
+      lockedStageOffset = stageOffset()
+    }
+    window.__folioUnlockStageOffset = () => {
+      lockedStageOffset = null
+    }
+    window.__folioSetChatPoses = (targets, options) => {
+      const { left, top } = stageOffset()
+      const local = new Map<string, Pose>()
+      for (const [id, pose] of targets) {
+        local.set(id, { ...pose, x: pose.x - left, y: pose.y - top })
+      }
+      presenter.setTargets(local, {
+        snap: options?.snap ?? true,
+        lerp: options?.lerp ?? false,
+      })
+    }
+    window.__folioSetLocalPoses = (targets, options) => {
+      presenter.setTargets(targets, {
+        snap: options?.snap ?? true,
+        lerp: options?.lerp ?? false,
+      })
+    }
+    window.__folioLocalSnapshot = (ids) => presenter.poseSnapshot(ids)
+    window.__folioPoseSnapshot = (ids) => {
+      const { left, top } = stageOffset()
+      const snapshot = presenter.poseSnapshot(ids)
+      const viewport = new Map<string, Pose>()
+      for (const [id, pose] of snapshot) {
+        viewport.set(id, { ...pose, x: pose.x + left, y: pose.y + top })
+      }
+      return viewport
+    }
+    window.collapseExpandedPile = closePileView
+    window.mountCardVideo = mountCardVideo
+    window.unmountCardVideo = unmountCardVideo
+    window.hydratePileMedia = (rootEl) => hydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card'))
+    window.dehydratePileMedia = (rootEl) =>
+      dehydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card[data-video-src]'))
+
+    const grid = 16
+    const titleCenter = 140 + 200 / 2
+    document.documentElement.style.setProperty('--dot-shift', `${titleCenter - grid / 2}px`)
+
+    return () => {
+      if (pileExitTimer) window.clearTimeout(pileExitTimer)
+      if (fieldRaf) cancelAnimationFrame(fieldRaf)
+      presenter.dispose()
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('wheel', onFieldWheel)
+      stage.removeEventListener('pointerdown', onFieldPointerDown)
+      stage.removeEventListener('pointerleave', onFieldPointerLeave)
+      window.removeEventListener('pointermove', onFieldPointerMove)
+      window.removeEventListener('pointerup', onFieldPointerUp)
+      window.removeEventListener('pointercancel', onFieldPointerUp)
+      document.documentElement.classList.remove('folio-field-active')
+      document.documentElement.style.removeProperty('--field-dot-x')
+      document.documentElement.style.removeProperty('--field-dot-y')
+      root.replaceChildren()
+      delete window.collapseExpandedPile
+      delete window.__folioSetMode
+      delete window.__folioSetChatPoses
+      delete window.__folioPoseSnapshot
+      delete window.__folioLockStageOffset
+      delete window.__folioUnlockStageOffset
+      delete window.__folioSetLocalPoses
+      delete window.__folioLocalSnapshot
+    }
+  }, [])
+
+  return <div ref={rootRef} className="folio-orchestrator" />
+}
