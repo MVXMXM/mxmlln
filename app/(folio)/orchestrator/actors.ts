@@ -45,6 +45,73 @@ export function applyCardPoster(card: HTMLElement, videoSrc?: string) {
   card.style.position = card.style.position || 'absolute'
 }
 
+export type CardSurface = 'pile' | 'orbit' | 'carousel'
+
+export type CardSurfaceMetrics = {
+  size: number
+  sizeWide?: number
+}
+
+const ORBIT_THUMB_BORDER = 4
+const ORBIT_THUMB_RADIUS = 16
+const ORBIT_THUMB_SHADOW_Y = 8
+const ORBIT_THUMB_SHADOW_BLUR = 18
+
+const PILE_SHADOW = '0 4px 12px oklch(0.25 0.04 260 / 0.12)'
+const CAROUSEL_SHADOW = '0 0px 30px rgba(0, 0, 0, 0.15)'
+
+/** Sole owner of border / radius / shadow / pointer chrome. Presenter owns pose. */
+export function applyCardSurface(
+  card: HTMLElement,
+  surface: CardSurface,
+  metrics?: CardSurfaceMetrics,
+) {
+  card.style.boxSizing = 'border-box'
+  card.style.margin = '0'
+  card.style.filter = 'none'
+  card.style.display = 'block'
+  card.style.contentVisibility = 'visible'
+  card.style.transformOrigin = 'center center'
+
+  const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
+  if (inner) {
+    inner.style.height = '0%'
+    inner.style.width = '0%'
+    inner.style.opacity = '0'
+  }
+
+  if (surface === 'pile') {
+    card.style.border = `${ORCH.border}px solid #ffffff`
+    card.style.borderRadius = `${ORCH.radius}px`
+    card.style.boxShadow = PILE_SHADOW
+    card.style.pointerEvents = 'none'
+    card.style.cursor = ''
+    return
+  }
+
+  if (surface === 'carousel') {
+    card.style.border = `${ORCH.border}px solid #ffffff`
+    card.style.borderRadius = `${ORCH.radius}px`
+    card.style.boxShadow = CAROUSEL_SHADOW
+    card.style.pointerEvents = 'auto'
+    card.style.cursor = 'pointer'
+    return
+  }
+
+  const size = metrics?.size ?? 40
+  const sizeWide = metrics?.sizeWide ?? size
+  const t = size / Math.max(sizeWide, 1)
+  const border = Math.max(1, ORBIT_THUMB_BORDER * t)
+  const radius = Math.max(2, ORBIT_THUMB_RADIUS * t)
+  const shadowY = ORBIT_THUMB_SHADOW_Y * t
+  const shadowBlur = ORBIT_THUMB_SHADOW_BLUR * t
+  card.style.border = `${border}px solid #ffffff`
+  card.style.borderRadius = `${radius}px`
+  card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.12)`
+  card.style.pointerEvents = 'none'
+  card.style.cursor = ''
+}
+
 export function createCardElement(card: FolioCard) {
   const el = document.createElement('div')
   el.className = card.action === 'read' ? 'Card card-blog-link' : 'Card'
@@ -61,15 +128,11 @@ export function createCardElement(card: FolioCard) {
   }
   if (card.href) el.dataset.href = card.href
 
-  el.style.boxSizing = 'border-box'
-  el.style.borderRadius = `${ORCH.radius}px`
-  el.style.border = `${ORCH.border}px solid #ffffff`
   el.style.backgroundColor = '#314158'
   el.style.backgroundSize = 'cover'
   el.style.backgroundPosition = 'center'
   el.style.overflow = 'hidden'
-  el.style.pointerEvents = 'none'
-  el.style.boxShadow = '0 4px 12px oklch(0.25 0.04 260 / 0.12)'
+  applyCardSurface(el, 'pile')
 
   const poster = posterFor(card)
   if (poster) el.style.backgroundImage = `url('${mediaUrl(poster)}')`
@@ -224,16 +287,26 @@ export function unmountCardVideo(card: HTMLElement) {
   if (card.dataset.videoSrc) applyCardPoster(card, card.dataset.videoSrc)
 }
 
-export function hydratePileMedia(stack: Element) {
-  stack.querySelectorAll<HTMLElement>('.Card').forEach((card) => {
+export function hydrateCards(cards: Iterable<HTMLElement>) {
+  for (const card of cards) {
     if (card.dataset.videoSrc) {
       mountCardVideo(card)
-      return
+      continue
     }
     if (card.dataset.src) applyCardPoster(card)
-  })
+  }
 }
 
-export function dehydratePileMedia(stack: Element) {
-  stack.querySelectorAll<HTMLElement>('.Card[data-video-src]').forEach(unmountCardVideo)
+export function dehydrateCards(cards: Iterable<HTMLElement>) {
+  for (const card of cards) {
+    if (card.dataset.videoSrc) unmountCardVideo(card)
+  }
+}
+
+export function hydratePileMedia(root: Element) {
+  hydrateCards(root.querySelectorAll<HTMLElement>('.Card'))
+}
+
+export function dehydratePileMedia(root: Element) {
+  dehydrateCards(root.querySelectorAll<HTMLElement>('.Card[data-video-src]'))
 }

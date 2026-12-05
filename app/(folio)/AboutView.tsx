@@ -25,28 +25,28 @@ export function AboutView() {
     let detach: (() => void) | undefined
     let timer = 0
 
-    const attach = (stacksEl: HTMLElement) => {
+    const attach = (workPane: HTMLElement) => {
       if (disposed || detach) return
       const stage = document.createElement('div')
       stage.className = 'folio-stage'
       const aboutSlot = document.createElement('div')
       aboutSlot.className = 'folio-about-slot'
-      stacksEl.before(stage)
-      stage.append(stacksEl, aboutSlot)
+      workPane.before(stage)
+      stage.append(workPane, aboutSlot)
       setSlot(aboutSlot)
       detach = () => {
-        stage.before(stacksEl)
+        stage.before(workPane)
         stage.remove()
         setSlot(null)
       }
     }
 
-    const stacks = document.querySelector('.AllStacks')
-    if (stacks instanceof HTMLElement && stacks.parentElement) {
-      attach(stacks)
+    const work = document.querySelector('.folio-work-pane')
+    if (work instanceof HTMLElement && work.parentElement) {
+      attach(work)
     } else {
       timer = window.setInterval(() => {
-        const next = document.querySelector('.AllStacks')
+        const next = document.querySelector('.folio-work-pane')
         if (!(next instanceof HTMLElement) || !next.parentElement) return
         window.clearInterval(timer)
         timer = 0

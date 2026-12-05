@@ -517,7 +517,7 @@ export function HomeDock() {
     document.querySelector<HTMLInputElement>('.dockComposerField')?.blur()
     const id = ++turnId.current
     if (!chatSessionOpen()) {
-      const restoring = !!document.querySelector('.CardStackLabelContainer.expanded')
+      const restoring = document.body.dataset.folioCarouselSource === 'pile'
       exitChatSession()
       if (restoring) await new Promise((resolve) => window.setTimeout(resolve, 420))
       if (turnId.current !== id) return

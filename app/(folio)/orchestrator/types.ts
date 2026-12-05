@@ -16,7 +16,6 @@ export type Pose = {
 }
 
 export type PileLayoutState = {
-  expandedPile: FolioPileName | null
   hoverPile: FolioPileName | null
 }
 
