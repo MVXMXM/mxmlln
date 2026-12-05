@@ -36,6 +36,40 @@ html:has(.folio-page.is-chat-session) body {
   max-height: var(--folio-vv-height, 100dvh);
 }
 
+/* Field mode: pan owns the viewport; pile chrome is hidden via runtime. */
+html.folio-field-active,
+html.folio-field-active body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  height: var(--folio-vv-height, 100%);
+  max-height: var(--folio-vv-height, 100dvh);
+}
+
+/* Work keeps the lattice on .ContentContainer::before (StyleMatters). About / Field
+   hide that pane — restore the fixed body::before dots for those modes only.
+   Field pans the lattice with the camera via --field-dot-x/y (16px tile). */
+html:has(.folio-page[data-folio-view='about']) body.folio-in::before,
+html.folio-field-active body.folio-in::before {
+  opacity: 0.2;
+}
+
+html.folio-field-active body.folio-in::before {
+  background-position: var(--field-dot-x, 0px) var(--field-dot-y, 0px);
+}
+
+html.folio-field-active .folio-card-stage {
+  touch-action: none;
+  cursor: grab;
+}
+
+html.folio-field-active .folio-card-stage:active {
+  cursor: grabbing;
+}
+
+html.folio-field-active .folio-work-pane {
+  pointer-events: none;
+}
+
 .folio-page.is-chat-session {
   overflow: hidden;
   overscroll-behavior: none;
@@ -119,18 +153,22 @@ html:has(.folio-page.is-chat-session) body {
 }
 
 .folio-about-slot {
+  position: relative;
+  z-index: 500;
   display: flex;
   justify-content: center;
 }
 
 .folio-page:not([data-folio-view='about']) .folio-about-slot,
 .folio-page[data-folio-view='about'] .folio-stage > .folio-work-pane {
-  position: absolute;
+  position: absolute !important;
   top: 0;
   left: 0;
   width: 100%;
-  /* Absolute panes still extend scrollable overflow — collapse them when hidden. */
-  height: 0;
+  /* Absolute panes still extend scrollable overflow — collapse them when hidden.
+     !important beats work-pane inline position/minHeight from the orchestrator. */
+  height: 0 !important;
+  min-height: 0 !important;
   overflow: hidden;
   opacity: 0;
   visibility: hidden;

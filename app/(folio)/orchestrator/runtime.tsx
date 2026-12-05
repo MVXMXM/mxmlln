@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { folioPileCards, type FolioCard } from '@/content/folio/catalog'
+import { FOLIO_CARDS, folioPileCards, type FolioCard } from '@/content/folio/catalog'
 import { openLightbox } from '../lightbox'
 import {
   applyCardSurface,
@@ -12,6 +12,16 @@ import {
   unmountCardVideo,
 } from './actors'
 import { closePileCarousel, openPileCarousel } from './formations'
+import {
+  buildFieldSlots,
+  fieldCameraHome,
+  fieldColumnCount,
+  fieldMetrics,
+  fieldPoses,
+  fieldWorldSize,
+  type FieldCamera,
+  type FieldSlot,
+} from './layouts/field'
 import { cardsInPile, PILES, pilesPoses, type PileOrigin } from './layouts/piles'
 import { ORCH } from './metrics'
 import { createPresenter, type ActorNode } from './presenter'
@@ -107,19 +117,27 @@ function resetGradeFront() {
   Object.assign(gradeFront.style, GRADE_FRONT_REST)
 }
 
-function focusGradeFront(hit: HTMLElement) {
+function focusGradeFront(hit: HTMLElement, opts: { followOnly?: boolean } = {}) {
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
   if (!gradeFront) return
   const rect = hit.getBoundingClientRect()
+  const cx = `${rect.left + rect.width / 2}px`
+  const cy = `${rect.top + rect.height / 2}px`
+  if (opts.followOnly) {
+    gradeFront.style.top = cy
+    gradeFront.style.left = cx
+    return
+  }
   gradeFront.style.width = '600px'
   gradeFront.style.height = '600px'
-  gradeFront.style.top = `${rect.top + rect.height / 2}px`
-  gradeFront.style.left = `${rect.left + rect.width / 2}px`
+  gradeFront.style.top = cy
+  gradeFront.style.left = cx
   gradeFront.style.filter = 'blur(50px)'
   gradeFront.style.borderRadius = '400px'
   gradeFront.style.opacity = '1'
   gradeFront.style.transform = 'translate(-50%, -50%)'
-  gradeFront.style.transition = 'all 0.5s ease'
+  gradeFront.style.transition =
+    'width 0.45s ease, height 0.45s ease, filter 0.45s ease, border-radius 0.45s ease, top 0.25s linear, left 0.25s linear'
 }
 
 function applyHoverChrome(
@@ -163,14 +181,23 @@ export function Orchestrator() {
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
+    const rootEl = rootRef.current
+    if (!rootEl) return
+    const root = rootEl
 
     const cards = folioPileCards()
-    const byId = new Map(cards.map((card) => [card.id, card]))
+    const pileIds = new Set(cards.map((card) => card.id))
+    const fieldCards = FOLIO_CARDS
+    const byId = new Map(fieldCards.map((card) => [card.id, card]))
     const actors = new Map<string, ActorNode>()
     const rotations = new Map<string, number>()
     const state: PileLayoutState = { hoverPile: null }
+    const initialFieldCell = fieldMetrics().cell
+    let fieldSlots: FieldSlot[] = buildFieldSlots(
+      fieldCards,
+      fieldColumnCount(window.innerWidth, initialFieldCell),
+    )
+    let fieldCamera: FieldCamera = fieldCameraHome(fieldSlots, initialFieldCell)
     let mode: FolioMode = 'piles'
     let lifecycle: StageLifecycleState = {
       mode: 'piles',
@@ -180,6 +207,18 @@ export function Orchestrator() {
     const presenter = createPresenter(actors)
     const pileEls = new Map<FolioPileName, HTMLElement>()
     const hitEls = new Map<FolioPileName, HTMLElement>()
+    let fieldDrag: {
+      x: number
+      y: number
+      camX: number
+      camY: number
+      moved: boolean
+      pointerId: number
+      card: FolioCard | null
+    } | null = null
+    let fieldRaf = 0
+    let fieldCamTarget: FieldCamera = { ...fieldCamera }
+    let fieldHoverId: string | null = null
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -260,7 +299,122 @@ export function Orchestrator() {
     function toStageMode(next: FolioMode): FolioStageMode {
       if (next === 'orbit') return 'orbitLoading'
       if (next === 'carousel') return 'carouselResult'
-      return 'piles'
+      return next
+    }
+
+    function syncFieldGrid() {
+      const { cell } = fieldMetrics(window.innerWidth)
+      const cols = fieldColumnCount(window.innerWidth, cell)
+      const prev = fieldWorldSize(fieldSlots, cell)
+      if (cols === prev.cols) return
+      fieldSlots = buildFieldSlots(fieldCards, cols)
+      const next = fieldWorldSize(fieldSlots, cell)
+      const nx = prev.periodX > 0 ? (fieldCamera.x / prev.periodX) * next.periodX : next.periodX * 0.5
+      const ny = prev.periodY > 0 ? (fieldCamera.y / prev.periodY) * next.periodY : next.periodY * 0.5
+      fieldCamera = { x: nx, y: ny }
+      fieldCamTarget = {
+        x: prev.periodX > 0 ? (fieldCamTarget.x / prev.periodX) * next.periodX : nx,
+        y: prev.periodY > 0 ? (fieldCamTarget.y / prev.periodY) * next.periodY : ny,
+      }
+    }
+
+    function fieldViewMetrics() {
+      syncFieldGrid()
+      const { cell, base } = fieldMetrics(window.innerWidth)
+      const { cols, rows } = fieldWorldSize(fieldSlots, cell)
+      return {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        cell,
+        base,
+        cols,
+        rows,
+      }
+    }
+
+    function syncFieldDots() {
+      const tile = 16
+      const wrap = (n: number) => ((n % tile) + tile) % tile
+      // Cards draw as world − camera; slide the lattice the same way.
+      document.documentElement.style.setProperty('--field-dot-x', `${wrap(-fieldCamera.x)}px`)
+      document.documentElement.style.setProperty('--field-dot-y', `${wrap(-fieldCamera.y)}px`)
+    }
+
+    function paintField(snap = false) {
+      if (mode !== 'field') return
+      const metrics = fieldViewMetrics()
+      const poses = fieldPoses(fieldSlots, fieldCamera, metrics, fieldHoverId)
+      presenter.setTargets(poses, {
+        snap,
+        lerp: !snap,
+        cssFade: true,
+        mix: snap ? undefined : 0.35,
+      })
+      syncFieldDots()
+      if (fieldHoverId) {
+        const hoverEl = actors.get(fieldHoverId)?.el
+        if (hoverEl) focusGradeFront(hoverEl, { followOnly: true })
+      }
+    }
+
+    function setFieldHover(next: string | null) {
+      if (next === fieldHoverId) return
+      fieldHoverId = next
+      stage.style.cursor = fieldDrag ? 'grabbing' : next ? 'pointer' : 'grab'
+      const hoverEl = next ? actors.get(next)?.el : null
+      if (hoverEl) focusGradeFront(hoverEl)
+      else resetGradeFront()
+      paintField(false)
+    }
+
+    function tickFieldCam() {
+      fieldRaf = 0
+      if (mode !== 'field') return
+      const dx = fieldCamTarget.x - fieldCamera.x
+      const dy = fieldCamTarget.y - fieldCamera.y
+      if (Math.abs(dx) + Math.abs(dy) < 0.2) {
+        fieldCamera = { ...fieldCamTarget }
+        paintField(true)
+        return
+      }
+      fieldCamera = {
+        x: fieldCamera.x + dx * 0.22,
+        y: fieldCamera.y + dy * 0.22,
+      }
+      paintField(true)
+      fieldRaf = requestAnimationFrame(tickFieldCam)
+    }
+
+    function nudgeFieldCam(dx: number, dy: number) {
+      fieldCamTarget = { x: fieldCamTarget.x + dx, y: fieldCamTarget.y + dy }
+      if (!fieldRaf) fieldRaf = requestAnimationFrame(tickFieldCam)
+    }
+
+    function attachStageField() {
+      Object.assign(stage.style, {
+        position: 'fixed',
+        inset: '0',
+        zIndex: '600',
+        pointerEvents: 'auto',
+        cursor: 'grab',
+        overflow: 'hidden',
+      })
+      if (stage.parentElement !== root) root.append(stage)
+      document.documentElement.classList.add('folio-field-active')
+      window.scrollTo(0, 0)
+    }
+
+    function attachStagePiles() {
+      Object.assign(stage.style, {
+        position: 'absolute',
+        inset: '0',
+        zIndex: '600',
+        pointerEvents: 'none',
+        cursor: '',
+        overflow: 'visible',
+      })
+      if (stage.parentElement !== content) content.append(stage)
+      document.documentElement.classList.remove('folio-field-active')
     }
 
     function setLifecycle(
@@ -341,7 +495,17 @@ export function Orchestrator() {
       chrome.style.margin = '76px 0 200px'
       chrome.style.justifyContent = 'center'
       applyHoverChrome(state.hoverPile, hitEls, pileEls)
-      presenter.setTargets(pilesPoses(cards, state, rotations, pileOrigins()), {
+      const poses = pilesPoses(cards, state, rotations, pileOrigins())
+      for (const [id, actor] of actors) {
+        if (poses.has(id)) continue
+        poses.set(id, {
+          ...actor.current,
+          opacity: 0,
+          blur: 0,
+          z: 0,
+        })
+      }
+      presenter.setTargets(poses, {
         snap,
         cssFade: true,
         mix,
@@ -349,19 +513,65 @@ export function Orchestrator() {
     }
 
     function setMode(next: FolioMode) {
+      if (next === mode && next !== 'piles') return
       const from = mode
       mode = next
       document.body.dataset.folioMode = next
       if (next === 'piles') delete document.body.dataset.folioCarouselSource
       const stageMode = toStageMode(next)
       const activeIds =
-        next === 'piles' ? cards.map((card) => card.id) : lifecycle.activeIds
+        next === 'piles'
+          ? cards.map((card) => card.id)
+          : next === 'field'
+            ? fieldCards.map((card) => card.id)
+            : lifecycle.activeIds
       const contract = transitionContract(stageMode, activeIds)
       setLifecycle(contract.toMode, { activeIds })
       const showChrome = next === 'piles'
       chrome.style.visibility = showChrome ? '' : 'hidden'
       chrome.style.pointerEvents = showChrome ? '' : 'none'
       title.style.visibility = showChrome ? '' : 'hidden'
+      content.style.visibility = next === 'field' ? 'hidden' : ''
+
+      if (next === 'field') {
+        if (pileExitTimer) {
+          window.clearTimeout(pileExitTimer)
+          pileExitTimer = 0
+        }
+        state.hoverPile = null
+        fieldHoverId = null
+        applyHoverChrome(null, hitEls, pileEls)
+        resetGradeFront()
+        attachStageField()
+        syncFieldGrid()
+        const { cell } = fieldMetrics()
+        fieldCamera = fieldCameraHome(fieldSlots, cell)
+        fieldCamTarget = { ...fieldCamera }
+        for (const actor of actors.values()) {
+          applyCardSurface(actor.el, 'field')
+          hydrateCards([actor.el])
+        }
+        paintField(from !== 'field')
+        return
+      }
+
+      if (from === 'field') {
+        fieldDrag = null
+        fieldHoverId = null
+        if (fieldRaf) {
+          cancelAnimationFrame(fieldRaf)
+          fieldRaf = 0
+        }
+        document.documentElement.style.removeProperty('--field-dot-x')
+        document.documentElement.style.removeProperty('--field-dot-y')
+        attachStagePiles()
+        for (const actor of actors.values()) {
+          if (!pileIds.has(actor.id)) {
+            actor.el.style.pointerEvents = 'none'
+          }
+        }
+      }
+
       if (next === 'piles') {
         for (const actor of actors.values()) {
           applyCardSurface(actor.el, 'pile')
@@ -370,7 +580,7 @@ export function Orchestrator() {
           window.clearTimeout(pileExitTimer)
           pileExitTimer = 0
         }
-        // Resize/hover: snap. Carousel exit: short snappy lerp then settle.
+        // Resize/hover: snap. Field/carousel exit: short snappy lerp then settle.
         if (from === 'piles') {
           paint(true)
         } else {
@@ -486,21 +696,120 @@ export function Orchestrator() {
       })
     }
 
+    for (const card of fieldCards) {
+      if (actors.has(card.id)) continue
+      const el = createCardElement(card)
+      el.style.pointerEvents = 'none'
+      stage.append(el)
+      const pose = {
+        x: 0,
+        y: 0,
+        width: ORCH.card,
+        height: ORCH.card,
+        rotate: 0,
+        scale: 1,
+        opacity: 0,
+        z: 0,
+      }
+      actors.set(card.id, { id: card.id, el, current: pose, target: pose })
+    }
+
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       if (document.body.dataset.folioCarouselSource === 'pile') closePileView()
     }
-    const onResize = () => paint()
+    const onResize = () => {
+      if (mode === 'field') {
+        syncFieldGrid()
+        paintField(true)
+      } else paint()
+    }
+    const onFieldWheel = (event: WheelEvent) => {
+      if (mode !== 'field') return
+      event.preventDefault()
+      nudgeFieldCam(event.deltaX, event.deltaY)
+    }
+    const onFieldPointerDown = (event: PointerEvent) => {
+      if (mode !== 'field' || event.button > 0) return
+      const target = event.target
+      const cardEl =
+        target instanceof Element ? target.closest<HTMLElement>('.Card') : null
+      const cardId = cardEl?.dataset.cardId
+      fieldDrag = {
+        x: event.clientX,
+        y: event.clientY,
+        camX: fieldCamTarget.x,
+        camY: fieldCamTarget.y,
+        moved: false,
+        pointerId: event.pointerId,
+        card: cardId ? byId.get(cardId) ?? null : null,
+      }
+      stage.setPointerCapture?.(event.pointerId)
+      stage.style.cursor = 'grabbing'
+    }
+    const onFieldPointerMove = (event: PointerEvent) => {
+      if (mode !== 'field') return
+      if (fieldDrag && event.pointerId === fieldDrag.pointerId) {
+        const dx = event.clientX - fieldDrag.x
+        const dy = event.clientY - fieldDrag.y
+        if (Math.hypot(dx, dy) > 4) {
+          fieldDrag.moved = true
+          if (fieldHoverId) setFieldHover(null)
+        }
+        if (!fieldDrag.moved) return
+        fieldCamTarget = {
+          x: fieldDrag.camX - dx,
+          y: fieldDrag.camY - dy,
+        }
+        fieldCamera = { ...fieldCamTarget }
+        paintField(true)
+        return
+      }
+      if (fieldDrag) return
+      const under = document.elementFromPoint(event.clientX, event.clientY)
+      const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
+      setFieldHover(cardEl?.dataset.cardId ?? null)
+    }
+    const onFieldPointerUp = (event: PointerEvent) => {
+      if (!fieldDrag || event.pointerId !== fieldDrag.pointerId) return
+      const drag = fieldDrag
+      fieldDrag = null
+      try {
+        stage.releasePointerCapture?.(drag.pointerId)
+      } catch {
+        /* already released */
+      }
+      if (!drag.moved && drag.card) {
+        const el = actors.get(drag.card.id)?.el
+        if (el) openCard(drag.card, el)
+      }
+      const under = document.elementFromPoint(event.clientX, event.clientY)
+      const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
+      setFieldHover(cardEl?.dataset.cardId ?? null)
+    }
+    const onFieldPointerLeave = () => {
+      if (mode !== 'field' || fieldDrag) return
+      setFieldHover(null)
+    }
     window.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)
+    window.addEventListener('wheel', onFieldWheel, { passive: false })
+    stage.addEventListener('pointerdown', onFieldPointerDown)
+    stage.addEventListener('pointerleave', onFieldPointerLeave)
+    window.addEventListener('pointermove', onFieldPointerMove)
+    window.addEventListener('pointerup', onFieldPointerUp)
+    window.addEventListener('pointercancel', onFieldPointerUp)
 
     for (const [id, actor] of actors) {
       const card = byId.get(id)
       if (!card) continue
       actor.el.addEventListener('click', (event) => {
         event.stopPropagation()
-        if (document.body.dataset.folioMode !== 'carousel') return
-        openCard(card, actor.el)
+        if (document.body.dataset.folioMode === 'carousel') {
+          openCard(card, actor.el)
+          return
+        }
+        // Field opens via pointerup (drag vs click). Ignore native click.
       })
     }
 
@@ -560,9 +869,19 @@ export function Orchestrator() {
 
     return () => {
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
+      if (fieldRaf) cancelAnimationFrame(fieldRaf)
       presenter.dispose()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', onResize)
+      window.removeEventListener('wheel', onFieldWheel)
+      stage.removeEventListener('pointerdown', onFieldPointerDown)
+      stage.removeEventListener('pointerleave', onFieldPointerLeave)
+      window.removeEventListener('pointermove', onFieldPointerMove)
+      window.removeEventListener('pointerup', onFieldPointerUp)
+      window.removeEventListener('pointercancel', onFieldPointerUp)
+      document.documentElement.classList.remove('folio-field-active')
+      document.documentElement.style.removeProperty('--field-dot-x')
+      document.documentElement.style.removeProperty('--field-dot-y')
       root.replaceChildren()
       delete window.collapseExpandedPile
       delete window.__folioSetMode

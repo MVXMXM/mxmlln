@@ -32,7 +32,7 @@ declare global {
     mountCardVideo?: (card: HTMLElement) => void
     dehydratePileMedia?: (root: Element) => void
     hydratePileMedia?: (root: Element, options?: { frontOnly?: boolean }) => void
-    __folioSetMode?: (mode: 'piles' | 'orbit' | 'carousel') => void
+    __folioSetMode?: (mode: 'piles' | 'field' | 'orbit' | 'carousel') => void
     __folioSetChatPoses?: (
       targets: Map<string, Pose>,
       options?: { snap?: boolean; lerp?: boolean },

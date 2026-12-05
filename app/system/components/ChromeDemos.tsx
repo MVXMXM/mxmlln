@@ -221,7 +221,13 @@ export function DockDemo() {
     <div className="dock-demo">
       <div className="dock-demo-stage">
         <div className="dock-demo-scroll" ref={scrollRef} data-fading={fading || undefined}>
-          {item === 'about' ? <AboutSkeleton /> : item === 'chat' ? <ChatSkeleton sent={sent} /> : <WorkSkeleton />}
+          {item === 'about' ? (
+            <AboutSkeleton />
+          ) : item === 'chat' ? (
+            <ChatSkeleton sent={sent} />
+          ) : (
+            <WorkSkeleton />
+          )}
         </div>
         <Dock contained activeItem={selected} onActiveItemChange={select} onSend={() => setSent((count) => count + 1)} />
       </div>

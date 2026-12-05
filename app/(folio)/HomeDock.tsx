@@ -508,6 +508,8 @@ export function HomeDock() {
     present(item === 'about')
     if (item === 'chat') openChat()
     else closeChat()
+    if (item === 'field') window.__folioSetMode?.('field')
+    else if (item === 'work' || item === 'about') window.__folioSetMode?.('piles')
   }
 
   async function send(value: string) {

@@ -1,21 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import lottie from 'lottie-web';
+import { Hourglass, House, Layers, MessageCircle } from 'lucide-react';
 import folioVersion from '@/folio-version.json';
 import { DockGlass } from './DockGlass';
 import { SegmentedController } from '@mvxmxm/maxos';
 import '@mvxmxm/maxos/segmented-controller.css';
 import './dock.css';
 
-export type DockItem = 'about' | 'work' | 'chat';
+export type DockItem = 'about' | 'work' | 'field' | 'chat';
 type Panel = 'info' | 'contact';
 
-const ITEMS: { id: DockItem; label: string }[] = [
-  { id: 'about', label: 'About' },
-  { id: 'work', label: 'Work' },
-  { id: 'chat', label: 'Chat' },
+const DOCK_ICON = { size: 18, strokeWidth: 1.75, 'aria-hidden': true as const };
+
+const ITEMS: { id: DockItem; label: string; icon: ReactNode }[] = [
+  { id: 'about', label: 'About', icon: <Hourglass {...DOCK_ICON} /> },
+  { id: 'work', label: 'Work', icon: <Layers {...DOCK_ICON} /> },
+  { id: 'field', label: 'Field', icon: <House {...DOCK_ICON} /> },
+  { id: 'chat', label: 'Chat', icon: <MessageCircle {...DOCK_ICON} /> },
 ];
 
 const CONTACT_ROWS = [

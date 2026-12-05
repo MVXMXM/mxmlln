@@ -45,7 +45,7 @@ export function applyCardPoster(card: HTMLElement, videoSrc?: string) {
   card.style.position = card.style.position || 'absolute'
 }
 
-export type CardSurface = 'pile' | 'orbit' | 'carousel'
+export type CardSurface = 'pile' | 'field' | 'orbit' | 'carousel'
 
 export type CardSurfaceMetrics = {
   size: number
@@ -86,6 +86,15 @@ export function applyCardSurface(
     card.style.boxShadow = PILE_SHADOW
     card.style.pointerEvents = 'none'
     card.style.cursor = ''
+    return
+  }
+
+  if (surface === 'field') {
+    card.style.border = `${ORCH.border}px solid #ffffff`
+    card.style.borderRadius = `${ORCH.radius}px`
+    card.style.boxShadow = PILE_SHADOW
+    card.style.pointerEvents = 'auto'
+    card.style.cursor = 'pointer'
     return
   }
 
