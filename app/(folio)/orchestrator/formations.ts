@@ -870,18 +870,14 @@ function orbitThumbSize(count: number) {
 
 function carouselMetrics(count: number) {
   const { size, focusX, focusY } = folioFocusMetrics()
-  const packCount = Math.max(sessionCards.length, count, 1)
-  const thumb = orbitThumbSize(packCount)
-  const { width, height } = folioViewport()
-  const thumbRadius = Math.max(width, height) / 2 - thumb * 0.2
-  
-  const radius = clampRingRadius(
-    packCount,
-    size * (thumbRadius / Math.max(thumb, 1)),
-    size,
-  )
-  // Same angular step for every carousel length — don’t re-pack mid-session.
+  // Pack to the loading-orbit step (not the full catalog). Main’s folio HTML only
+  // had ~28 cards, so ORBIT_PACK always clamped; with ~80 catalog cards the old
+  // sessionCards pack undershoots and neighbor gutters collapse by viewport.
+  const packCount = Math.max(orbitCards.length || sessionCards.length, count, 1)
   const step = (Math.PI * 2) / packCount
+  const n = Math.max(packCount, 2)
+  // Exact ORBIT_PACK chord (0.25-card gutter) at every screen size.
+  const radius = (size * ORBIT_PACK) / (2 * Math.sin(Math.PI / n))
   return { size, radius, step, cx: focusX, cy: focusY + radius, focusX, focusY }
 }
 
