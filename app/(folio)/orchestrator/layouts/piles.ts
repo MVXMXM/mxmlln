@@ -1,4 +1,5 @@
 import { FOLIO_HOME_PILES, type FolioCard } from '@/content/folio/catalog'
+import { boxForLongEdge, cardAspect } from '../aspect'
 import { ORCH } from '../metrics'
 import type { FolioPileName, Pose, PileLayoutState } from '../types'
 
@@ -25,18 +26,19 @@ export function pileCollapsedPoses(
   dimmed = false,
 ): Map<string, Pose> {
   const poses = new Map<string, Pose>()
-  const cx = (ORCH.pile - ORCH.card) / 2
-  const cy = (ORCH.pile - ORCH.card) / 2
   group.forEach((card, index) => {
     const rotate = ensureRotation(rotations, card.id)
     let scale = 1
     if (index > 2) scale = 1 - ((index - 2) / Math.min(Math.max(group.length - 2, 1), 97)) * 0.25
     const fan = hovering && index < 3 ? (index - 1) * ORCH.fanSpread : 0
+    const box = boxForLongEdge(ORCH.card, cardAspect(card.id))
+    const cx = (ORCH.pile - box.width) / 2
+    const cy = (ORCH.pile - box.height) / 2
     poses.set(card.id, {
       x: cx + fan,
       y: cy,
-      width: ORCH.card,
-      height: ORCH.card,
+      width: box.width,
+      height: box.height,
       rotate: hovering && index < 3 ? rotate * 0.35 + (index - 1) * 8 : rotate,
       scale,
       opacity: dimmed ? 0.8 : 1,

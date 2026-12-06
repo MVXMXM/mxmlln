@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { FOLIO_CARDS, folioPileCards, type FolioCard } from '@/content/folio/catalog'
+import {
+  FOLIO_CARDS,
+  FOLIO_PILE_LABELS,
+  folioAboutCardIds,
+  folioPileCards,
+  type FolioCard,
+} from '@/content/folio/catalog'
 import { openLightbox } from '../lightbox'
 import {
   applyCardSurface,
@@ -12,6 +18,8 @@ import {
   unmountCardVideo,
 } from './actors'
 import { closePileCarousel, openPileCarousel } from './formations'
+import { cardAspect, primeCardAspects } from './aspect'
+import { ABOUT_CARD_IDS, aboutPoses } from './layouts/about'
 import {
   buildFieldSlots,
   fieldCameraHome,
@@ -271,13 +279,22 @@ export function Orchestrator() {
       overflow: 'hidden',
       transition: 'all 0.3s ease',
     })
-    title.innerHTML = `<div class="Text" style="text-align:center;">
+    const titleMarkup = `<div class="Text" style="text-align:center;">
       <div class="Name" id="Siggy" style="padding:0px;font-size:20px;">Design Portfolio by Maximillian Piras</div>
       <div class="Title" style="padding:0px;">Amplifying human capabilities with<br class="titleBreak">
         delightful <div class="ampersand">&amp;</div>
         instinctual technology.
       </div>
     </div>`
+    title.innerHTML = titleMarkup
+
+    const fieldHeadline = document.createElement('div')
+    fieldHeadline.className = 'folio-field-headline'
+    fieldHeadline.setAttribute('aria-hidden', 'true')
+    fieldHeadline.innerHTML = `<div class="TitleBlock3">${titleMarkup.replace(
+      ' id="Siggy"',
+      '',
+    )}</div>`
 
     const chrome = document.createElement('div')
     chrome.className = 'folio-work-chrome'
@@ -286,15 +303,25 @@ export function Orchestrator() {
       flexDirection: 'row',
       height: 'auto',
       width: '100vw',
-      maxWidth: '1024px',
+      maxWidth: '1280px',
       flexWrap: 'wrap',
       justifyContent: 'center',
       alignItems: 'center',
-      gap: '80px',
+      gap: '64px',
       margin: '76px 0 200px',
       transition: 'all 0.15s ease',
       boxSizing: 'border-box',
     })
+
+    const aboutHost = document.createElement('div')
+    aboutHost.className = 'folio-about-host'
+    aboutHost.setAttribute('aria-hidden', 'true')
+    Object.assign(aboutHost.style, {
+      display: 'none',
+      width: '100%',
+    })
+
+    const aboutIdSet = new Set(ABOUT_CARD_IDS)
 
     function toStageMode(next: FolioMode): FolioStageMode {
       if (next === 'orbit') return 'orbitLoading'
@@ -340,10 +367,31 @@ export function Orchestrator() {
       document.documentElement.style.setProperty('--field-dot-y', `${wrap(-fieldCamera.y)}px`)
     }
 
+    function fieldHeadlineOcclusion() {
+      const block = fieldHeadline.querySelector<HTMLElement>('.TitleBlock3')
+      if (!block) return null
+      const rect = block.getBoundingClientRect()
+      if (rect.width < 8 || rect.height < 8) return null
+      const padX = 28
+      const padY = 20
+      return {
+        left: rect.left - padX,
+        top: rect.top - padY,
+        right: rect.right + padX,
+        bottom: rect.bottom + padY,
+      }
+    }
+
     function paintField(snap = false) {
       if (mode !== 'field') return
       const metrics = fieldViewMetrics()
-      const poses = fieldPoses(fieldSlots, fieldCamera, metrics, fieldHoverId)
+      const poses = fieldPoses(
+        fieldSlots,
+        fieldCamera,
+        metrics,
+        fieldHoverId,
+        fieldHeadlineOcclusion(),
+      )
       presenter.setTargets(poses, {
         snap,
         lerp: !snap,
@@ -355,6 +403,14 @@ export function Orchestrator() {
         const hoverEl = actors.get(fieldHoverId)?.el
         if (hoverEl) focusGradeFront(hoverEl, { followOnly: true })
       }
+    }
+
+    function parkFieldIntro() {
+      if (document.body.classList.contains('folio-in')) return
+      stage.style.visibility = 'hidden'
+      stage.style.transform = 'translateY(200%)'
+      fieldHeadline.style.visibility = 'hidden'
+      fieldHeadline.style.transform = 'translateY(200%)'
     }
 
     function setFieldHover(next: string | null) {
@@ -413,8 +469,34 @@ export function Orchestrator() {
         cursor: '',
         overflow: 'visible',
       })
-      if (stage.parentElement !== content) content.append(stage)
+      if (stage.parentElement !== workPane) workPane.append(stage)
       document.documentElement.classList.remove('folio-field-active')
+    }
+
+    function paintAbout(snap = false) {
+      if (mode !== 'about') return
+      const poses = aboutPoses(
+        stage,
+        fieldCards.map((card) => card.id),
+      )
+      presenter.setTargets(poses, {
+        snap,
+        lerp: !snap,
+        cssFade: true,
+        mix: snap ? undefined : 0.28,
+      })
+    }
+
+    function repaintForAspects() {
+      if (mode === 'about') {
+        for (const el of document.querySelectorAll<HTMLElement>('.about-card-slot[data-card-id]')) {
+          const id = el.dataset.cardId
+          if (!id) continue
+          el.style.aspectRatio = String(cardAspect(id))
+        }
+        paintAbout(false)
+      } else if (mode === 'field') paintField(false)
+      else if (mode === 'piles') paint(false)
     }
 
     function setLifecycle(
@@ -490,8 +572,8 @@ export function Orchestrator() {
         hit.style.height = `${ORCH.pile}px`
         hit.style.cursor = 'pointer'
       }
-      chrome.style.maxWidth = '1024px'
-      chrome.style.gap = '80px'
+      chrome.style.maxWidth = '1280px'
+      chrome.style.gap = '64px'
       chrome.style.margin = '76px 0 200px'
       chrome.style.justifyContent = 'center'
       applyHoverChrome(state.hoverPile, hitEls, pileEls)
@@ -524,14 +606,40 @@ export function Orchestrator() {
           ? cards.map((card) => card.id)
           : next === 'field'
             ? fieldCards.map((card) => card.id)
-            : lifecycle.activeIds
+            : next === 'about'
+              ? folioAboutCardIds()
+              : lifecycle.activeIds
       const contract = transitionContract(stageMode, activeIds)
       setLifecycle(contract.toMode, { activeIds })
-      const showChrome = next === 'piles'
-      chrome.style.visibility = showChrome ? '' : 'hidden'
-      chrome.style.pointerEvents = showChrome ? '' : 'none'
-      title.style.visibility = showChrome ? '' : 'hidden'
-      content.style.visibility = next === 'field' ? 'hidden' : ''
+
+      const showPiles = next === 'piles'
+      const showAbout = next === 'about'
+      chrome.style.visibility = showPiles ? '' : 'hidden'
+      chrome.style.pointerEvents = showPiles ? '' : 'none'
+      title.style.visibility = showPiles ? '' : 'hidden'
+      content.style.display = showPiles ? 'flex' : 'none'
+      content.style.visibility = showPiles ? '' : 'hidden'
+      aboutHost.style.display = showAbout ? 'block' : 'none'
+      aboutHost.setAttribute('aria-hidden', showAbout ? 'false' : 'true')
+      fieldHeadline.setAttribute('aria-hidden', next === 'field' ? 'false' : 'true')
+      // Field captures pan on the stage; About/piles keep stage inert so chrome stays clickable.
+      stage.style.pointerEvents = next === 'field' ? 'auto' : 'none'
+
+      if (from === 'field' && next !== 'field') {
+        fieldDrag = null
+        fieldHoverId = null
+        if (fieldRaf) {
+          cancelAnimationFrame(fieldRaf)
+          fieldRaf = 0
+        }
+        document.documentElement.style.removeProperty('--field-dot-x')
+        document.documentElement.style.removeProperty('--field-dot-y')
+        stage.style.visibility = ''
+        stage.style.transform = ''
+        fieldHeadline.style.visibility = ''
+        fieldHeadline.style.transform = ''
+        attachStagePiles()
+      }
 
       if (next === 'field') {
         if (pileExitTimer) {
@@ -543,10 +651,13 @@ export function Orchestrator() {
         applyHoverChrome(null, hitEls, pileEls)
         resetGradeFront()
         attachStageField()
+        if (from !== 'field') parkFieldIntro()
         syncFieldGrid()
-        const { cell } = fieldMetrics()
-        fieldCamera = fieldCameraHome(fieldSlots, cell)
-        fieldCamTarget = { ...fieldCamera }
+        if (from !== 'field') {
+          const { cell } = fieldMetrics()
+          fieldCamera = fieldCameraHome(fieldSlots, cell)
+          fieldCamTarget = { ...fieldCamera }
+        }
         for (const actor of actors.values()) {
           applyCardSurface(actor.el, 'field')
           hydrateCards([actor.el])
@@ -555,32 +666,47 @@ export function Orchestrator() {
         return
       }
 
-      if (from === 'field') {
-        fieldDrag = null
-        fieldHoverId = null
-        if (fieldRaf) {
-          cancelAnimationFrame(fieldRaf)
-          fieldRaf = 0
+      if (next === 'about') {
+        if (pileExitTimer) {
+          window.clearTimeout(pileExitTimer)
+          pileExitTimer = 0
         }
-        document.documentElement.style.removeProperty('--field-dot-x')
-        document.documentElement.style.removeProperty('--field-dot-y')
+        state.hoverPile = null
+        applyHoverChrome(null, hitEls, pileEls)
+        resetGradeFront()
         attachStagePiles()
+        window.scrollTo(0, 0)
         for (const actor of actors.values()) {
-          if (!pileIds.has(actor.id)) {
-            actor.el.style.pointerEvents = 'none'
-          }
+          const on = aboutIdSet.has(actor.id)
+          applyCardSurface(actor.el, on ? 'field' : 'pile')
+          actor.el.style.pointerEvents = on ? 'auto' : 'none'
+          if (on) hydrateCards([actor.el])
         }
+        // Slots may still be laying out; snap after a frame then settle.
+        requestAnimationFrame(() => {
+          if (mode !== 'about') return
+          paintAbout(from === 'about')
+          void primeCardAspects(fieldCards).then(() => {
+            if (mode === 'about') repaintForAspects()
+          })
+          if (from !== 'about') {
+            requestAnimationFrame(() => {
+              if (mode === 'about') paintAbout(false)
+            })
+          }
+        })
+        return
       }
 
       if (next === 'piles') {
         for (const actor of actors.values()) {
           applyCardSurface(actor.el, 'pile')
+          actor.el.style.pointerEvents = 'none'
         }
         if (pileExitTimer) {
           window.clearTimeout(pileExitTimer)
           pileExitTimer = 0
         }
-        // Resize/hover: snap. Field/carousel exit: short snappy lerp then settle.
         if (from === 'piles') {
           paint(true)
         } else {
@@ -649,7 +775,7 @@ export function Orchestrator() {
 
       const value = document.createElement('div')
       value.className = 'folio-pile-label'
-      value.textContent = pile
+      value.textContent = FOLIO_PILE_LABELS[pile]
       Object.assign(value.style, LABEL_VALUE_REST)
 
       const group = cardsInPile(cards, pile)
@@ -722,8 +848,10 @@ export function Orchestrator() {
       if (mode === 'field') {
         syncFieldGrid()
         paintField(true)
-      } else paint()
+      } else if (mode === 'about') paintAbout(true)
+      else paint()
     }
+
     const onFieldWheel = (event: WheelEvent) => {
       if (mode !== 'field') return
       event.preventDefault()
@@ -805,7 +933,8 @@ export function Orchestrator() {
       if (!card) continue
       actor.el.addEventListener('click', (event) => {
         event.stopPropagation()
-        if (document.body.dataset.folioMode === 'carousel') {
+        const folioMode = document.body.dataset.folioMode
+        if (folioMode === 'carousel' || folioMode === 'about') {
           openCard(card, actor.el)
           return
         }
@@ -813,11 +942,13 @@ export function Orchestrator() {
       })
     }
 
-    // Stage lives under ContentContainer so intro translate + page scroll move piles with chrome.
-    content.append(title, chrome, stage)
-    workPane.append(content)
-    root.append(workPane)
+    // Stage sits on workPane so About + piles share one scroll-sized host.
+    content.append(title, chrome)
+    workPane.append(content, aboutHost, stage)
+    root.append(workPane, fieldHeadline)
     paint(true)
+    setMode('field')
+    void primeCardAspects(fieldCards).then(() => repaintForAspects())
 
     window.__folioReady = true
     window.__folioSetMode = setMode

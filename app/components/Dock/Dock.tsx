@@ -102,7 +102,7 @@ export function Dock({
   onActiveItemChange?: (item: DockItem) => void;
   onSend?: (value: string) => void;
 }) {
-  const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('work');
+  const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('field');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [closing, setClosing] = useState(false);
   const [contactSettled, setContactSettled] = useState(false);

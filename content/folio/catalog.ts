@@ -1041,9 +1041,48 @@ for (const card of FOLIO_CARDS) {
   }
 }
 
-/** Homepage face: every work/writing card for these piles, in catalog order. */
-export const FOLIO_HOME_PILES = ['animating', 'branding', 'speaking', 'writing'] as const
+/** Homepage face: work piles + Other (`about`) for cards that only live on About. */
+export const FOLIO_HOME_PILES = ['animating', 'branding', 'speaking', 'writing', 'about'] as const
 export type FolioHomePile = (typeof FOLIO_HOME_PILES)[number]
+
+export const FOLIO_PILE_LABELS: Record<FolioHomePile, string> = {
+  animating: 'animating',
+  branding: 'branding',
+  speaking: 'speaking',
+  writing: 'writing',
+  about: 'other',
+}
+
+/** Timeline album membership — sole source for About card placement. */
+export const FOLIO_ABOUT_SLOTS: { cardId: string; eraId: string }[] = [
+  { cardId: 'first-steps-baby', eraId: 'first-steps' },
+  { cardId: 'west-point-rugby-crest', eraId: 'bfa' },
+  { cardId: 'damn-jackals-band-logo', eraId: 'bfa' },
+  { cardId: 'labor-graphic-tee', eraId: 'bfa' },
+  { cardId: '8tracks-anniversary-poster', eraId: '8tracks' },
+  { cardId: '8tracks-featured-djs', eraId: '8tracks' },
+  { cardId: '8tracks-mission-statement', eraId: '8tracks' },
+  { cardId: 'lost-cat-catintosh-graphic', eraId: 'lost-cat' },
+  { cardId: 'lost-cat-sweater', eraId: 'lost-cat' },
+  { cardId: 'lost-cat-logotypes', eraId: 'lost-cat' },
+  { cardId: 'tokyoiter-cover-animation', eraId: 'freelance' },
+  { cardId: 'ace-hotel-artist-in-residence-commission', eraId: 'freelance' },
+  { cardId: 'saud-ft-king-los-visualizer', eraId: 'freelance' },
+  { cardId: 'headliner', eraId: 'headliner' },
+  { cardId: 'headliner-mobile-screens', eraId: 'headliner' },
+  { cardId: 'product-explained-asks-me-about-headliner', eraId: 'headliner' },
+  { cardId: 'designing-ai-beyond-conversational-interfaces', eraId: 'yutori' },
+  { cardId: 'designing-algorithm-friendly-interfaces', eraId: 'yutori' },
+  { cardId: 'cc-1-concept-calculator', eraId: 'yutori' },
+]
+
+export function folioAboutCardIds() {
+  return FOLIO_ABOUT_SLOTS.map((slot) => slot.cardId)
+}
+
+export function folioAboutSlotsForEra(eraId: string) {
+  return FOLIO_ABOUT_SLOTS.filter((slot) => slot.eraId === eraId)
+}
 
 export function folioPileCards(piles: readonly FolioHomePile[] = FOLIO_HOME_PILES) {
   const allow = new Set<FolioPile>(piles)

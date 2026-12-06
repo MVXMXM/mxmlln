@@ -12,6 +12,7 @@ import {
   folioViewport,
   syncFolioVisualViewport,
 } from '../folio-viewport'
+import { boxForLongEdge, cardAspect } from './aspect'
 import { carouselPoses, orbitPoses } from './layouts/chat'
 import { ORCH } from './metrics'
 
@@ -32,7 +33,7 @@ declare global {
     mountCardVideo?: (card: HTMLElement) => void
     dehydratePileMedia?: (root: Element) => void
     hydratePileMedia?: (root: Element, options?: { frontOnly?: boolean }) => void
-    __folioSetMode?: (mode: 'piles' | 'field' | 'orbit' | 'carousel') => void
+    __folioSetMode?: (mode: 'piles' | 'field' | 'about' | 'orbit' | 'carousel') => void
     __folioSetChatPoses?: (
       targets: Map<string, Pose>,
       options?: { snap?: boolean; lerp?: boolean },
@@ -434,11 +435,14 @@ function endChatSessionChrome(grid: HTMLElement) {
   orbitTightenTarget = 0
   grid.classList.remove('is-result', 'is-orbit', 'is-carousel')
   page()?.classList.remove('is-chat-session')
-  delete document.body.dataset.folioMode
   delete document.body.dataset.folioCarouselSource
-  for (const card of orchestratorCards()) applyCardSurface(card, 'pile')
+  const marked = document.body.dataset.folioMode
+  const restore: 'piles' | 'field' = marked === 'piles' || marked === 'field' ? marked : 'field'
+  for (const card of orchestratorCards()) {
+    applyCardSurface(card, restore === 'field' ? 'field' : 'pile')
+  }
   window.__folioUnlockStageOffset?.()
-  window.__folioSetMode?.('piles')
+  window.__folioSetMode?.(restore)
   refreshPileMedia()
 }
 
@@ -887,13 +891,14 @@ function ringPoseFor(
   const id = card.dataset.cardId
   if (!id) return null
   const next = carouselPoses([id], 0, pose, 0, false).get(id)!
+  const box = boxForLongEdge(pose.size, cardAspect(id))
   next.rotate = ((angle + Math.PI / 2) * 180) / Math.PI
   next.scale = scale
   next.z = Math.round(20 + Math.cos(angle + Math.PI / 2) * 20)
-  next.x = pose.cx + Math.cos(angle) * pose.radius - pose.size / 2
-  next.y = pose.cy + Math.sin(angle) * pose.radius - pose.size / 2
-  next.width = pose.size
-  next.height = pose.size
+  next.x = pose.cx + Math.cos(angle) * pose.radius - box.width / 2
+  next.y = pose.cy + Math.sin(angle) * pose.radius - box.height / 2
+  next.width = box.width
+  next.height = box.height
   next.opacity = opacity
   return next
 }
@@ -1848,11 +1853,14 @@ export function exitChatSession() {
     chatSessionActive = false
     sessionCards = []
     orbitCards = []
-    delete document.body.dataset.folioMode
     delete document.body.dataset.folioCarouselSource
-    for (const card of orchestratorCards()) applyCardSurface(card, 'pile')
+    const marked = document.body.dataset.folioMode
+    const restore: 'piles' | 'field' = marked === 'piles' || marked === 'field' ? marked : 'field'
+    for (const card of orchestratorCards()) {
+      applyCardSurface(card, restore === 'field' ? 'field' : 'pile')
+    }
     window.__folioUnlockStageOffset?.()
-    window.__folioSetMode?.('piles')
+    window.__folioSetMode?.(restore)
   }
   makeTransition('chatExit', active, 'keep', 'event')
   makeTransition('piles', active, 'keep', 'event')

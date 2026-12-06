@@ -285,7 +285,6 @@ export function HomeDock() {
   const [logoIn, setLogoIn] = useState(false)
   const [answers, setAnswers] = useState<string[] | null>(null)
   const [dockLaunch, setDockLaunch] = useState(false)
-  const fadeGen = useRef(0)
   const revealTimer = useRef(0)
   const closeTimer = useRef(0)
   const shellTimer = useRef(0)
@@ -490,26 +489,15 @@ export function HomeDock() {
     }, reducedMotion() ? 0 : LOGO_POP_MS)
   }
 
-  function present(about: boolean) {
-    const page = document.querySelector<HTMLElement>('.folio-page')
-    if (!page || (page.dataset.folioView === 'about') === about) return
-    const gen = ++fadeGen.current
-    page.dataset.folioFade = 'true'
-    window.scrollTo(0, 0)
-    void page.offsetHeight
-    if (about) page.dataset.folioView = 'about'
-    else delete page.dataset.folioView
-    window.setTimeout(() => {
-      if (fadeGen.current === gen) delete page.dataset.folioFade
-    }, 450)
-  }
-
   function selectItem(item: DockItem) {
-    present(item === 'about')
-    if (item === 'chat') openChat()
-    else closeChat()
+    if (item === 'chat') {
+      openChat()
+      return
+    }
+    closeChat()
     if (item === 'field') window.__folioSetMode?.('field')
-    else if (item === 'work' || item === 'about') window.__folioSetMode?.('piles')
+    else if (item === 'work') window.__folioSetMode?.('piles')
+    else if (item === 'about') window.__folioSetMode?.('about')
   }
 
   async function send(value: string) {

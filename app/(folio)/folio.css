@@ -46,9 +46,8 @@ html.folio-field-active body {
 }
 
 /* Work keeps the lattice on .ContentContainer::before (StyleMatters). About / Field
-   hide that pane — restore the fixed body::before dots for those modes only.
-   Field pans the lattice with the camera via --field-dot-x/y (16px tile). */
-html:has(.folio-page[data-folio-view='about']) body.folio-in::before,
+   restore the fixed body::before dots. Field pans via --field-dot-x/y. */
+body[data-folio-mode='about'].folio-in::before,
 html.folio-field-active body.folio-in::before {
   opacity: 0.2;
 }
@@ -68,6 +67,37 @@ html.folio-field-active .folio-card-stage:active {
 
 html.folio-field-active .folio-work-pane {
   pointer-events: none;
+}
+
+/* Fixed center brand mark over the field; cards blur when they pass under it.
+   Intro parks translateY(200%) inline before folio-in; resting transform is none. */
+.folio-field-headline {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+html.folio-field-active .folio-field-headline {
+  display: flex;
+}
+
+.folio-field-headline .TitleBlock3 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 800px);
+  height: auto;
+  margin: 0;
+  padding: 0 24px;
+  opacity: 1;
+  overflow: visible;
 }
 
 .folio-page.is-chat-session {
@@ -131,16 +161,9 @@ html.folio-field-active .folio-work-pane {
   }
 }
 
-.folio-stage {
+.folio-about-host {
   position: relative;
-  display: grid;
-  justify-items: center;
-  width: 100%;
-}
-
-.folio-stage > .folio-work-pane,
-.folio-about-slot {
-  grid-area: 1 / 1;
+  z-index: 500;
   width: 100%;
 }
 
@@ -152,43 +175,6 @@ html.folio-field-active .folio-work-pane {
   margin: 80px 0 200px;
 }
 
-.folio-about-slot {
-  position: relative;
-  z-index: 500;
-  display: flex;
-  justify-content: center;
-}
-
-.folio-page:not([data-folio-view='about']) .folio-about-slot,
-.folio-page[data-folio-view='about'] .folio-stage > .folio-work-pane {
-  position: absolute !important;
-  top: 0;
-  left: 0;
-  width: 100%;
-  /* Absolute panes still extend scrollable overflow — collapse them when hidden.
-     !important beats work-pane inline position/minHeight from the orchestrator. */
-  height: 0 !important;
-  min-height: 0 !important;
-  overflow: hidden;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.folio-page[data-folio-fade] .folio-stage > .folio-work-pane,
-.folio-page[data-folio-fade] .folio-about-slot {
-  transition:
-    opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.4s !important;
-}
-
-.folio-page[data-folio-fade][data-folio-view='about'] .folio-about-slot,
-.folio-page[data-folio-fade]:not([data-folio-view='about']) .folio-stage > .folio-work-pane {
-  transition:
-    opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0s !important;
-}
-
 .folio-page .folio-about .timeline {
   background-color: transparent;
   border-radius: 0;
@@ -198,6 +184,31 @@ html.folio-field-active .folio-work-pane {
 /* The app reset drops the browser's auto margins, which held this rule under the icons. */
 .folio-page .folio-about hr {
   margin: 0.5em auto;
+}
+
+/* Empty anchors — width like legacy timeline photos; height from media aspect. */
+.about-card-slot {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  width: 35%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 24px;
+  pointer-events: none;
+}
+
+.about-card-slot:nth-child(2) {
+  transform: translateX(80%);
+}
+
+.about-card-slot:nth-child(3) {
+  transform: translateX(160%);
+}
+
+.about-card-slot.is-wide {
+  width: 400px;
+  max-width: 90%;
 }
 
 .folio-page .IntroLoader svg,
@@ -233,10 +244,6 @@ html.folio-field-active .folio-work-pane {
     transform: none;
   }
 
-  .folio-page[data-folio-fade] .folio-stage > .folio-work-pane,
-  .folio-page[data-folio-fade] .folio-about-slot {
-    transition: none !important;
-  }
 }
 
 .folio-user-msg {

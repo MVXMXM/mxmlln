@@ -1,4 +1,5 @@
 import type { FolioCard } from '@/content/folio/catalog'
+import { boxForLongEdge, cardAspect } from '../aspect'
 import type { Pose } from '../types'
 
 export type FieldCamera = { x: number; y: number }
@@ -22,7 +23,17 @@ export type FieldMetrics = {
   rows: number
 }
 
+/** Axis-aligned zone in viewport/stage space (fixed stage = viewport). */
+export type FieldOcclusion = {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
 const FIELD_COLS_MIN = 6
+const HOVER_DIM_BLUR = 10
+const HEADLINE_BLUR_MAX = 14
 
 function randStream(seed: number) {
   let a = seed >>> 0
@@ -39,6 +50,21 @@ function wrapDelta(world: number, cam: number, period: number) {
   let d = world - cam
   d = ((((d + period / 2) % period) + period) % period) - period / 2
   return d
+}
+
+function occlusionBlur(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  zone: FieldOcclusion | null,
+): number {
+  if (!zone) return 0
+  const overlapX = Math.min(x + w, zone.right) - Math.max(x, zone.left)
+  const overlapY = Math.min(y + h, zone.bottom) - Math.max(y, zone.top)
+  if (overlapX <= 0 || overlapY <= 0) return 0
+  const t = Math.min(1, (overlapX * overlapY) / Math.max(w * h * 0.2, 1))
+  return 4 + t * (HEADLINE_BLUR_MAX - 4)
 }
 
 /** Enough columns that one torus period spans the viewport (plus a cell of margin). */
@@ -96,6 +122,7 @@ export function fieldPoses(
   camera: FieldCamera,
   metrics: FieldMetrics,
   hoverId: string | null = null,
+  occlusion: FieldOcclusion | null = null,
 ): Map<string, Pose> {
   const { width, height, cell, base, cols, rows } = metrics
   const periodX = cols * cell
@@ -107,22 +134,23 @@ export function fieldPoses(
     const isHover = hoverId === slot.id
     let depthScale = 0.78 + (slot.depth - 0.22) * (0.22 / 0.78)
     if (isHover) depthScale *= 1.08
-    const size = base * depthScale
+    const box = boxForLongEdge(base * depthScale, cardAspect(slot.id))
     const wx = (slot.col + 0.5 + slot.fx) * cell
     const wy = (slot.row + 0.5 + slot.fy) * cell
-    const x = wrapDelta(wx, camera.x, periodX) + width / 2 - size / 2
-    const y = wrapDelta(wy, camera.y, periodY) + height / 2 - size / 2
-    const soft = Math.pow(1 - slot.depth, 1.15) * 12
+    const x = wrapDelta(wx, camera.x, periodX) + width / 2 - box.width / 2
+    const y = wrapDelta(wy, camera.y, periodY) + height / 2 - box.height / 2
     const restAlpha = 0.84 + slot.depth * 0.16
+    const behind = occlusionBlur(x, y, box.width, box.height, occlusion)
+    const dimBlur = hovering && !isHover ? HOVER_DIM_BLUR : 0
     poses.set(slot.id, {
       x,
       y,
-      width: size,
-      height: size,
+      width: box.width,
+      height: box.height,
       rotate: isHover ? slot.rot * 0.15 : slot.rot,
       scale: 1,
       opacity: isHover ? 1 : hovering ? Math.min(restAlpha, 0.72) : restAlpha,
-      blur: isHover ? 0 : hovering ? Math.min(16, soft + 5) : soft,
+      blur: isHover ? 0 : Math.max(dimBlur, behind),
       z: Math.round(10 + slot.depth * 40) + (isHover ? 40 : 0),
     })
   }
