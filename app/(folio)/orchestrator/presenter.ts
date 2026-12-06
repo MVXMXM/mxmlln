@@ -27,6 +27,9 @@ function mixPose(from: Pose, to: Pose, t: number, snapFade: boolean): Pose {
     width: lerp(from.width, to.width, t),
     height: lerp(from.height, to.height, t),
     rotate: lerp(from.rotate, to.rotate, t),
+    rotateX: lerp(from.rotateX ?? 0, to.rotateX ?? 0, t),
+    rotateY: lerp(from.rotateY ?? 0, to.rotateY ?? 0, t),
+    translateZ: lerp(from.translateZ ?? 0, to.translateZ ?? 0, t),
     scale: lerp(from.scale, to.scale, t),
     opacity: snapFade ? to.opacity : lerp(from.opacity, to.opacity, t),
     z: to.z,
@@ -41,6 +44,9 @@ function applyFade(el: HTMLElement, pose: Pose) {
 }
 
 function applyPose(el: HTMLElement, pose: Pose, cssFade: boolean, origin = 'center center') {
+  const rx = pose.rotateX ?? 0
+  const ry = pose.rotateY ?? 0
+  const tz = pose.translateZ ?? 0
   el.style.position = 'absolute'
   el.style.left = '0'
   el.style.top = '0'
@@ -48,7 +54,7 @@ function applyPose(el: HTMLElement, pose: Pose, cssFade: boolean, origin = 'cent
   el.style.height = `${pose.height}px`
   el.style.zIndex = String(pose.z)
   el.style.transformOrigin = origin
-  el.style.transform = `translate(${pose.x}px, ${pose.y}px) rotate(${pose.rotate}deg) scale(${pose.scale})`
+  el.style.transform = `translate3d(${pose.x}px, ${pose.y}px, ${tz}px) rotateY(${ry}deg) rotateX(${rx}deg) rotate(${pose.rotate}deg) scale(${pose.scale})`
   el.style.willChange = 'transform, opacity'
   if (cssFade) return
   el.style.opacity = String(pose.opacity)
@@ -70,15 +76,18 @@ export function createPresenter(actors: Map<string, ActorNode>) {
       const next = mixPose(actor.current, actor.target, t, cssFade)
       const dx = Math.abs(next.x - actor.target.x)
       const dy = Math.abs(next.y - actor.target.y)
+      const dz = Math.abs((next.translateZ ?? 0) - (actor.target.translateZ ?? 0))
       const ds = Math.abs(next.scale - actor.target.scale)
       const dr = Math.abs(next.rotate - actor.target.rotate)
+      const drx = Math.abs((next.rotateX ?? 0) - (actor.target.rotateX ?? 0))
+      const dry = Math.abs((next.rotateY ?? 0) - (actor.target.rotateY ?? 0))
       if (cssFade) {
-        if (dx + dy + ds + dr > 0.4) busy = true
+        if (dx + dy + dz + ds + dr + drx + dry > 0.4) busy = true
         else Object.assign(next, actor.target)
       } else {
         const db = Math.abs((next.blur ?? 0) - (actor.target.blur ?? 0))
         const dop = Math.abs(next.opacity - actor.target.opacity)
-        if (dx + dy + ds + dr + db * 2 + dop * 40 > 0.4) busy = true
+        if (dx + dy + dz + ds + dr + drx + dry + db * 2 + dop * 40 > 0.4) busy = true
         else Object.assign(next, actor.target)
       }
       actor.current = next
@@ -104,7 +113,7 @@ export function createPresenter(actors: Map<string, ActorNode>) {
     },
     setTargets(targets: Map<string, Pose>, options: SetTargetOptions = {}) {
       const snap = options.snap ?? false
-      const lerp = options.lerp ?? true
+      const lerpOn = options.lerp ?? true
       cssFade = options.cssFade ?? false
       mixT = options.mix ?? 0.18
       for (const [id, pose] of targets) {
@@ -119,13 +128,13 @@ export function createPresenter(actors: Map<string, ActorNode>) {
             blur: pose.blur ?? 0,
           }
         }
-        if (snap || !lerp) {
+        if (snap || !lerpOn) {
           actor.current = { ...pose }
           applyPose(actor.el, pose, cssFade)
           if (cssFade) applyFade(actor.el, pose)
         }
       }
-      if (snap || !lerp) return
+      if (snap || !lerpOn) return
       if (!running) {
         running = true
         raf = requestAnimationFrame(tick)

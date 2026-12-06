@@ -46,7 +46,7 @@ html.folio-field-active body {
 }
 
 /* Work keeps the lattice on .ContentContainer::before (StyleMatters). About / Field
-   restore the fixed body::before dots. Field pans via --field-dot-x/y. */
+   restore the fixed body::before dots. Field drifts via --field-dot-x/y with yaw/pitch. */
 body[data-folio-mode='about'].folio-in::before,
 html.folio-field-active body.folio-in::before {
   opacity: 0.2;
@@ -59,10 +59,23 @@ html.folio-field-active body.folio-in::before {
 html.folio-field-active .folio-card-stage {
   touch-action: none;
   cursor: grab;
+  perspective: 900px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
 }
 
 html.folio-field-active .folio-card-stage:active {
   cursor: grabbing;
+}
+
+html.folio-field-active .folio-field-world {
+  transform-style: preserve-3d;
+  pointer-events: auto;
+}
+
+html.folio-field-active .folio-field-world .Card {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
 }
 
 html.folio-field-active .folio-work-pane {

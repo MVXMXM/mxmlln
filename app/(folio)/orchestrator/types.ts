@@ -9,6 +9,12 @@ export type Pose = {
   width: number
   height: number
   rotate: number
+  /** CSS rotateX in degrees (perspective). */
+  rotateX?: number
+  /** CSS rotateY in degrees (perspective). */
+  rotateY?: number
+  /** CSS translateZ in px (perspective depth). */
+  translateZ?: number
   scale: number
   opacity: number
   z: number

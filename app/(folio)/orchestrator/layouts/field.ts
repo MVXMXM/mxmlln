@@ -2,25 +2,24 @@ import type { FolioCard } from '@/content/folio/catalog'
 import { boxForLongEdge, cardAspect } from '../aspect'
 import type { Pose } from '../types'
 
-export type FieldCamera = { x: number; y: number }
+/** World yaw/pitch in degrees (applied on `.folio-field-world`). */
+export type FieldCamera = { yaw: number; pitch: number }
 
 export type FieldSlot = {
   id: string
-  col: number
-  row: number
+  /** Unit sphere direction (card center faces origin). */
+  ux: number
+  uy: number
+  uz: number
   depth: number
   rot: number
-  fx: number
-  fy: number
 }
 
 export type FieldMetrics = {
   width: number
   height: number
-  cell: number
+  radius: number
   base: number
-  cols: number
-  rows: number
 }
 
 /** Axis-aligned zone in viewport/stage space (fixed stage = viewport). */
@@ -31,9 +30,14 @@ export type FieldOcclusion = {
   bottom: number
 }
 
-const FIELD_COLS_MIN = 6
 const HOVER_DIM_BLUR = 10
 const HEADLINE_BLUR_MAX = 14
+const HOVER_LIFT = 56
+const PITCH_MAX = 72
+/** Keep bands off the true poles so meridians stay readable. */
+const LAT_MAX_DEG = 64
+/** Tiny latitude wobble only — longitude stays on shared meridians. */
+const JITTER_LAT_DEG = 0.6
 
 function randStream(seed: number) {
   let a = seed >>> 0
@@ -45,11 +49,30 @@ function randStream(seed: number) {
   }
 }
 
-function wrapDelta(world: number, cam: number, period: number) {
-  if (period <= 0) return world - cam
-  let d = world - cam
-  d = ((((d + period / 2) % period) + period) % period) - period / 2
-  return d
+function clamp(n: number, lo: number, hi: number) {
+  return Math.min(hi, Math.max(lo, n))
+}
+
+/** Rotate point by world pitch (X) then yaw (Y) — matches CSS `rotateX` then `rotateY`. */
+export function fieldRotatePoint(
+  x: number,
+  y: number,
+  z: number,
+  camera: FieldCamera,
+): { x: number; y: number; z: number } {
+  const pitch = (camera.pitch * Math.PI) / 180
+  const yaw = (camera.yaw * Math.PI) / 180
+  const cosP = Math.cos(pitch)
+  const sinP = Math.sin(pitch)
+  const y1 = y * cosP - z * sinP
+  const z1 = y * sinP + z * cosP
+  const cosY = Math.cos(yaw)
+  const sinY = Math.sin(yaw)
+  return {
+    x: x * cosY + z1 * sinY,
+    y: y1,
+    z: -x * sinY + z1 * cosY,
+  }
 }
 
 function occlusionBlur(
@@ -67,13 +90,24 @@ function occlusionBlur(
   return 4 + t * (HEADLINE_BLUR_MAX - 4)
 }
 
-/** Enough columns that one torus period spans the viewport (plus a cell of margin). */
-export function fieldColumnCount(viewportWidth: number, cell: number) {
-  return Math.max(FIELD_COLS_MIN, Math.ceil((viewportWidth + cell) / cell))
+/** Prefer a factor pair so every band shares the same meridians. */
+function gridShape(n: number): { rows: number; cols: number } {
+  let cols = Math.round(Math.sqrt(n * 1.35))
+  cols = clamp(cols, 8, 14)
+  let rows = Math.max(4, Math.ceil(n / cols))
+  // Nudge toward an exact rectangle when possible.
+  for (let c = cols - 2; c <= cols + 2; c += 1) {
+    if (c < 6) continue
+    if (n % c === 0) {
+      const r = n / c
+      if (r >= 4 && r <= 12) return { rows: r, cols: c }
+    }
+  }
+  return { rows, cols }
 }
 
-/** Seeded grid slots for an infinite field (one actor per catalog card). */
-export function buildFieldSlots(cards: FolioCard[], cols = FIELD_COLS_MIN): FieldSlot[] {
+/** Shared-meridian lat/long grid — columns line up; poles denser but orderly. */
+export function buildFieldSlots(cards: FolioCard[]): FieldSlot[] {
   const rand = randStream(0x51ed)
   const order = cards.map((_, i) => i)
   for (let i = order.length - 1; i > 0; i -= 1) {
@@ -82,41 +116,60 @@ export function buildFieldSlots(cards: FolioCard[], cols = FIELD_COLS_MIN): Fiel
     order[i] = order[j]!
     order[j] = swap
   }
-  const gridCols = Math.max(FIELD_COLS_MIN, cols)
-  return order.map((cardIndex, slotIndex) => {
-    const card = cards[cardIndex]!
-    const depth = 0.22 + rand() * 0.78
-    return {
+  const n = order.length
+  if (n === 0) return []
+
+  const { rows, cols } = gridShape(n)
+  const slots: FieldSlot[] = []
+
+  for (let i = 0; i < n; i += 1) {
+    const card = cards[order[i]!]!
+    const row = Math.floor(i / cols)
+    const col = i % cols
+    // Partial last row still snaps to the same meridians.
+    const rowCount = Math.min(rows, Math.ceil(n / cols))
+    const t = rowCount <= 1 ? 0.5 : row / (rowCount - 1)
+    const lat0 = ((t - 0.5) * 2 * LAT_MAX_DEG * Math.PI) / 180
+    const lon = (col / cols) * Math.PI * 2
+    const lat =
+      lat0 + (((rand() - 0.5) * 2 * JITTER_LAT_DEG * Math.PI) / 180)
+    const cosLat = Math.cos(lat)
+    const uy = Math.sin(lat)
+    const ux = Math.cos(lon) * cosLat
+    const uz = Math.sin(lon) * cosLat
+    slots.push({
       id: card.id,
-      col: slotIndex % gridCols,
-      row: Math.floor(slotIndex / gridCols),
-      depth,
-      rot: (rand() - 0.5) * 14,
-      fx: (rand() - 0.5) * 0.06,
-      fy: (rand() - 0.5) * 0.06,
-    }
-  })
+      ux,
+      uy,
+      uz,
+      depth: 0.62 + rand() * 0.12,
+      rot: (rand() - 0.5) * 2,
+    })
+  }
+  return slots
 }
 
-export function fieldMetrics(viewportWidth = window.innerWidth): Omit<FieldMetrics, 'width' | 'height' | 'cols' | 'rows'> {
+export function fieldMetrics(viewportWidth = window.innerWidth, viewportHeight = window.innerHeight) {
   const narrow = viewportWidth < 760
+  const radius = Math.min(viewportWidth, viewportHeight) * 0.9
   return {
-    cell: narrow ? 236 : 340,
-    base: narrow ? 180 : 260,
+    radius,
+    base: narrow ? 160 : 220,
   }
 }
 
-export function fieldWorldSize(slots: FieldSlot[], cell: number) {
-  let cols = FIELD_COLS_MIN
-  let rows = 1
-  for (const slot of slots) {
-    cols = Math.max(cols, slot.col + 1)
-    rows = Math.max(rows, slot.row + 1)
-  }
-  return { cols, rows, periodX: cols * cell, periodY: rows * cell }
+export function fieldCameraHome(): FieldCamera {
+  return { yaw: 0, pitch: -8 }
 }
 
-/** Stage/viewport poses: wrap world − camera into a seamless toroidal field. */
+export function clampFieldPitch(pitch: number) {
+  return clamp(pitch, -PITCH_MAX, PITCH_MAX)
+}
+
+/**
+ * Local sphere poses (card centers on sphere, faces origin).
+ * World yaw/pitch lives on `.folio-field-world`; camera only affects z-index + occlusion.
+ */
 export function fieldPoses(
   slots: FieldSlot[],
   camera: FieldCamera,
@@ -124,40 +177,63 @@ export function fieldPoses(
   hoverId: string | null = null,
   occlusion: FieldOcclusion | null = null,
 ): Map<string, Pose> {
-  const { width, height, cell, base, cols, rows } = metrics
-  const periodX = cols * cell
-  const periodY = rows * cell
+  const { width, height, radius, base } = metrics
   const hovering = Boolean(hoverId)
   const poses = new Map<string, Pose>()
+  const perspective = Math.max(640, Math.min(width, height) * 1.15)
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id
-    let depthScale = 0.78 + (slot.depth - 0.22) * (0.22 / 0.78)
-    if (isHover) depthScale *= 1.08
+    // Ring circumference ∝ cos(lat); shrink toward poles, grow at equator.
+    const ring = Math.sqrt(Math.max(0, 1 - slot.uy * slot.uy))
+    const latScale = 0.42 + ring * 0.68
+    let depthScale = (0.78 + (slot.depth - 0.22) * (0.22 / 0.78)) * latScale
+    if (isHover) depthScale *= 1.06
     const box = boxForLongEdge(base * depthScale, cardAspect(slot.id))
-    const wx = (slot.col + 0.5 + slot.fx) * cell
-    const wy = (slot.row + 0.5 + slot.fy) * cell
-    const x = wrapDelta(wx, camera.x, periodX) + width / 2 - box.width / 2
-    const y = wrapDelta(wy, camera.y, periodY) + height / 2 - box.height / 2
+    // Hover pulls the card toward the viewer (smaller radius).
+    const r = radius - (isHover ? HOVER_LIFT : 0)
+    const cx = slot.ux * r
+    const cy = slot.uy * r
+    const cz = slot.uz * r
+    // Face origin: default card normal +Z → toward -position
+    const len = Math.hypot(cx, cy, cz) || 1
+    const nx = -cx / len
+    const ny = -cy / len
+    const nz = -cz / len
+    const rotateY = (Math.atan2(nx, nz) * 180) / Math.PI
+    const rotateX = (-Math.asin(clamp(ny, -1, 1)) * 180) / Math.PI
+    const world = fieldRotatePoint(cx, cy, cz, camera)
+    // Project card center for headline occlusion (screen space)
+    const denom = Math.max(perspective - world.z, 40)
+    const sx = width / 2 + (world.x * perspective) / denom
+    const sy = height / 2 + (world.y * perspective) / denom
     const restAlpha = 0.84 + slot.depth * 0.16
-    const behind = occlusionBlur(x, y, box.width, box.height, occlusion)
+    const behind = occlusionBlur(
+      sx - box.width / 2,
+      sy - box.height / 2,
+      box.width,
+      box.height,
+      occlusion,
+    )
     const dimBlur = hovering && !isHover ? HOVER_DIM_BLUR : 0
+    // Mild fade when nearly edge-on to the viewer after world rotate
+    const facing = Math.max(0, -world.z / radius)
+    const graze = hovering && !isHover ? 1 : 0.55 + facing * 0.45
+
     poses.set(slot.id, {
-      x,
-      y,
+      x: cx - box.width / 2,
+      y: cy - box.height / 2,
       width: box.width,
       height: box.height,
-      rotate: isHover ? slot.rot * 0.15 : slot.rot,
-      scale: 1,
-      opacity: isHover ? 1 : hovering ? Math.min(restAlpha, 0.72) : restAlpha,
+      rotate: isHover ? slot.rot * 0.2 : slot.rot,
+      rotateX,
+      rotateY,
+      translateZ: cz,
+      scale: isHover ? 1.04 : 1,
+      opacity: isHover ? 1 : hovering ? Math.min(restAlpha, 0.72) * graze : restAlpha * graze,
       blur: isHover ? 0 : Math.max(dimBlur, behind),
-      z: Math.round(10 + slot.depth * 40) + (isHover ? 40 : 0),
+      z: Math.round(500 - world.z) + (isHover ? 80 : 0),
     })
   }
   return poses
-}
-
-export function fieldCameraHome(slots: FieldSlot[], cell: number): FieldCamera {
-  const { cols, rows } = fieldWorldSize(slots, cell)
-  return { x: cols * cell * 0.5, y: rows * cell * 0.5 }
 }

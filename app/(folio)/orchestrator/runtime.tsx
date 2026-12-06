@@ -22,11 +22,10 @@ import { cardAspect, primeCardAspects } from './aspect'
 import { ABOUT_CARD_IDS, aboutPoses } from './layouts/about'
 import {
   buildFieldSlots,
+  clampFieldPitch,
   fieldCameraHome,
-  fieldColumnCount,
   fieldMetrics,
   fieldPoses,
-  fieldWorldSize,
   type FieldCamera,
   type FieldSlot,
 } from './layouts/field'
@@ -200,12 +199,8 @@ export function Orchestrator() {
     const actors = new Map<string, ActorNode>()
     const rotations = new Map<string, number>()
     const state: PileLayoutState = { hoverPile: null }
-    const initialFieldCell = fieldMetrics().cell
-    let fieldSlots: FieldSlot[] = buildFieldSlots(
-      fieldCards,
-      fieldColumnCount(window.innerWidth, initialFieldCell),
-    )
-    let fieldCamera: FieldCamera = fieldCameraHome(fieldSlots, initialFieldCell)
+    let fieldSlots: FieldSlot[] = buildFieldSlots(fieldCards)
+    let fieldCamera: FieldCamera = fieldCameraHome()
     let mode: FolioMode = 'piles'
     let lifecycle: StageLifecycleState = {
       mode: 'piles',
@@ -218,8 +213,8 @@ export function Orchestrator() {
     let fieldDrag: {
       x: number
       y: number
-      camX: number
-      camY: number
+      yaw: number
+      pitch: number
       moved: boolean
       pointerId: number
       card: FolioCard | null
@@ -245,6 +240,20 @@ export function Orchestrator() {
       pointerEvents: 'none',
       overflow: 'visible',
     })
+
+    const fieldWorld = document.createElement('div')
+    fieldWorld.className = 'folio-field-world'
+    Object.assign(fieldWorld.style, {
+      position: 'absolute',
+      left: '50%',
+      top: '50%',
+      width: '0',
+      height: '0',
+      transformStyle: 'preserve-3d',
+      pointerEvents: 'none',
+      display: 'none',
+    })
+    stage.append(fieldWorld)
 
     const content = document.createElement('div')
     content.className = 'ContentContainer'
@@ -329,42 +338,54 @@ export function Orchestrator() {
       return next
     }
 
-    function syncFieldGrid() {
-      const { cell } = fieldMetrics(window.innerWidth)
-      const cols = fieldColumnCount(window.innerWidth, cell)
-      const prev = fieldWorldSize(fieldSlots, cell)
-      if (cols === prev.cols) return
-      fieldSlots = buildFieldSlots(fieldCards, cols)
-      const next = fieldWorldSize(fieldSlots, cell)
-      const nx = prev.periodX > 0 ? (fieldCamera.x / prev.periodX) * next.periodX : next.periodX * 0.5
-      const ny = prev.periodY > 0 ? (fieldCamera.y / prev.periodY) * next.periodY : next.periodY * 0.5
-      fieldCamera = { x: nx, y: ny }
-      fieldCamTarget = {
-        x: prev.periodX > 0 ? (fieldCamTarget.x / prev.periodX) * next.periodX : nx,
-        y: prev.periodY > 0 ? (fieldCamTarget.y / prev.periodY) * next.periodY : ny,
-      }
-    }
-
     function fieldViewMetrics() {
-      syncFieldGrid()
-      const { cell, base } = fieldMetrics(window.innerWidth)
-      const { cols, rows } = fieldWorldSize(fieldSlots, cell)
+      const { radius, base } = fieldMetrics(window.innerWidth, window.innerHeight)
       return {
         width: window.innerWidth,
         height: window.innerHeight,
-        cell,
+        radius,
         base,
-        cols,
-        rows,
       }
+    }
+
+    function syncFieldWorld() {
+      const perspective = Math.max(640, Math.min(window.innerWidth, window.innerHeight) * 1.15)
+      stage.style.perspective = `${perspective}px`
+      stage.style.perspectiveOrigin = '50% 50%'
+      fieldWorld.style.transform = `rotateX(${fieldCamera.pitch}deg) rotateY(${fieldCamera.yaw}deg)`
     }
 
     function syncFieldDots() {
       const tile = 16
       const wrap = (n: number) => ((n % tile) + tile) % tile
-      // Cards draw as world − camera; slide the lattice the same way.
-      document.documentElement.style.setProperty('--field-dot-x', `${wrap(-fieldCamera.x)}px`)
-      document.documentElement.style.setProperty('--field-dot-y', `${wrap(-fieldCamera.y)}px`)
+      // Lattice drifts with yaw/pitch so the field still feels grounded.
+      document.documentElement.style.setProperty(
+        '--field-dot-x',
+        `${wrap((-fieldCamera.yaw / 360) * tile * 8)}px`,
+      )
+      document.documentElement.style.setProperty(
+        '--field-dot-y',
+        `${wrap((-fieldCamera.pitch / 180) * tile * 6)}px`,
+      )
+    }
+
+    function mountFieldActors() {
+      fieldWorld.style.display = 'block'
+      fieldWorld.style.pointerEvents = 'auto'
+      for (const actor of actors.values()) {
+        if (actor.el.parentElement !== fieldWorld) fieldWorld.append(actor.el)
+      }
+    }
+
+    function unmountFieldActors() {
+      fieldWorld.style.display = 'none'
+      fieldWorld.style.pointerEvents = 'none'
+      fieldWorld.style.transform = ''
+      stage.style.perspective = ''
+      stage.style.perspectiveOrigin = ''
+      for (const actor of actors.values()) {
+        if (actor.el.parentElement !== stage) stage.append(actor.el)
+      }
     }
 
     function fieldHeadlineOcclusion() {
@@ -384,6 +405,7 @@ export function Orchestrator() {
 
     function paintField(snap = false) {
       if (mode !== 'field') return
+      syncFieldWorld()
       const metrics = fieldViewMetrics()
       const poses = fieldPoses(
         fieldSlots,
@@ -426,23 +448,26 @@ export function Orchestrator() {
     function tickFieldCam() {
       fieldRaf = 0
       if (mode !== 'field') return
-      const dx = fieldCamTarget.x - fieldCamera.x
-      const dy = fieldCamTarget.y - fieldCamera.y
-      if (Math.abs(dx) + Math.abs(dy) < 0.2) {
+      const dyaw = fieldCamTarget.yaw - fieldCamera.yaw
+      const dpitch = fieldCamTarget.pitch - fieldCamera.pitch
+      if (Math.abs(dyaw) + Math.abs(dpitch) < 0.05) {
         fieldCamera = { ...fieldCamTarget }
         paintField(true)
         return
       }
       fieldCamera = {
-        x: fieldCamera.x + dx * 0.22,
-        y: fieldCamera.y + dy * 0.22,
+        yaw: fieldCamera.yaw + dyaw * 0.22,
+        pitch: fieldCamera.pitch + dpitch * 0.22,
       }
       paintField(true)
       fieldRaf = requestAnimationFrame(tickFieldCam)
     }
 
-    function nudgeFieldCam(dx: number, dy: number) {
-      fieldCamTarget = { x: fieldCamTarget.x + dx, y: fieldCamTarget.y + dy }
+    function nudgeFieldCam(dyaw: number, dpitch: number) {
+      fieldCamTarget = {
+        yaw: fieldCamTarget.yaw + dyaw,
+        pitch: clampFieldPitch(fieldCamTarget.pitch + dpitch),
+      }
       if (!fieldRaf) fieldRaf = requestAnimationFrame(tickFieldCam)
     }
 
@@ -454,13 +479,16 @@ export function Orchestrator() {
         pointerEvents: 'auto',
         cursor: 'grab',
         overflow: 'hidden',
+        transformStyle: 'preserve-3d',
       })
       if (stage.parentElement !== root) root.append(stage)
+      mountFieldActors()
       document.documentElement.classList.add('folio-field-active')
       window.scrollTo(0, 0)
     }
 
     function attachStagePiles() {
+      unmountFieldActors()
       Object.assign(stage.style, {
         position: 'absolute',
         inset: '0',
@@ -468,6 +496,7 @@ export function Orchestrator() {
         pointerEvents: 'none',
         cursor: '',
         overflow: 'visible',
+        transformStyle: '',
       })
       if (stage.parentElement !== workPane) workPane.append(stage)
       document.documentElement.classList.remove('folio-field-active')
@@ -652,10 +681,8 @@ export function Orchestrator() {
         resetGradeFront()
         attachStageField()
         if (from !== 'field') parkFieldIntro()
-        syncFieldGrid()
         if (from !== 'field') {
-          const { cell } = fieldMetrics()
-          fieldCamera = fieldCameraHome(fieldSlots, cell)
+          fieldCamera = fieldCameraHome()
           fieldCamTarget = { ...fieldCamera }
         }
         for (const actor of actors.values()) {
@@ -845,17 +872,16 @@ export function Orchestrator() {
       if (document.body.dataset.folioCarouselSource === 'pile') closePileView()
     }
     const onResize = () => {
-      if (mode === 'field') {
-        syncFieldGrid()
-        paintField(true)
-      } else if (mode === 'about') paintAbout(true)
+      if (mode === 'field') paintField(true)
+      else if (mode === 'about') paintAbout(true)
       else paint()
     }
 
     const onFieldWheel = (event: WheelEvent) => {
       if (mode !== 'field') return
       event.preventDefault()
-      nudgeFieldCam(event.deltaX, event.deltaY)
+      // Wheel pans the orb: horizontal → yaw, vertical → pitch.
+      nudgeFieldCam(event.deltaX * 0.12, -event.deltaY * 0.12)
     }
     const onFieldPointerDown = (event: PointerEvent) => {
       if (mode !== 'field' || event.button > 0) return
@@ -866,8 +892,8 @@ export function Orchestrator() {
       fieldDrag = {
         x: event.clientX,
         y: event.clientY,
-        camX: fieldCamTarget.x,
-        camY: fieldCamTarget.y,
+        yaw: fieldCamTarget.yaw,
+        pitch: fieldCamTarget.pitch,
         moved: false,
         pointerId: event.pointerId,
         card: cardId ? byId.get(cardId) ?? null : null,
@@ -885,9 +911,10 @@ export function Orchestrator() {
           if (fieldHoverId) setFieldHover(null)
         }
         if (!fieldDrag.moved) return
+        // Drag pulls the world with the pointer (grab affordance).
         fieldCamTarget = {
-          x: fieldDrag.camX - dx,
-          y: fieldDrag.camY - dy,
+          yaw: fieldDrag.yaw + dx * 0.22,
+          pitch: clampFieldPitch(fieldDrag.pitch - dy * 0.18),
         }
         fieldCamera = { ...fieldCamTarget }
         paintField(true)
