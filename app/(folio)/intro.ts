@@ -36,6 +36,7 @@ export function skipIntroAnimation() {
     gradeFront.style.opacity = '1'
     gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
     gradeFront.style.transition = ''
+    gradeFront.style.zIndex = ''
   }
 
   if (fieldIntroActive()) {
@@ -69,6 +70,8 @@ export function initIntroAnimation() {
 
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
   if (gradeFront) {
+    // Above the field card veil (650), below the logo/mark (700+).
+    if (field) gradeFront.style.zIndex = '660'
     if (window.matchMedia('(max-width: 768px)').matches) {
       gradeFront.style.width = '100%'
       gradeFront.style.height = '100%'
@@ -100,10 +103,12 @@ export function initIntroAnimation() {
       handoffIntroLogo()
       window.__folioPlayFieldEntrance?.(1200)
     }, 1400)
+    // folio-in + gradeFront z reset wait until the veil fade ends.
     window.setTimeout(() => {
       if (loader) loader.style.display = 'none'
+      if (gradeFront) gradeFront.style.zIndex = ''
       document.body.classList.add('folio-in')
-    }, 2000)
+    }, 2600)
   } else {
     window.setTimeout(() => {
       if (loader) {

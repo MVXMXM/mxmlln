@@ -248,9 +248,6 @@ function setDefaultCardStackStyles() {
         });
     }
 
-    const grid = 16;
-    const titleCenter = parseFloat(initialStyles.TitleBlock3.marginTop) + parseFloat(initialStyles.TitleBlock3.height) / 2;
-    document.documentElement.style.setProperty('--dot-shift', `${titleCenter - grid / 2}px`);
 }
 // Touch synthesizes mouseover and leaves the fan open — skip under the mobile breakpoint.
 function stackHoverEnabled() {

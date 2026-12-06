@@ -489,23 +489,6 @@ h3 {
 	border: solid rgba(0, 0, 0, .03);
 }
 
-body::before {
-	content: "";
-	position: fixed;
-	z-index: 3;
-	inset: 0;
-	pointer-events: none;
-	background-image: radial-gradient(circle at center, #0f172b 0.85px, transparent 1px);
-	background-size: 16px 16px;
-	background-position: center var(--dot-shift, -8px);
-	mix-blend-mode: multiply;
-	opacity: 0.2;
-}
-
-body.folio-in::before {
-	opacity: 0;
-}
-
 .ContentContainer {
 	position: absolute;
 	z-index: 500;
@@ -517,23 +500,6 @@ body.folio-in::before {
 	width:100%;
 	min-height: 100lvh;
 	padding-bottom: 0px;
-}
-
-.ContentContainer::before {
-	content: "";
-	position: absolute;
-	z-index: -1;
-	inset: 0;
-	pointer-events: none;
-	opacity: 0;
-	background-image: radial-gradient(circle at center, #0f172b 0.85px, transparent 1px);
-	background-size: 16px 16px;
-	background-position: center var(--dot-shift, -8px);
-	mix-blend-mode: multiply;
-}
-
-body.folio-in .ContentContainer::before {
-	opacity: 0.2;
 }
 
 .TitleBlock3 .Name {

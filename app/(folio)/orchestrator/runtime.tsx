@@ -259,6 +259,9 @@ export function Orchestrator() {
       pointerEvents: 'none',
       display: 'none',
     })
+    const fieldVeil = document.createElement('div')
+    fieldVeil.className = 'folio-field-veil'
+    fieldVeil.setAttribute('aria-hidden', 'true')
     stage.append(fieldWorld)
 
     const content = document.createElement('div')
@@ -388,20 +391,6 @@ export function Orchestrator() {
       fieldWorld.style.transform = `rotateX(${fieldCamera.pitch}deg) rotateY(${fieldCamera.yaw}deg)`
     }
 
-    function syncFieldDots() {
-      const tile = 16
-      const wrap = (n: number) => ((n % tile) + tile) % tile
-      // Lattice drifts with yaw/pitch so the field still feels grounded.
-      document.documentElement.style.setProperty(
-        '--field-dot-x',
-        `${wrap((-fieldCamera.yaw / 360) * tile * 8)}px`,
-      )
-      document.documentElement.style.setProperty(
-        '--field-dot-y',
-        `${wrap((-fieldCamera.pitch / 180) * tile * 6)}px`,
-      )
-    }
-
     function mountFieldActors() {
       fieldWorld.style.display = 'block'
       fieldWorld.style.pointerEvents = 'auto'
@@ -414,8 +403,10 @@ export function Orchestrator() {
       fieldWorld.style.display = 'none'
       fieldWorld.style.pointerEvents = 'none'
       fieldWorld.style.transform = ''
-      fieldWorld.style.opacity = ''
-      fieldWorld.style.transition = ''
+      fieldVeil.classList.remove('is-on')
+      fieldVeil.style.transition = ''
+      fieldVeil.style.opacity = ''
+      fieldVeil.style.display = ''
       stage.style.perspective = ''
       stage.style.perspectiveOrigin = ''
       fieldMark.classList.remove('is-in')
@@ -456,7 +447,6 @@ export function Orchestrator() {
         cssFade: true,
         mix: snap ? undefined : 0.35,
       })
-      syncFieldDots()
       if (fieldHoverId) {
         const hoverEl = actors.get(fieldHoverId)?.el
         if (hoverEl) focusGradeFront(hoverEl, { followOnly: true })
@@ -468,7 +458,6 @@ export function Orchestrator() {
       presenter.stop(true)
       syncFieldWorld()
       if (!fieldIntroLocked) syncFieldLogoSpin()
-      syncFieldDots()
     }
 
     function setFieldIntroLock(locked: boolean) {
@@ -491,9 +480,10 @@ export function Orchestrator() {
       stage.style.transform = 'none'
       fieldHeadline.style.visibility = 'visible'
       fieldHeadline.style.transform = 'none'
-      fieldWorld.style.transition = 'none'
-      fieldWorld.style.opacity = '0'
-      // Snap resting poses once — entrance only fades opacity after this.
+      // Orb stays at full 3D opacity; a flat veil covers it until entrance.
+      fieldVeil.style.transition = 'none'
+      fieldVeil.classList.add('is-on')
+      fieldVeil.style.opacity = ''
       paintField(true)
     }
 
@@ -507,13 +497,15 @@ export function Orchestrator() {
         fieldEntranceTimer = 0
       }
       setFieldIntroLock(true)
-      fieldWorld.style.transition = `opacity ${durationMs}ms ease`
-      fieldWorld.getBoundingClientRect()
-      fieldWorld.style.opacity = '1'
+      fieldVeil.style.transition = `opacity ${durationMs}ms ease`
+      fieldVeil.getBoundingClientRect()
+      fieldVeil.classList.remove('is-on')
+      fieldVeil.style.opacity = '0'
       fieldEntranceTimer = window.setTimeout(() => {
         fieldEntranceTimer = 0
-        fieldWorld.style.transition = ''
-        fieldWorld.style.opacity = ''
+        fieldVeil.style.transition = ''
+        fieldVeil.style.opacity = ''
+        fieldVeil.style.display = ''
         setFieldIntroLock(false)
       }, durationMs)
     }
@@ -523,16 +515,18 @@ export function Orchestrator() {
         window.clearTimeout(fieldEntranceTimer)
         fieldEntranceTimer = 0
       }
-      fieldWorld.style.transition = ''
-      fieldWorld.style.opacity = ''
+      fieldVeil.classList.remove('is-on')
+      fieldVeil.style.transition = ''
+      fieldVeil.style.opacity = ''
+      fieldVeil.style.display = ''
       fieldMark.classList.add('is-in')
       stage.style.visibility = ''
       stage.style.transform = ''
       fieldHeadline.style.visibility = ''
       fieldHeadline.style.transform = ''
-      syncFieldWorld()
+      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
+      if (gradeFront) gradeFront.style.zIndex = ''
       setFieldIntroLock(false)
-      if (mode === 'field') paintField(true)
     }
 
     function setFieldHover(next: string | null) {
@@ -766,16 +760,16 @@ export function Orchestrator() {
           window.clearTimeout(fieldEntranceTimer)
           fieldEntranceTimer = 0
         }
-        fieldWorld.style.transition = ''
-        fieldWorld.style.opacity = ''
+        fieldVeil.classList.remove('is-on')
+        fieldVeil.style.transition = ''
+        fieldVeil.style.opacity = ''
+        fieldVeil.style.display = ''
         fieldIntroLocked = false
         if (fieldLogoStop) {
           clearTimeout(fieldLogoStop)
           fieldLogoStop = null
         }
         fieldLogoAnim.pause()
-        document.documentElement.style.removeProperty('--field-dot-x')
-        document.documentElement.style.removeProperty('--field-dot-y')
         stage.style.visibility = ''
         stage.style.transform = ''
         fieldHeadline.style.visibility = ''
@@ -791,7 +785,15 @@ export function Orchestrator() {
         state.hoverPile = null
         fieldHoverId = null
         applyHoverChrome(null, hitEls, pileEls)
-        resetGradeFront()
+        const awaitingIntro =
+          from !== 'field' && !document.body.classList.contains('folio-in')
+        // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
+        if (!awaitingIntro) resetGradeFront()
+        // Cover before folio-field-active reveals the stage (avoids a one-frame flash).
+        if (awaitingIntro) {
+          fieldVeil.style.transition = 'none'
+          fieldVeil.classList.add('is-on')
+        }
         attachStageField()
         if (from !== 'field') {
           fieldCamera = fieldCameraHome()
@@ -803,11 +805,13 @@ export function Orchestrator() {
           applyCardSurface(actor.el, 'field')
           hydrateCards([actor.el])
         }
-        if (from !== 'field' && !document.body.classList.contains('folio-in')) {
+        if (awaitingIntro) {
           parkFieldIntro()
         } else {
-          fieldWorld.style.transition = ''
-          fieldWorld.style.opacity = ''
+          fieldVeil.classList.remove('is-on')
+          fieldVeil.style.transition = ''
+          fieldVeil.style.opacity = ''
+          fieldVeil.style.display = ''
           fieldMark.classList.add('is-in')
           setFieldIntroLock(false)
           paintField(from !== 'field')
@@ -939,10 +943,11 @@ export function Orchestrator() {
           height: ORCH.card,
           rotate: 0,
           scale: 1,
-          opacity: 1,
+          opacity: 0,
           z: 1,
         }
         actors.set(card.id, { id: card.id, el, current: pose, target: pose })
+        presenter.apply(new Map([[card.id, pose]]))
       }
 
       label.append(hit, value)
@@ -987,6 +992,7 @@ export function Orchestrator() {
         z: 0,
       }
       actors.set(card.id, { id: card.id, el, current: pose, target: pose })
+      presenter.apply(new Map([[card.id, pose]]))
     }
 
     const onKey = (event: KeyboardEvent) => {
@@ -1096,14 +1102,15 @@ export function Orchestrator() {
     }
 
     // Stage sits on workPane so About + piles share one scroll-sized host.
+    // Veil is a fixed flat layer above the 3D stage (below the center mark).
+    // Raise it immediately — cards exist in the DOM while aspects probe, before intro.
     content.append(title, chrome)
     workPane.append(content, aboutHost, stage)
-    root.append(workPane, fieldHeadline)
-    paint(true)
-    setMode('field')
-    void primeCardAspects(fieldCards).then(() => repaintForAspects())
+    root.append(workPane, fieldVeil, fieldHeadline)
+    fieldVeil.style.display = 'block'
+    fieldVeil.style.transition = 'none'
+    fieldVeil.classList.add('is-on')
 
-    window.__folioReady = true
     window.__folioSetMode = setMode
     window.__folioRevealFieldMark = revealFieldMark
     window.__folioPlayFieldEntrance = playFieldEntrance
@@ -1150,11 +1157,17 @@ export function Orchestrator() {
     window.dehydratePileMedia = (rootEl) =>
       dehydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card[data-video-src]'))
 
-    const grid = 16
-    const titleCenter = 140 + 200 / 2
-    document.documentElement.style.setProperty('--dot-shift', `${titleCenter - grid / 2}px`)
+    // Probe media aspects before the first Field paint so intro fade-in
+    // doesn't land on 1:1 placeholders then jump to real ratios.
+    let cancelled = false
+    void primeCardAspects(fieldCards).then(() => {
+      if (cancelled) return
+      setMode('field')
+      window.__folioReady = true
+    })
 
     return () => {
+      cancelled = true
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
       if (fieldRaf) cancelAnimationFrame(fieldRaf)
       if (fieldEntranceTimer) window.clearTimeout(fieldEntranceTimer)
@@ -1170,8 +1183,6 @@ export function Orchestrator() {
       window.removeEventListener('pointerup', onFieldPointerUp)
       window.removeEventListener('pointercancel', onFieldPointerUp)
       document.documentElement.classList.remove('folio-field-active')
-      document.documentElement.style.removeProperty('--field-dot-x')
-      document.documentElement.style.removeProperty('--field-dot-y')
       root.replaceChildren()
       delete window.collapseExpandedPile
       delete window.__folioSetMode

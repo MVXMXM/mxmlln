@@ -45,17 +45,6 @@ html.folio-field-active body {
   max-height: var(--folio-vv-height, 100dvh);
 }
 
-/* Work keeps the lattice on .ContentContainer::before (StyleMatters). About / Field
-   restore the fixed body::before dots. Field drifts via --field-dot-x/y with yaw/pitch. */
-body[data-folio-mode='about'].folio-in::before,
-html.folio-field-active body.folio-in::before {
-  opacity: 0.2;
-}
-
-html.folio-field-active body.folio-in::before {
-  background-position: var(--field-dot-x, 0px) var(--field-dot-y, 0px);
-}
-
 html.folio-field-active .folio-card-stage {
   touch-action: none;
   cursor: grab;
@@ -76,6 +65,45 @@ html.folio-field-active .folio-field-world {
 html.folio-field-active .folio-field-world .Card {
   transform-style: preserve-3d;
   backface-visibility: hidden;
+}
+
+/* Flat veil over the orb (outside the 3D stage). Match .gradeBG so intro
+   wash stays continuous; fading opacity on the 3D world would flatten it. */
+.folio-field-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 650;
+  display: none;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+  background: linear-gradient(
+    10deg,
+    oklch(0.86 0.063 220),
+    oklch(0.82 0.059 275),
+    oklch(0.84 0.048 345),
+    oklch(0.93 0.034 285)
+  );
+  background-size: 400% 400%;
+  animation: gradient 5s ease infinite;
+  filter: contrast(1.1) brightness(1.1)
+    url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxmaWx0ZXIgaWQ9Im4iPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjU1IiBudW1PY3RhdmVzPSIzIiBzdGl0Y2hUaWxlcz0ic3RpdGNoIj48L2ZlVHVyYnVsZW5jZT48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWx0ZXI9InVybCgjbikiIG9wYWNpdHk9IjAuMzMiLz48L3N2Zz4=);
+  will-change: background-position;
+}
+
+html.folio-field-active .folio-field-veil {
+  display: block;
+}
+
+.folio-field-veil.is-on {
+  opacity: 1;
+  transition: none;
+}
+
+/* Keep the frosted intro bloom above the card veil, below the logo/mark.
+   gradeFront lives under .folio-page, not as a body child. */
+html.folio-field-active body:not(.folio-in) .gradeFront {
+  z-index: 660;
 }
 
 html.folio-field-active .folio-work-pane {
