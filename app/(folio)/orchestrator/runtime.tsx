@@ -320,6 +320,9 @@ export function Orchestrator() {
       loop: true,
       autoplay: false,
     })
+    fieldLogoAnim.addEventListener('DOMLoaded', () => {
+      fieldLogoAnim.goToAndStop(0, true)
+    })
     let fieldLogoStop: ReturnType<typeof setTimeout> | null = null
     let fieldLogoYaw = fieldCamera.yaw
     let fieldLogoPitch = fieldCamera.pitch
@@ -474,7 +477,7 @@ export function Orchestrator() {
         window.clearTimeout(fieldEntranceTimer)
         fieldEntranceTimer = 0
       }
-      fieldMark.classList.remove('is-in')
+      fieldMark.classList.remove('is-in', 'is-rest')
       setFieldIntroLock(true)
       stage.style.visibility = 'visible'
       stage.style.transform = 'none'
@@ -488,7 +491,32 @@ export function Orchestrator() {
     }
 
     function revealFieldMark() {
-      fieldMark.classList.add('is-in')
+      fieldMark.classList.add('is-in', 'is-rest')
+      fieldLogoAnim.goToAndStop(0, true)
+    }
+
+    /** Match WebIntro face at 300px under the intro, then shrink to 250. */
+    function handoffFieldMark(onCovered?: () => void | Promise<void>) {
+      return new Promise<void>((resolve) => {
+        fieldLogoAnim.goToAndStop(0, true)
+        // Instant cover — opacity fade would flash the veil between logos.
+        fieldMark.style.transition = 'none'
+        fieldMark.classList.remove('is-rest')
+        fieldMark.classList.add('is-in')
+        fieldMark.getBoundingClientRect()
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            void Promise.resolve(onCovered?.()).then(() => {
+              fieldMark.style.transition = ''
+              fieldMark.getBoundingClientRect()
+              requestAnimationFrame(() => {
+                fieldMark.classList.add('is-rest')
+                window.setTimeout(resolve, 520)
+              })
+            })
+          })
+        })
+      })
     }
 
     function playFieldEntrance(durationMs = 1100) {
@@ -519,7 +547,8 @@ export function Orchestrator() {
       fieldVeil.style.transition = ''
       fieldVeil.style.opacity = ''
       fieldVeil.style.display = ''
-      fieldMark.classList.add('is-in')
+      fieldMark.classList.add('is-in', 'is-rest')
+      fieldLogoAnim.goToAndStop(0, true)
       stage.style.visibility = ''
       stage.style.transform = ''
       fieldHeadline.style.visibility = ''
@@ -812,7 +841,8 @@ export function Orchestrator() {
           fieldVeil.style.transition = ''
           fieldVeil.style.opacity = ''
           fieldVeil.style.display = ''
-          fieldMark.classList.add('is-in')
+          fieldMark.classList.add('is-in', 'is-rest')
+          fieldLogoAnim.goToAndStop(0, true)
           setFieldIntroLock(false)
           paintField(from !== 'field')
         }
@@ -1113,6 +1143,7 @@ export function Orchestrator() {
 
     window.__folioSetMode = setMode
     window.__folioRevealFieldMark = revealFieldMark
+    window.__folioHandoffFieldMark = handoffFieldMark
     window.__folioPlayFieldEntrance = playFieldEntrance
     window.__folioSettleFieldIntro = settleFieldIntro
     // Formations speak viewport space; presenter stores stage-local.
@@ -1187,8 +1218,10 @@ export function Orchestrator() {
       delete window.collapseExpandedPile
       delete window.__folioSetMode
       delete window.__folioRevealFieldMark
+      delete window.__folioHandoffFieldMark
       delete window.__folioPlayFieldEntrance
       delete window.__folioSettleFieldIntro
+      delete window.__folioIntroLottie
       delete window.__folioSetChatPoses
       delete window.__folioPoseSnapshot
       delete window.__folioLockStageOffset

@@ -35,8 +35,21 @@ declare global {
     hydratePileMedia?: (root: Element, options?: { frontOnly?: boolean }) => void
     __folioSetMode?: (mode: 'piles' | 'field' | 'about' | 'orbit' | 'carousel') => void
     __folioRevealFieldMark?: () => void
+    __folioHandoffFieldMark?: (onCovered?: () => void | Promise<void>) => Promise<void>
     __folioPlayFieldEntrance?: (durationMs?: number) => void
     __folioSettleFieldIntro?: () => void
+    __folioIntroLottie?: {
+      play: () => void
+      pause: () => void
+      destroy: () => void
+      setDirection: (direction: 1 | -1) => void
+      goToAndStop: (value: number, isFrame?: boolean) => void
+      addEventListener: (event: string, handler: () => void) => void
+      removeEventListener: (event: string, handler: () => void) => void
+      loop: boolean
+      currentFrame: number
+      totalFrames: number
+    }
     __folioSetChatPoses?: (
       targets: Map<string, Pose>,
       options?: { snap?: boolean; lerp?: boolean },

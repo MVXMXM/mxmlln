@@ -9,6 +9,18 @@ declare global {
     mountScrollThumb?: () => void
     disposeScrollThumb?: () => void
     __folioBootStarted?: boolean
+    __folioIntroLottie?: {
+      play: () => void
+      pause: () => void
+      destroy: () => void
+      setDirection: (direction: 1 | -1) => void
+      goToAndStop: (value: number, isFrame?: boolean) => void
+      addEventListener: (event: string, handler: () => void) => void
+      removeEventListener: (event: string, handler: () => void) => void
+      loop: boolean
+      currentFrame: number
+      totalFrames: number
+    }
     lottie?: {
       loadAnimation: (options: {
         container: Element
@@ -16,7 +28,7 @@ declare global {
         loop: boolean
         autoplay: boolean
         path: string
-      }) => { addEventListener: (event: string, handler: () => void) => void }
+      }) => NonNullable<Window['__folioIntroLottie']>
     }
   }
 }
@@ -51,6 +63,7 @@ function loadIntroLottie() {
       autoplay: true,
       path: '/assets/WebIntro.json',
     })
+    window.__folioIntroLottie = anim
     anim.addEventListener('DOMLoaded', () => resolve())
     anim.addEventListener('data_failed', () => reject(new Error('intro data_failed')))
   })

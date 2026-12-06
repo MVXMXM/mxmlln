@@ -1,3 +1,16 @@
+type IntroLottie = {
+  play: () => void
+  pause: () => void
+  destroy: () => void
+  setDirection: (direction: 1 | -1) => void
+  goToAndStop: (value: number, isFrame?: boolean) => void
+  addEventListener: (event: string, handler: () => void) => void
+  removeEventListener: (event: string, handler: () => void) => void
+  loop: boolean
+  currentFrame: number
+  totalFrames: number
+}
+
 function fieldIntroActive() {
   return document.documentElement.classList.contains('folio-field-active')
 }
@@ -12,21 +25,62 @@ function settleContentForField() {
   content.style.visibility = 'hidden'
 }
 
-function handoffIntroLogo() {
+/**
+ * WebIntro (~61f) time-remaps an inner Compile timeline (st=-29, sr=30/62).
+ * Parent 0 / exact local 60 land on Spin B @~30 (loop seam) — hair mismatches
+ * LogoSpin@0. Overlay 14 confirmed parent ≈0.056 (Spin C @~0.05) matches;
+ * nudge past the B|C boundary after the signature→loop wrap.
+ */
+const INTRO_SIG_FRAME = 50
+const INTRO_FACE_STOP = ((60 + 0.05) * 30) / 62 - 29
+
+function waitForIntroFace(anim: IntroLottie) {
+  return new Promise<void>((resolve) => {
+    let settled = false
+    let sawSig = anim.currentFrame >= INTRO_SIG_FRAME
+    let prev = anim.currentFrame
+    const finish = () => {
+      if (settled) return
+      settled = true
+      anim.removeEventListener('enterFrame', onFrame)
+      anim.loop = false
+      anim.pause()
+      anim.goToAndStop(INTRO_FACE_STOP, true)
+      resolve()
+    }
+    const onFrame = () => {
+      const frame = anim.currentFrame
+      if (frame >= INTRO_SIG_FRAME) sawSig = true
+      // Loop wrap is the only reliable "back to face" signal after the sig.
+      if (sawSig && frame < prev) finish()
+      prev = frame
+    }
+    anim.loop = true
+    anim.setDirection(1)
+    anim.play()
+    anim.addEventListener('enterFrame', onFrame)
+    window.setTimeout(finish, 4000)
+  })
+}
+
+async function handoffIntroLogo() {
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
-  if (loader) {
-    loader.style.transition = 'transform 480ms ease, opacity 480ms ease'
-    loader.getBoundingClientRect()
-    // 250/300 — settle on the field mark size while fading out.
-    loader.style.transform = 'translate(-50%, -50%) scale(0.833)'
+  const anim = window.__folioIntroLottie
+  if (anim) await waitForIntroFace(anim)
+  // Reveal the resting mark under the intro first, then cut the loader —
+  // hiding before paint leaves a blank frame.
+  await window.__folioHandoffFieldMark?.(async () => {
+    if (!loader) return
+    loader.style.transition = 'none'
     loader.style.opacity = '0'
-  }
-  window.__folioRevealFieldMark?.()
+    loader.style.pointerEvents = 'none'
+  })
 }
 
 export function skipIntroAnimation() {
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
   if (loader) loader.style.display = 'none'
+  window.__folioIntroLottie?.pause()
 
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
   if (gradeFront) {
@@ -98,17 +152,18 @@ export function initIntroAnimation() {
 
   if (field) {
     settleContentForField()
-    // Logo handoff + orb opacity fade while the loader is still centered.
+    // After the logo lands, wait for signature→face, then cut over.
     window.setTimeout(() => {
-      handoffIntroLogo()
-      window.__folioPlayFieldEntrance?.(1200)
-    }, 1400)
-    // folio-in + gradeFront z reset wait until the veil fade ends.
-    window.setTimeout(() => {
-      if (loader) loader.style.display = 'none'
-      if (gradeFront) gradeFront.style.zIndex = ''
-      document.body.classList.add('folio-in')
-    }, 2600)
+      void (async () => {
+        await handoffIntroLogo()
+        window.__folioPlayFieldEntrance?.(1200)
+        window.setTimeout(() => {
+          if (loader) loader.style.display = 'none'
+          if (gradeFront) gradeFront.style.zIndex = ''
+          document.body.classList.add('folio-in')
+        }, 1200)
+      })()
+    }, 800)
   } else {
     window.setTimeout(() => {
       if (loader) {
@@ -139,5 +194,5 @@ export function initIntroAnimation() {
   document.body.style.overflowY = 'hidden'
   window.setTimeout(() => {
     document.body.style.overflowY = fieldIntroActive() ? 'hidden' : 'auto'
-  }, 2600)
+  }, 4000)
 }
