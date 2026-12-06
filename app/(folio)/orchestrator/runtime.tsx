@@ -226,6 +226,8 @@ export function Orchestrator() {
     let fieldRaf = 0
     let fieldCamTarget: FieldCamera = { ...fieldCamera }
     let fieldHoverId: string | null = null
+    let fieldEntranceTimer = 0
+    let fieldIntroLocked = false
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -412,8 +414,12 @@ export function Orchestrator() {
       fieldWorld.style.display = 'none'
       fieldWorld.style.pointerEvents = 'none'
       fieldWorld.style.transform = ''
+      fieldWorld.style.opacity = ''
+      fieldWorld.style.transition = ''
       stage.style.perspective = ''
       stage.style.perspectiveOrigin = ''
+      fieldMark.classList.remove('is-in')
+      fieldIntroLocked = false
       for (const actor of actors.values()) {
         if (actor.el.parentElement !== stage) stage.append(actor.el)
       }
@@ -434,7 +440,8 @@ export function Orchestrator() {
     function paintField(snap = false) {
       if (mode !== 'field') return
       syncFieldWorld()
-      syncFieldLogoSpin()
+      // Don't spin the mark off parked intro frames — only once motion starts.
+      if (!fieldIntroLocked) syncFieldLogoSpin()
       const metrics = fieldViewMetrics()
       const poses = fieldPoses(
         fieldSlots,
@@ -456,12 +463,76 @@ export function Orchestrator() {
       }
     }
 
+    /** Spin/pan: rotate the world only. Rewriting card poses every frame fights CSS 3D. */
+    function spinFieldWorld() {
+      presenter.stop(true)
+      syncFieldWorld()
+      if (!fieldIntroLocked) syncFieldLogoSpin()
+      syncFieldDots()
+    }
+
+    function setFieldIntroLock(locked: boolean) {
+      fieldIntroLocked = locked
+      if (mode === 'field') {
+        stage.style.pointerEvents = locked ? 'none' : 'auto'
+        stage.style.cursor = locked ? 'default' : 'grab'
+      }
+    }
+
     function parkFieldIntro() {
       if (document.body.classList.contains('folio-in')) return
-      stage.style.visibility = 'hidden'
-      stage.style.transform = 'translateY(200%)'
-      fieldHeadline.style.visibility = 'hidden'
-      fieldHeadline.style.transform = 'translateY(200%)'
+      if (fieldEntranceTimer) {
+        window.clearTimeout(fieldEntranceTimer)
+        fieldEntranceTimer = 0
+      }
+      fieldMark.classList.remove('is-in')
+      setFieldIntroLock(true)
+      stage.style.visibility = 'visible'
+      stage.style.transform = 'none'
+      fieldHeadline.style.visibility = 'visible'
+      fieldHeadline.style.transform = 'none'
+      fieldWorld.style.transition = 'none'
+      fieldWorld.style.opacity = '0'
+      // Snap resting poses once — entrance only fades opacity after this.
+      paintField(true)
+    }
+
+    function revealFieldMark() {
+      fieldMark.classList.add('is-in')
+    }
+
+    function playFieldEntrance(durationMs = 1100) {
+      if (fieldEntranceTimer) {
+        window.clearTimeout(fieldEntranceTimer)
+        fieldEntranceTimer = 0
+      }
+      setFieldIntroLock(true)
+      fieldWorld.style.transition = `opacity ${durationMs}ms ease`
+      fieldWorld.getBoundingClientRect()
+      fieldWorld.style.opacity = '1'
+      fieldEntranceTimer = window.setTimeout(() => {
+        fieldEntranceTimer = 0
+        fieldWorld.style.transition = ''
+        fieldWorld.style.opacity = ''
+        setFieldIntroLock(false)
+      }, durationMs)
+    }
+
+    function settleFieldIntro() {
+      if (fieldEntranceTimer) {
+        window.clearTimeout(fieldEntranceTimer)
+        fieldEntranceTimer = 0
+      }
+      fieldWorld.style.transition = ''
+      fieldWorld.style.opacity = ''
+      fieldMark.classList.add('is-in')
+      stage.style.visibility = ''
+      stage.style.transform = ''
+      fieldHeadline.style.visibility = ''
+      fieldHeadline.style.transform = ''
+      syncFieldWorld()
+      setFieldIntroLock(false)
+      if (mode === 'field') paintField(true)
     }
 
     function setFieldHover(next: string | null) {
@@ -481,6 +552,7 @@ export function Orchestrator() {
       const dpitch = fieldCamTarget.pitch - fieldCamera.pitch
       if (Math.abs(dyaw) + Math.abs(dpitch) < 0.05) {
         fieldCamera = { ...fieldCamTarget }
+        // One pose refresh after motion settles (z-index / occlusion).
         paintField(true)
         return
       }
@@ -488,7 +560,7 @@ export function Orchestrator() {
         yaw: fieldCamera.yaw + dyaw * 0.22,
         pitch: fieldCamera.pitch + dpitch * 0.22,
       }
-      paintField(true)
+      spinFieldWorld()
       fieldRaf = requestAnimationFrame(tickFieldCam)
     }
 
@@ -553,7 +625,7 @@ export function Orchestrator() {
           el.style.aspectRatio = String(cardAspect(id))
         }
         paintAbout(false)
-      } else if (mode === 'field') paintField(false)
+      } else if (mode === 'field') paintField(true)
       else if (mode === 'piles') paint(false)
     }
 
@@ -690,6 +762,13 @@ export function Orchestrator() {
           cancelAnimationFrame(fieldRaf)
           fieldRaf = 0
         }
+        if (fieldEntranceTimer) {
+          window.clearTimeout(fieldEntranceTimer)
+          fieldEntranceTimer = 0
+        }
+        fieldWorld.style.transition = ''
+        fieldWorld.style.opacity = ''
+        fieldIntroLocked = false
         if (fieldLogoStop) {
           clearTimeout(fieldLogoStop)
           fieldLogoStop = null
@@ -714,7 +793,6 @@ export function Orchestrator() {
         applyHoverChrome(null, hitEls, pileEls)
         resetGradeFront()
         attachStageField()
-        if (from !== 'field') parkFieldIntro()
         if (from !== 'field') {
           fieldCamera = fieldCameraHome()
           fieldCamTarget = { ...fieldCamera }
@@ -725,7 +803,15 @@ export function Orchestrator() {
           applyCardSurface(actor.el, 'field')
           hydrateCards([actor.el])
         }
-        paintField(from !== 'field')
+        if (from !== 'field' && !document.body.classList.contains('folio-in')) {
+          parkFieldIntro()
+        } else {
+          fieldWorld.style.transition = ''
+          fieldWorld.style.opacity = ''
+          fieldMark.classList.add('is-in')
+          setFieldIntroLock(false)
+          paintField(from !== 'field')
+        }
         return
       }
 
@@ -914,13 +1000,13 @@ export function Orchestrator() {
     }
 
     const onFieldWheel = (event: WheelEvent) => {
-      if (mode !== 'field') return
+      if (mode !== 'field' || fieldIntroLocked) return
       event.preventDefault()
       // Wheel pans the orb: horizontal → yaw, vertical → pitch.
       nudgeFieldCam(event.deltaX * 0.12, -event.deltaY * 0.12)
     }
     const onFieldPointerDown = (event: PointerEvent) => {
-      if (mode !== 'field' || event.button > 0) return
+      if (mode !== 'field' || fieldIntroLocked || event.button > 0) return
       const target = event.target
       const cardEl =
         target instanceof Element ? target.closest<HTMLElement>('.Card') : null
@@ -938,13 +1024,16 @@ export function Orchestrator() {
       stage.style.cursor = 'grabbing'
     }
     const onFieldPointerMove = (event: PointerEvent) => {
-      if (mode !== 'field') return
+      if (mode !== 'field' || fieldIntroLocked) return
       if (fieldDrag && event.pointerId === fieldDrag.pointerId) {
         const dx = event.clientX - fieldDrag.x
         const dy = event.clientY - fieldDrag.y
         if (Math.hypot(dx, dy) > 4) {
-          fieldDrag.moved = true
-          if (fieldHoverId) setFieldHover(null)
+          if (!fieldDrag.moved) {
+            fieldDrag.moved = true
+            if (fieldHoverId) setFieldHover(null)
+            presenter.stop(true)
+          }
         }
         if (!fieldDrag.moved) return
         // Drag pulls the world with the pointer (grab affordance).
@@ -953,7 +1042,7 @@ export function Orchestrator() {
           pitch: clampFieldPitch(fieldDrag.pitch - dy * 0.18),
         }
         fieldCamera = { ...fieldCamTarget }
-        paintField(true)
+        spinFieldWorld()
         return
       }
       if (fieldDrag) return
@@ -974,6 +1063,7 @@ export function Orchestrator() {
         const el = actors.get(drag.card.id)?.el
         if (el) openCard(drag.card, el)
       }
+      if (drag.moved) paintField(true)
       const under = document.elementFromPoint(event.clientX, event.clientY)
       const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
       setFieldHover(cardEl?.dataset.cardId ?? null)
@@ -1015,6 +1105,9 @@ export function Orchestrator() {
 
     window.__folioReady = true
     window.__folioSetMode = setMode
+    window.__folioRevealFieldMark = revealFieldMark
+    window.__folioPlayFieldEntrance = playFieldEntrance
+    window.__folioSettleFieldIntro = settleFieldIntro
     // Formations speak viewport space; presenter stores stage-local.
     // Lock offset for a transition token so scroll/layout mid-lerp cannot jump cards.
     window.__folioLockStageOffset = () => {
@@ -1064,6 +1157,7 @@ export function Orchestrator() {
     return () => {
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
       if (fieldRaf) cancelAnimationFrame(fieldRaf)
+      if (fieldEntranceTimer) window.clearTimeout(fieldEntranceTimer)
       if (fieldLogoStop) clearTimeout(fieldLogoStop)
       fieldLogoAnim.destroy()
       presenter.dispose()
@@ -1081,6 +1175,9 @@ export function Orchestrator() {
       root.replaceChildren()
       delete window.collapseExpandedPile
       delete window.__folioSetMode
+      delete window.__folioRevealFieldMark
+      delete window.__folioPlayFieldEntrance
+      delete window.__folioSettleFieldIntro
       delete window.__folioSetChatPoses
       delete window.__folioPoseSnapshot
       delete window.__folioLockStageOffset

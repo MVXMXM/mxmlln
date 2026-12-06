@@ -83,8 +83,7 @@ html.folio-field-active .folio-work-pane {
 }
 
 /* Fixed center spin mark over the field; cards blur when they pass under it.
-   Intro parks translateY(200%) inline before folio-in; resting transform is none.
-   Orb yaw/pitch drives the Lottie the way scroll does on blog articles. */
+   Intro crossfades IntroLoader → this mark (300→250). Orb yaw/pitch drives spin. */
 .folio-field-headline {
   position: fixed;
   inset: 0;
@@ -103,6 +102,12 @@ html.folio-field-active .folio-field-headline {
   width: 250px;
   height: 250px;
   filter: brightness(0);
+  opacity: 0;
+  transition: opacity 480ms ease;
+}
+
+.folio-field-mark.is-in {
+  opacity: 1;
 }
 
 .folio-page.is-chat-session {

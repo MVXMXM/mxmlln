@@ -358,22 +358,30 @@
   50% { opacity: 0; }
 }
 
+.mx-dock .dockBarSegController > button:first-child,
+.mx-dock .dockBarSegController > button:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  position: relative;
+}
+
 .mx-dock .dockBarSegController > button:first-child {
   margin-right: 4px;
 }
 
 .mx-dock .dockBarSegController > button:last-child {
   margin-left: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
 }
 
-.mx-dock .dockBarSegController > button:first-child,
-.mx-dock .dockBarSegController > button:last-child {
+.mx-dock .dockInfoIcon {
   position: relative;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  color: #1a1a1a;
 }
 
 .mx-dock .dockBarSegController > button:first-child::before,
@@ -400,12 +408,6 @@
 .mx-dock .lottieMark {
   position: relative;
   filter: brightness(0);
-}
-
-.mx-dock .lottieMark--dock {
-  z-index: 1;
-  width: 40px;
-  height: 40px;
 }
 
 .mx-dock .lottieMark--sig {

@@ -34,6 +34,9 @@ declare global {
     dehydratePileMedia?: (root: Element) => void
     hydratePileMedia?: (root: Element, options?: { frontOnly?: boolean }) => void
     __folioSetMode?: (mode: 'piles' | 'field' | 'about' | 'orbit' | 'carousel') => void
+    __folioRevealFieldMark?: () => void
+    __folioPlayFieldEntrance?: (durationMs?: number) => void
+    __folioSettleFieldIntro?: () => void
     __folioSetChatPoses?: (
       targets: Map<string, Pose>,
       options?: { snap?: boolean; lerp?: boolean },

@@ -2,26 +2,26 @@ function fieldIntroActive() {
   return document.documentElement.classList.contains('folio-field-active')
 }
 
-function introSlideEls(): HTMLElement[] {
-  if (fieldIntroActive()) {
-    return [
-      document.querySelector<HTMLElement>('.folio-card-stage'),
-      document.querySelector<HTMLElement>('.folio-field-headline'),
-    ].filter((el): el is HTMLElement => Boolean(el))
-  }
-  const content = document.querySelector<HTMLElement>('.ContentContainer')
-  return content ? [content] : []
-}
-
 function settleContentForField() {
   const content = document.querySelector<HTMLElement>('.ContentContainer')
   if (!content || !fieldIntroActive()) return
   content.style.top = '0px'
   content.style.transform = 'none'
   content.style.transition = ''
-  // Field hides work chrome via display; keep transform settled for later piles.
   content.style.display = 'none'
   content.style.visibility = 'hidden'
+}
+
+function handoffIntroLogo() {
+  const loader = document.querySelector<HTMLElement>('.IntroLoader')
+  if (loader) {
+    loader.style.transition = 'transform 480ms ease, opacity 480ms ease'
+    loader.getBoundingClientRect()
+    // 250/300 — settle on the field mark size while fading out.
+    loader.style.transform = 'translate(-50%, -50%) scale(0.833)'
+    loader.style.opacity = '0'
+  }
+  window.__folioRevealFieldMark?.()
 }
 
 export function skipIntroAnimation() {
@@ -38,15 +38,10 @@ export function skipIntroAnimation() {
     gradeFront.style.transition = ''
   }
 
-  for (const el of introSlideEls()) {
-    el.style.display = el.classList.contains('folio-field-headline') ? 'flex' : el.style.display
-    el.style.visibility = 'visible'
-    el.style.transform = 'translateY(0)'
-    el.style.transition = ''
-  }
-  settleContentForField()
-
-  if (!fieldIntroActive()) {
+  if (fieldIntroActive()) {
+    window.__folioSettleFieldIntro?.()
+    settleContentForField()
+  } else {
     const content = document.querySelector<HTMLElement>('.ContentContainer')
     if (content) {
       content.style.display = 'flex'
@@ -63,16 +58,13 @@ export function skipIntroAnimation() {
 }
 
 export function initIntroAnimation() {
+  const field = fieldIntroActive()
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
+
   if (loader) {
     loader.style.transition = 'transform 500ms ease'
     loader.getBoundingClientRect()
     loader.style.transform = 'translate(-50%, -50%) scale(1)'
-    window.setTimeout(() => {
-      loader.style.transition = 'transform 250ms ease'
-      loader.getBoundingClientRect()
-      loader.style.transform = 'translate(-50%, calc(-50% - 100vh)) scale(1)'
-    }, 1500)
   }
 
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
@@ -101,20 +93,39 @@ export function initIntroAnimation() {
     }
   }
 
-  window.setTimeout(() => {
-    const slides = introSlideEls()
+  if (field) {
     settleContentForField()
-    for (const el of slides) {
-      el.style.visibility = 'visible'
-      el.style.transition = 'transform 1000ms ease'
-      el.getBoundingClientRect()
-      el.style.transform = 'translateY(0)'
-    }
+    // Logo handoff + orb opacity fade while the loader is still centered.
     window.setTimeout(() => {
-      for (const el of slides) el.style.transition = ''
+      handoffIntroLogo()
+      window.__folioPlayFieldEntrance?.(1200)
+    }, 1400)
+    window.setTimeout(() => {
+      if (loader) loader.style.display = 'none'
       document.body.classList.add('folio-in')
+    }, 2000)
+  } else {
+    window.setTimeout(() => {
+      if (loader) {
+        loader.style.transition = 'transform 250ms ease'
+        loader.getBoundingClientRect()
+        loader.style.transform = 'translate(-50%, calc(-50% - 100vh)) scale(1)'
+      }
+    }, 1500)
+
+    window.setTimeout(() => {
+      const content = document.querySelector<HTMLElement>('.ContentContainer')
+      if (!content) return
+      content.style.visibility = 'visible'
+      content.style.transition = 'transform 1000ms ease'
+      content.getBoundingClientRect()
+      content.style.transform = 'translateY(0)'
+      window.setTimeout(() => {
+        content.style.transition = ''
+        document.body.classList.add('folio-in')
+      }, 1000)
     }, 1000)
-  }, 1000)
+  }
 
   window.setTimeout(() => {
     document.querySelector('.folio-dock')?.classList.add('is-in')
@@ -123,5 +134,5 @@ export function initIntroAnimation() {
   document.body.style.overflowY = 'hidden'
   window.setTimeout(() => {
     document.body.style.overflowY = fieldIntroActive() ? 'hidden' : 'auto'
-  }, 2500)
+  }, 2600)
 }

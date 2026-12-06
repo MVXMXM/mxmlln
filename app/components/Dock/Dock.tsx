@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import lottie from 'lottie-web';
-import { Hourglass, House, Layers, MessageCircle } from 'lucide-react';
+import { Hourglass, House, Info, Layers, MessageCircle } from 'lucide-react';
 import folioVersion from '@/folio-version.json';
 import { DockGlass } from './DockGlass';
 import { SegmentedController } from '@mvxmxm/maxos';
@@ -234,12 +234,7 @@ export function Dock({
         <div className="dockBar">
           <div className="dockBarSegController" inert={composer || undefined}>
             <button type="button" onClick={() => openPanel('info')} aria-label="Open info menu">
-              <LottieMark
-                path="/assets/LogoSpin2026.json"
-                fallback="/assets/LogoMark.fallback.png"
-                className="lottieMark lottieMark--dock"
-                label="Open info menu"
-              />
+              <Info className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
             </button>
             <SegmentedController
               label="Portfolio sections"

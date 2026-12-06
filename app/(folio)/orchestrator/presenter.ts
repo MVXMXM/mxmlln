@@ -134,10 +134,27 @@ export function createPresenter(actors: Map<string, ActorNode>) {
           if (cssFade) applyFade(actor.el, pose)
         }
       }
-      if (snap || !lerpOn) return
+      if (snap || !lerpOn) {
+        // Kill any in-flight lerp so it can’t overwrite the snap next frame.
+        if (raf) cancelAnimationFrame(raf)
+        raf = 0
+        running = false
+        return
+      }
       if (!running) {
         running = true
         raf = requestAnimationFrame(tick)
+      }
+    },
+    stop(applyTargets = false) {
+      if (raf) cancelAnimationFrame(raf)
+      raf = 0
+      running = false
+      if (!applyTargets) return
+      for (const actor of actors.values()) {
+        actor.current = { ...actor.target }
+        applyPose(actor.el, actor.target, cssFade)
+        if (cssFade) applyFade(actor.el, actor.target)
       }
     },
     poseSnapshot(ids?: string[]) {
@@ -151,6 +168,7 @@ export function createPresenter(actors: Map<string, ActorNode>) {
     },
     dispose() {
       if (raf) cancelAnimationFrame(raf)
+      raf = 0
       running = false
     },
   }
