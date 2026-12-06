@@ -82,8 +82,9 @@ html.folio-field-active .folio-work-pane {
   pointer-events: none;
 }
 
-/* Fixed center brand mark over the field; cards blur when they pass under it.
-   Intro parks translateY(200%) inline before folio-in; resting transform is none. */
+/* Fixed center spin mark over the field; cards blur when they pass under it.
+   Intro parks translateY(200%) inline before folio-in; resting transform is none.
+   Orb yaw/pitch drives the Lottie the way scroll does on blog articles. */
 .folio-field-headline {
   position: fixed;
   inset: 0;
@@ -98,19 +99,10 @@ html.folio-field-active .folio-field-headline {
   display: flex;
 }
 
-.folio-field-headline .TitleBlock3 {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: center;
-  width: min(100%, 800px);
-  height: auto;
-  margin: 0;
-  padding: 0 24px;
-  opacity: 1;
-  overflow: visible;
+.folio-field-mark {
+  width: 250px;
+  height: 250px;
+  filter: brightness(0);
 }
 
 .folio-page.is-chat-session {

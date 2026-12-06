@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import lottie from 'lottie-web'
 import {
   FOLIO_CARDS,
   FOLIO_PILE_LABELS,
@@ -41,6 +42,9 @@ import type {
   StageLifecycleState,
   TransitionContract,
 } from './types'
+
+const FIELD_LOGO_PATH = '/assets/LogoSpin2026.json'
+const FIELD_LOGO_PAUSE_MS = 120
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -300,10 +304,37 @@ export function Orchestrator() {
     const fieldHeadline = document.createElement('div')
     fieldHeadline.className = 'folio-field-headline'
     fieldHeadline.setAttribute('aria-hidden', 'true')
-    fieldHeadline.innerHTML = `<div class="TitleBlock3">${titleMarkup.replace(
-      ' id="Siggy"',
-      '',
-    )}</div>`
+    const fieldMark = document.createElement('div')
+    fieldMark.className = 'folio-field-mark'
+    fieldHeadline.append(fieldMark)
+
+    const fieldLogoAnim = lottie.loadAnimation({
+      container: fieldMark,
+      path: FIELD_LOGO_PATH,
+      renderer: 'svg',
+      loop: true,
+      autoplay: false,
+    })
+    let fieldLogoStop: ReturnType<typeof setTimeout> | null = null
+    let fieldLogoYaw = fieldCamera.yaw
+    let fieldLogoPitch = fieldCamera.pitch
+
+    function syncFieldLogoSpin() {
+      const dyaw = fieldCamera.yaw - fieldLogoYaw
+      const dpitch = fieldCamera.pitch - fieldLogoPitch
+      fieldLogoYaw = fieldCamera.yaw
+      fieldLogoPitch = fieldCamera.pitch
+      const mag = Math.abs(dyaw) + Math.abs(dpitch)
+      if (mag < 0.02) return
+      const direction = (Math.abs(dyaw) >= Math.abs(dpitch) ? dyaw : -dpitch) >= 0 ? 1 : -1
+      fieldLogoAnim.setDirection(direction)
+      fieldLogoAnim.play()
+      if (fieldLogoStop) clearTimeout(fieldLogoStop)
+      fieldLogoStop = setTimeout(() => {
+        fieldLogoAnim.pause()
+        fieldLogoStop = null
+      }, FIELD_LOGO_PAUSE_MS)
+    }
 
     const chrome = document.createElement('div')
     chrome.className = 'folio-work-chrome'
@@ -389,23 +420,21 @@ export function Orchestrator() {
     }
 
     function fieldHeadlineOcclusion() {
-      const block = fieldHeadline.querySelector<HTMLElement>('.TitleBlock3')
-      if (!block) return null
-      const rect = block.getBoundingClientRect()
+      const rect = fieldMark.getBoundingClientRect()
       if (rect.width < 8 || rect.height < 8) return null
-      const padX = 28
-      const padY = 20
+      const pad = 18
       return {
-        left: rect.left - padX,
-        top: rect.top - padY,
-        right: rect.right + padX,
-        bottom: rect.bottom + padY,
+        left: rect.left - pad,
+        top: rect.top - pad,
+        right: rect.right + pad,
+        bottom: rect.bottom + pad,
       }
     }
 
     function paintField(snap = false) {
       if (mode !== 'field') return
       syncFieldWorld()
+      syncFieldLogoSpin()
       const metrics = fieldViewMetrics()
       const poses = fieldPoses(
         fieldSlots,
@@ -661,6 +690,11 @@ export function Orchestrator() {
           cancelAnimationFrame(fieldRaf)
           fieldRaf = 0
         }
+        if (fieldLogoStop) {
+          clearTimeout(fieldLogoStop)
+          fieldLogoStop = null
+        }
+        fieldLogoAnim.pause()
         document.documentElement.style.removeProperty('--field-dot-x')
         document.documentElement.style.removeProperty('--field-dot-y')
         stage.style.visibility = ''
@@ -684,6 +718,8 @@ export function Orchestrator() {
         if (from !== 'field') {
           fieldCamera = fieldCameraHome()
           fieldCamTarget = { ...fieldCamera }
+          fieldLogoYaw = fieldCamera.yaw
+          fieldLogoPitch = fieldCamera.pitch
         }
         for (const actor of actors.values()) {
           applyCardSurface(actor.el, 'field')
@@ -1028,6 +1064,8 @@ export function Orchestrator() {
     return () => {
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
       if (fieldRaf) cancelAnimationFrame(fieldRaf)
+      if (fieldLogoStop) clearTimeout(fieldLogoStop)
+      fieldLogoAnim.destroy()
       presenter.dispose()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', onResize)
