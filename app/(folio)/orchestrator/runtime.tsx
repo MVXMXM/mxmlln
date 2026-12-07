@@ -29,6 +29,7 @@ import {
   fieldMetrics,
   fieldCueFilter,
   fieldPoses,
+  fieldRotatePoint,
   fieldViewCues,
   type FieldCamera,
   type FieldSlot,
@@ -48,6 +49,7 @@ import type {
 
 const FIELD_LOGO_PATH = '/assets/LogoSpin2026.json'
 const FIELD_LOGO_PAUSE_MS = 120
+const FIELD_CAM_MIX = 0.22
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -327,18 +329,77 @@ export function Orchestrator() {
       fieldLogoAnim.goToAndStop(0, true)
     })
     let fieldLogoStop: ReturnType<typeof setTimeout> | null = null
+    let fieldLogoAimRaf = 0
+    let fieldLogoAimTarget: number | null = null
     let fieldLogoYaw = fieldCamera.yaw
     let fieldLogoPitch = fieldCamera.pitch
 
+    function stopFieldLogoAim() {
+      if (fieldLogoAimRaf) cancelAnimationFrame(fieldLogoAimRaf)
+      fieldLogoAimRaf = 0
+      fieldLogoAimTarget = null
+    }
+
+    function tickFieldLogoAim() {
+      fieldLogoAimRaf = 0
+      if (fieldLogoAimTarget == null) return
+      const frames = Math.max(fieldLogoAnim.totalFrames || 30, 1)
+      const cur = fieldLogoAnim.currentFrame
+      let delta = fieldLogoAimTarget - cur
+      if (delta > frames / 2) delta -= frames
+      if (delta < -frames / 2) delta += frames
+      if (Math.abs(delta) < 0.4) {
+        fieldLogoAnim.goToAndStop(fieldLogoAimTarget, true)
+        fieldLogoAimTarget = null
+        return
+      }
+      let next = cur + delta * 0.32
+      if (next < 0) next += frames
+      if (next >= frames) next -= frames
+      fieldLogoAnim.goToAndStop(next, true)
+      fieldLogoAimRaf = requestAnimationFrame(tickFieldLogoAim)
+    }
+
+    /** Scrub LogoSpin so the face aims at the card (frame 0 = toward camera). */
+    function aimFieldLogoAtCard(cardId: string | null) {
+      stopFieldLogoAim()
+      if (fieldLogoStop) {
+        clearTimeout(fieldLogoStop)
+        fieldLogoStop = null
+      }
+      fieldLogoAnim.pause()
+      const frames = Math.max(fieldLogoAnim.totalFrames || 30, 1)
+      let target = 0
+      if (cardId) {
+        const slot = fieldSlots.find((entry) => entry.id === cardId)
+        if (slot) {
+          const { radius } = fieldViewMetrics()
+          const world = fieldRotatePoint(
+            slot.ux * radius,
+            slot.uy * radius,
+            slot.uz * radius,
+            fieldCamera,
+          )
+          // +Z toward camera; frame 0 faces +Z. Behind-pocket cards (low z) → ~½ turn.
+          const angleDeg = (Math.atan2(world.x, world.z) * 180) / Math.PI
+          target = (((-angleDeg / 360) * frames) % frames + frames) % frames
+        }
+      }
+      fieldLogoAimTarget = target
+      fieldLogoAimRaf = requestAnimationFrame(tickFieldLogoAim)
+    }
+
     function syncFieldLogoSpin() {
+      if (fieldHoverId || fieldLogoAimTarget != null) return
       const dyaw = fieldCamera.yaw - fieldLogoYaw
       const dpitch = fieldCamera.pitch - fieldLogoPitch
       fieldLogoYaw = fieldCamera.yaw
       fieldLogoPitch = fieldCamera.pitch
       const mag = Math.abs(dyaw) + Math.abs(dpitch)
       if (mag < 0.02) return
-      const direction = (Math.abs(dyaw) >= Math.abs(dpitch) ? dyaw : -dpitch) >= 0 ? 1 : -1
-      fieldLogoAnim.setDirection(direction)
+      // Invert vs camera delta so spin matches grab/scroll direction.
+      const raw = (Math.abs(dyaw) >= Math.abs(dpitch) ? dyaw : -dpitch) >= 0 ? 1 : -1
+      fieldLogoAnim.setDirection(-raw as 1 | -1)
       fieldLogoAnim.play()
       if (fieldLogoStop) clearTimeout(fieldLogoStop)
       fieldLogoStop = setTimeout(() => {
@@ -643,6 +704,7 @@ export function Orchestrator() {
       if (hoverEl) focusGradeFront(hoverEl)
       else resetGradeFront()
       paintField(false)
+      if (!fieldIntroLocked) aimFieldLogoAtCard(next)
     }
 
     function tickFieldCam() {
@@ -650,15 +712,15 @@ export function Orchestrator() {
       if (mode !== 'field') return
       const dyaw = fieldCamTarget.yaw - fieldCamera.yaw
       const dpitch = fieldCamTarget.pitch - fieldCamera.pitch
-      if (Math.abs(dyaw) + Math.abs(dpitch) < 0.05) {
+      if (Math.abs(dyaw) + Math.abs(dpitch) < 0.08) {
         fieldCamera = { ...fieldCamTarget }
         // One pose refresh after motion settles (z-index / occlusion).
         paintField(true)
         return
       }
       fieldCamera = {
-        yaw: fieldCamera.yaw + dyaw * 0.22,
-        pitch: fieldCamera.pitch + dpitch * 0.22,
+        yaw: fieldCamera.yaw + dyaw * FIELD_CAM_MIX,
+        pitch: fieldCamera.pitch + dpitch * FIELD_CAM_MIX,
       }
       spinFieldWorld()
       fieldRaf = requestAnimationFrame(tickFieldCam)
@@ -875,6 +937,7 @@ export function Orchestrator() {
           clearTimeout(fieldLogoStop)
           fieldLogoStop = null
         }
+        stopFieldLogoAim()
         fieldLogoAnim.pause()
         stage.style.visibility = ''
         stage.style.transform = ''
@@ -1280,6 +1343,7 @@ export function Orchestrator() {
       if (fieldRaf) cancelAnimationFrame(fieldRaf)
       if (fieldEntranceTimer) window.clearTimeout(fieldEntranceTimer)
       if (fieldLogoStop) clearTimeout(fieldLogoStop)
+      stopFieldLogoAim()
       fieldLogoAnim.destroy()
       presenter.dispose()
       window.removeEventListener('keydown', onKey)
