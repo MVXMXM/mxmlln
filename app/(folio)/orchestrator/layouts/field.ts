@@ -199,44 +199,42 @@ export function clampFieldPitch(pitch: number) {
   return clamp(pitch, -PITCH_MAX, PITCH_MAX)
 }
 
+export type FieldViewCue = {
+  opacity: number
+  blur: number
+  z: number
+  showShadow: boolean
+}
+
+function fieldSlotBox(slot: FieldSlot, base: number, isHover: boolean) {
+  const ring = Math.sqrt(Math.max(0, 1 - slot.uy * slot.uy))
+  const latScale = 0.42 + ring * 0.68
+  let depthScale = (0.78 + (slot.depth - 0.22) * (0.22 / 0.78)) * latScale
+  if (isHover) depthScale *= 1.06
+  return boxForLongEdge(base * depthScale, cardAspect(slot.id))
+}
+
 /**
- * Local sphere poses (card centers on sphere, faces origin).
- * World yaw/pitch lives on `.folio-field-world`; camera only affects z-index + occlusion.
+ * Camera-dependent cues only (atmosphere, z-order, Prefer shadow cutoff).
+ * Safe to refresh every drag frame — does not rewrite sphere geometry.
  */
-export function fieldPoses(
+export function fieldViewCues(
   slots: FieldSlot[],
   camera: FieldCamera,
   metrics: FieldMetrics,
   hoverId: string | null = null,
   occlusion: FieldOcclusion | null = null,
-): Map<string, Pose> {
+): Map<string, FieldViewCue> {
   const { width, height, radius, base } = metrics
   const hovering = Boolean(hoverId)
-  const poses = new Map<string, Pose>()
+  const cues = new Map<string, FieldViewCue>()
   const perspective = Math.max(640, Math.min(width, height) * 1.15)
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id
-    // Ring circumference ∝ cos(lat); shrink toward poles, grow at equator.
-    const ring = Math.sqrt(Math.max(0, 1 - slot.uy * slot.uy))
-    const latScale = 0.42 + ring * 0.68
-    let depthScale = (0.78 + (slot.depth - 0.22) * (0.22 / 0.78)) * latScale
-    if (isHover) depthScale *= 1.06
-    const box = boxForLongEdge(base * depthScale, cardAspect(slot.id))
-    // Hover pulls the card toward the viewer (smaller radius).
+    const box = fieldSlotBox(slot, base, isHover)
     const r = radius - (isHover ? HOVER_LIFT : 0)
-    const cx = slot.ux * r
-    const cy = slot.uy * r
-    const cz = slot.uz * r
-    // Face origin: default card normal +Z → toward -position
-    const len = Math.hypot(cx, cy, cz) || 1
-    const nx = -cx / len
-    const ny = -cy / len
-    const nz = -cz / len
-    const rotateY = (Math.atan2(nx, nz) * 180) / Math.PI
-    const rotateX = (-Math.asin(clamp(ny, -1, 1)) * 180) / Math.PI
-    const world = fieldRotatePoint(cx, cy, cz, camera)
-    // Project card center for headline occlusion (screen space)
+    const world = fieldRotatePoint(slot.ux * r, slot.uy * r, slot.uz * r, camera)
     const denom = Math.max(perspective - world.z, 40)
     const sx = width / 2 + (world.x * perspective) / denom
     const sy = height / 2 + (world.y * perspective) / denom
@@ -253,6 +251,46 @@ export function fieldPoses(
     )
     const dimBlur = hovering && !isHover ? HOVER_DIM_BLUR : 0
 
+    cues.set(slot.id, {
+      opacity: isHover ? 1 : hovering ? Math.min(atmosphere, 0.72) : atmosphere,
+      blur: isHover ? 0 : Math.max(dimBlur, behind, atmosBlur),
+      z: Math.round(500 - world.z) + (isHover ? 80 : 0),
+      showShadow: isHover || fog <= FIELD_SHADOW_FOG,
+    })
+  }
+  return cues
+}
+
+/**
+ * Local sphere poses (card centers on sphere, faces origin).
+ * World yaw/pitch lives on `.folio-field-world`; camera cues come from fieldViewCues.
+ */
+export function fieldPoses(
+  slots: FieldSlot[],
+  camera: FieldCamera,
+  metrics: FieldMetrics,
+  hoverId: string | null = null,
+  occlusion: FieldOcclusion | null = null,
+): Map<string, Pose> {
+  const { radius, base } = metrics
+  const poses = new Map<string, Pose>()
+  const cues = fieldViewCues(slots, camera, metrics, hoverId, occlusion)
+
+  for (const slot of slots) {
+    const isHover = hoverId === slot.id
+    const box = fieldSlotBox(slot, base, isHover)
+    const r = radius - (isHover ? HOVER_LIFT : 0)
+    const cx = slot.ux * r
+    const cy = slot.uy * r
+    const cz = slot.uz * r
+    const len = Math.hypot(cx, cy, cz) || 1
+    const nx = -cx / len
+    const ny = -cy / len
+    const nz = -cz / len
+    const rotateY = (Math.atan2(nx, nz) * 180) / Math.PI
+    const rotateX = (-Math.asin(clamp(ny, -1, 1)) * 180) / Math.PI
+    const cue = cues.get(slot.id)!
+
     poses.set(slot.id, {
       x: cx - box.width / 2,
       y: cy - box.height / 2,
@@ -263,9 +301,9 @@ export function fieldPoses(
       rotateY,
       translateZ: cz,
       scale: isHover ? 1.04 : 1,
-      opacity: isHover ? 1 : hovering ? Math.min(atmosphere, 0.72) : atmosphere,
-      blur: isHover ? 0 : Math.max(dimBlur, behind, atmosBlur),
-      z: Math.round(500 - world.z) + (isHover ? 80 : 0),
+      opacity: cue.opacity,
+      blur: cue.blur,
+      z: cue.z,
     })
   }
   return poses

@@ -25,13 +25,10 @@ import { ABOUT_CARD_IDS, aboutPoses } from './layouts/about'
 import {
   buildFieldSlots,
   clampFieldPitch,
-  FIELD_SHADOW_FOG,
-  fieldAtmosphereFog,
   fieldCameraHome,
   fieldMetrics,
   fieldPoses,
-  fieldRotatePoint,
-  fieldViewNearness,
+  fieldViewCues,
   type FieldCamera,
   type FieldSlot,
 } from './layouts/field'
@@ -436,10 +433,53 @@ export function Orchestrator() {
       }
     }
 
-    function paintField(snap = false) {
+    /**
+     * Camera-dependent cues. `live` updates opacity/blur/z during spin;
+     * at rest, presenter owns fade via geometry poses — only sync Prefer shadow.
+     */
+    function paintFieldView(live = false) {
+      if (mode !== 'field') return
+      const metrics = fieldViewMetrics()
+      const cues = fieldViewCues(
+        fieldSlots,
+        fieldCamera,
+        metrics,
+        fieldHoverId,
+        fieldHeadlineOcclusion(),
+      )
+      for (const [id, cue] of cues) {
+        const actor = actors.get(id)
+        if (!actor) continue
+        const { el } = actor
+        const nextShadow = cue.showShadow ? CARD_SHADOW : 'none'
+        if (el.style.boxShadow !== nextShadow) el.style.boxShadow = nextShadow
+        if (!live) continue
+        const nextOp = String(cue.opacity)
+        const nextFilter = cue.blur ? `blur(${cue.blur}px)` : 'none'
+        const nextZ = String(cue.z)
+        if (el.style.transition) el.style.transition = 'none'
+        if (el.style.opacity !== nextOp) el.style.opacity = nextOp
+        if (el.style.filter !== nextFilter) el.style.filter = nextFilter
+        if (el.style.zIndex !== nextZ) el.style.zIndex = nextZ
+        actor.current = {
+          ...actor.current,
+          opacity: cue.opacity,
+          blur: cue.blur,
+          z: cue.z,
+        }
+        actor.target = {
+          ...actor.target,
+          opacity: cue.opacity,
+          blur: cue.blur,
+          z: cue.z,
+        }
+      }
+    }
+
+    /** Local sphere layout via presenter — enter / resize / hover / settle. */
+    function paintFieldGeometry(snap = false) {
       if (mode !== 'field') return
       syncFieldWorld()
-      // Don't spin the mark off parked intro frames — only once motion starts.
       if (!fieldIntroLocked) syncFieldLogoSpin()
       const metrics = fieldViewMetrics()
       const poses = fieldPoses(
@@ -455,40 +495,24 @@ export function Orchestrator() {
         cssFade: true,
         mix: snap ? undefined : 0.35,
       })
-      // Prefer: drop shadow once fog builds — keeps rim cards crisp.
-      const radius = metrics.radius
-      const perspective = Math.max(640, Math.min(metrics.width, metrics.height) * 1.15)
-      for (const slot of fieldSlots) {
-        const el = actors.get(slot.id)?.el
-        if (!el) continue
-        if (fieldHoverId === slot.id) {
-          el.style.boxShadow = CARD_SHADOW
-          continue
-        }
-        const world = fieldRotatePoint(
-          slot.ux * radius,
-          slot.uy * radius,
-          slot.uz * radius,
-          fieldCamera,
-        )
-        const denom = Math.max(perspective - world.z, 40)
-        const sx = metrics.width / 2 + (world.x * perspective) / denom
-        const sy = metrics.height / 2 + (world.y * perspective) / denom
-        const near = fieldViewNearness(world.z, radius)
-        const fog = fieldAtmosphereFog(near, sx, sy, metrics.width, metrics.height)
-        el.style.boxShadow = fog > FIELD_SHADOW_FOG ? 'none' : CARD_SHADOW
-      }
+    }
+
+    function paintField(snap = false) {
+      if (mode !== 'field') return
+      paintFieldGeometry(snap)
+      paintFieldView(false)
       if (fieldHoverId) {
         const hoverEl = actors.get(fieldHoverId)?.el
         if (hoverEl) focusGradeFront(hoverEl, { followOnly: true })
       }
     }
 
-    /** Spin/pan: rotate the world only. Rewriting card poses every frame fights CSS 3D. */
+    /** Spin/pan: rotate the world; refresh fog/z/shadow without rewriting poses. */
     function spinFieldWorld() {
       presenter.stop(true)
       syncFieldWorld()
       if (!fieldIntroLocked) syncFieldLogoSpin()
+      paintFieldView(true)
     }
 
     function setFieldIntroLock(locked: boolean) {
