@@ -12,7 +12,9 @@
     "prebuild": "npm run build --workspace @mvxmxm/maxos",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "thumbs:preview": "node scripts/generate-preview-thumbs.mjs",
+    "videos:from-gif": "node scripts/convert-gif-videos.mjs"
   },
   "dependencies": {
     "@mvxmxm/maxos": "0.5.1",

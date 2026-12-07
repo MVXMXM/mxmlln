@@ -32,7 +32,6 @@ import {
   fieldPoses,
   fieldRotatePoint,
   fieldViewCues,
-  fieldViewNearness,
   type FieldCamera,
   type FieldSlot,
 } from './layouts/field'
@@ -54,11 +53,6 @@ const FIELD_LOGO_PAUSE_MS = 120
 const FIELD_CAM_MIX = 0.22
 /** Skip CSS filter atmosphere under this width (Safari GPU). */
 const FIELD_LITE_MAX_WIDTH = 768
-const FIELD_VIDEO_MAX_DESKTOP = 6
-const FIELD_VIDEO_MAX_LITE = 2
-const FIELD_VIDEO_NEAR_DESKTOP = 0.58
-const FIELD_VIDEO_NEAR_LITE = 0.72
-const FIELD_VIDEO_SYNC_MS = 180
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -242,7 +236,6 @@ export function Orchestrator() {
     let fieldHoverId: string | null = null
     let fieldEntranceTimer = 0
     let fieldIntroLocked = false
-    let fieldVideoSyncAt = 0
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -525,38 +518,17 @@ export function Orchestrator() {
       return window.innerWidth <= FIELD_LITE_MAX_WIDTH
     }
 
-    /** Mount a few near/hovered videos; keep the rest on posters. */
-    function syncFieldVideos(force = false) {
-      if (mode !== 'field') return
-      const now = performance.now()
-      if (!force && now - fieldVideoSyncAt < FIELD_VIDEO_SYNC_MS) return
-      fieldVideoSyncAt = now
-      const lite = fieldLiteMode()
-      const maxLive = lite ? FIELD_VIDEO_MAX_LITE : FIELD_VIDEO_MAX_DESKTOP
-      const minNear = lite ? FIELD_VIDEO_NEAR_LITE : FIELD_VIDEO_NEAR_DESKTOP
-      const { radius } = fieldViewMetrics()
-      const ranked: { id: string; score: number }[] = []
-      for (const slot of fieldSlots) {
-        const el = actors.get(slot.id)?.el
-        if (!el?.dataset.videoSrc) continue
-        const world = fieldRotatePoint(
-          slot.ux * radius,
-          slot.uy * radius,
-          slot.uz * radius,
-          fieldCamera,
-        )
-        const near = fieldViewNearness(world.z, radius)
-        const hovered = slot.id === fieldHoverId
-        if (!hovered && near < minNear) continue
-        ranked.push({ id: slot.id, score: hovered ? 2 : near })
-      }
-      ranked.sort((a, b) => b.score - a.score)
-      const keep = new Set(ranked.slice(0, maxLive).map((entry) => entry.id))
-      for (const actor of actors.values()) {
-        if (!actor.el.dataset.videoSrc) continue
-        if (keep.has(actor.id)) mountCardVideo(actor.el)
-        else unmountCardVideo(actor.el)
-      }
+    /** Same as piles: poster until focused, one live video max. */
+    function dehydrateFieldCard(id: string | null) {
+      if (!id) return
+      const el = actors.get(id)?.el
+      if (el?.dataset.videoSrc) unmountCardVideo(el)
+    }
+
+    function hydrateFieldCard(id: string | null) {
+      if (!id) return
+      const el = actors.get(id)?.el
+      if (el?.dataset.videoSrc) mountCardVideo(el)
     }
 
     /**
@@ -609,7 +581,6 @@ export function Orchestrator() {
           z: cue.z,
         }
       }
-      syncFieldVideos(!live)
     }
 
     /** Local sphere layout via presenter — enter / resize / hover / settle. */
@@ -751,7 +722,9 @@ export function Orchestrator() {
 
     function setFieldHover(next: string | null) {
       if (next === fieldHoverId) return
+      dehydrateFieldCard(fieldHoverId)
       fieldHoverId = next
+      hydrateFieldCard(next)
       stage.style.cursor = fieldDrag ? 'grabbing' : next ? 'pointer' : 'grab'
       const hoverEl = next ? actors.get(next)?.el : null
       if (hoverEl) focusGradeFront(hoverEl)
