@@ -52,6 +52,12 @@ import type {
 const FIELD_LOGO_PATH = '/assets/LogoSpin2026.json'
 const FIELD_LOGO_PAUSE_MS = 120
 const FIELD_CAM_MIX = 0.22
+/** Deg/frame at 60fps — ~1.2°/s turntable drift when idle. */
+const FIELD_IDLE_SPIN = 0.02
+/** Per-frame mix toward aim frame (was 0.32; /1.5 for slower face turns). */
+const FIELD_LOGO_AIM_MIX = 0.213
+/** Wait before facing the user again — bridges gaps between nearby cards. */
+const FIELD_LOGO_RETURN_DELAY_MS = 280
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -233,6 +239,7 @@ export function Orchestrator() {
       card: FolioCard | null
     } | null = null
     let fieldRaf = 0
+    let fieldIdleRaf = 0
     let fieldCamTarget: FieldCamera = { ...fieldCamera }
     let fieldHoverId: string | null = null
     let fieldEntranceTimer = 0
@@ -335,6 +342,7 @@ export function Orchestrator() {
       fieldLogoAnim.goToAndStop(0, true)
     })
     let fieldLogoStop: ReturnType<typeof setTimeout> | null = null
+    let fieldLogoReturnTimer: ReturnType<typeof setTimeout> | null = null
     let fieldLogoAimRaf = 0
     let fieldLogoAimTarget: number | null = null
     let fieldLogoYaw = fieldCamera.yaw
@@ -344,6 +352,10 @@ export function Orchestrator() {
       if (fieldLogoAimRaf) cancelAnimationFrame(fieldLogoAimRaf)
       fieldLogoAimRaf = 0
       fieldLogoAimTarget = null
+      if (fieldLogoReturnTimer) {
+        clearTimeout(fieldLogoReturnTimer)
+        fieldLogoReturnTimer = null
+      }
     }
 
     function tickFieldLogoAim() {
@@ -354,45 +366,76 @@ export function Orchestrator() {
       let delta = fieldLogoAimTarget - cur
       if (delta > frames / 2) delta -= frames
       if (delta < -frames / 2) delta += frames
-      if (Math.abs(delta) < 0.4) {
+      if (Math.abs(delta) < 0.35) {
         fieldLogoAnim.goToAndStop(fieldLogoAimTarget, true)
         fieldLogoAimTarget = null
         return
       }
-      let next = cur + delta * 0.32
+      // Cap step so large retargets ease in instead of leaping.
+      const step = Math.max(-2.2, Math.min(2.2, delta * FIELD_LOGO_AIM_MIX))
+      let next = cur + step
       if (next < 0) next += frames
       if (next >= frames) next -= frames
       fieldLogoAnim.goToAndStop(next, true)
       fieldLogoAimRaf = requestAnimationFrame(tickFieldLogoAim)
     }
 
+    /** Retarget without canceling the RAF — interruptions keep current velocity. */
+    function startFieldLogoAim(target: number) {
+      fieldLogoAimTarget = target
+      if (!fieldLogoAimRaf) fieldLogoAimRaf = requestAnimationFrame(tickFieldLogoAim)
+    }
+
+    function cancelFieldLogoReturn() {
+      if (!fieldLogoReturnTimer) return
+      clearTimeout(fieldLogoReturnTimer)
+      fieldLogoReturnTimer = null
+    }
+
+    /** Same delay/ease as hover-off — face user after orb interaction settles. */
+    function scheduleFieldLogoReturn() {
+      cancelFieldLogoReturn()
+      if (fieldHoverId || fieldIntroLocked || fieldDrag) return
+      fieldLogoReturnTimer = setTimeout(() => {
+        fieldLogoReturnTimer = null
+        if (fieldHoverId || fieldDrag || fieldIntroLocked) return
+        if (fieldLogoStop) {
+          clearTimeout(fieldLogoStop)
+          fieldLogoStop = null
+        }
+        fieldLogoAnim.pause()
+        startFieldLogoAim(0)
+      }, FIELD_LOGO_RETURN_DELAY_MS)
+    }
+
     /** Scrub LogoSpin so the face aims at the card (frame 0 = toward camera). */
     function aimFieldLogoAtCard(cardId: string | null) {
-      stopFieldLogoAim()
+      cancelFieldLogoReturn()
       if (fieldLogoStop) {
         clearTimeout(fieldLogoStop)
         fieldLogoStop = null
       }
       fieldLogoAnim.pause()
+      if (!cardId) {
+        scheduleFieldLogoReturn()
+        return
+      }
       const frames = Math.max(fieldLogoAnim.totalFrames || 30, 1)
       let target = 0
-      if (cardId) {
-        const slot = fieldSlots.find((entry) => entry.id === cardId)
-        if (slot) {
-          const { radius } = fieldViewMetrics()
-          const world = fieldRotatePoint(
-            slot.ux * radius,
-            slot.uy * radius,
-            slot.uz * radius,
-            fieldCamera,
-          )
-          // +Z toward camera; frame 0 faces +Z. Behind-pocket cards (low z) → ~½ turn.
-          const angleDeg = (Math.atan2(world.x, world.z) * 180) / Math.PI
-          target = (((-angleDeg / 360) * frames) % frames + frames) % frames
-        }
+      const slot = fieldSlots.find((entry) => entry.id === cardId)
+      if (slot) {
+        const { radius } = fieldViewMetrics()
+        const world = fieldRotatePoint(
+          slot.ux * radius,
+          slot.uy * radius,
+          slot.uz * radius,
+          fieldCamera,
+        )
+        // +Z toward camera; frame 0 faces +Z. Behind-pocket cards (low z) → ~½ turn.
+        const angleDeg = (Math.atan2(world.x, world.z) * 180) / Math.PI
+        target = (((-angleDeg / 360) * frames) % frames + frames) % frames
       }
-      fieldLogoAimTarget = target
-      fieldLogoAimRaf = requestAnimationFrame(tickFieldLogoAim)
+      startFieldLogoAim(target)
     }
 
     function syncFieldLogoSpin() {
@@ -403,6 +446,7 @@ export function Orchestrator() {
       fieldLogoPitch = fieldCamera.pitch
       const mag = Math.abs(dyaw) + Math.abs(dpitch)
       if (mag < 0.02) return
+      cancelFieldLogoReturn()
       // Invert vs camera delta so spin matches grab/scroll direction.
       const raw = (Math.abs(dyaw) >= Math.abs(dpitch) ? dyaw : -dpitch) >= 0 ? 1 : -1
       fieldLogoAnim.setDirection(-raw as 1 | -1)
@@ -636,11 +680,44 @@ export function Orchestrator() {
     }
 
     /** Spin/pan: rotate the world; refresh fog/z/shadow without rewriting poses. */
-    function spinFieldWorld() {
+    function spinFieldWorld(opts?: { syncLogo?: boolean }) {
       presenter.stop(true)
       syncFieldWorld()
-      if (!fieldIntroLocked) syncFieldLogoSpin()
+      if ((opts?.syncLogo ?? true) && !fieldIntroLocked) syncFieldLogoSpin()
       paintFieldView(true)
+    }
+
+    function stopFieldIdle() {
+      if (fieldIdleRaf) cancelAnimationFrame(fieldIdleRaf)
+      fieldIdleRaf = 0
+    }
+
+    function tickFieldIdle() {
+      fieldIdleRaf = 0
+      if (mode !== 'field') return
+      fieldIdleRaf = requestAnimationFrame(tickFieldIdle)
+      // Pause while user mix/drag/hover owns the cam — idle must not wipe
+      // fieldLogoYaw ahead of syncFieldLogoSpin.
+      if (fieldIntroLocked || fieldDrag || fieldHoverId || fieldRaf) return
+      // Advance target + live cam together so wheel-mix deltas stay intact.
+      fieldCamTarget = {
+        yaw: fieldCamTarget.yaw + FIELD_IDLE_SPIN,
+        pitch: fieldCamTarget.pitch,
+      }
+      fieldCamera = {
+        yaw: fieldCamera.yaw + FIELD_IDLE_SPIN,
+        pitch: fieldCamera.pitch,
+      }
+      // Orb only — LogoSpin stays put (too coarse for this rate), but absorb
+      // yaw so the next user pan still drives syncFieldLogoSpin correctly.
+      fieldLogoYaw = fieldCamera.yaw
+      fieldLogoPitch = fieldCamera.pitch
+      spinFieldWorld({ syncLogo: false })
+    }
+
+    function ensureFieldIdle() {
+      if (mode !== 'field' || fieldIdleRaf) return
+      fieldIdleRaf = requestAnimationFrame(tickFieldIdle)
     }
 
     function setFieldIntroLock(locked: boolean) {
@@ -648,6 +725,7 @@ export function Orchestrator() {
       if (mode === 'field') {
         stage.style.pointerEvents = locked ? 'none' : 'auto'
         stage.style.cursor = locked ? 'default' : 'grab'
+        if (!locked) ensureFieldIdle()
       }
     }
 
@@ -779,6 +857,7 @@ export function Orchestrator() {
         fieldCamera = { ...fieldCamTarget }
         // One pose refresh after motion settles (z-index / occlusion).
         paintField(true)
+        scheduleFieldLogoReturn()
         return
       }
       fieldCamera = {
@@ -790,6 +869,7 @@ export function Orchestrator() {
     }
 
     function nudgeFieldCam(dyaw: number, dpitch: number) {
+      cancelFieldLogoReturn()
       fieldCamTarget = {
         yaw: fieldCamTarget.yaw + dyaw,
         pitch: clampFieldPitch(fieldCamTarget.pitch + dpitch),
@@ -987,6 +1067,7 @@ export function Orchestrator() {
           cancelAnimationFrame(fieldRaf)
           fieldRaf = 0
         }
+        stopFieldIdle()
         if (fieldEntranceTimer) {
           window.clearTimeout(fieldEntranceTimer)
           fieldEntranceTimer = 0
@@ -1293,6 +1374,7 @@ export function Orchestrator() {
           }
         }
         if (!fieldDrag.moved) return
+        cancelFieldLogoReturn()
         // Drag turns the camera (grab the orb / look around).
         fieldCamTarget = {
           yaw: fieldDrag.yaw - dx * 0.22,
@@ -1316,6 +1398,7 @@ export function Orchestrator() {
       } catch {
         /* already released */
       }
+      if (drag.moved) scheduleFieldLogoReturn()
       if (!drag.moved && drag.card) {
         const el = actors.get(drag.card.id)?.el
         if (el) openCard(drag.card, el)
@@ -1423,8 +1506,10 @@ export function Orchestrator() {
       cancelled = true
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
       if (fieldRaf) cancelAnimationFrame(fieldRaf)
+      stopFieldIdle()
       if (fieldEntranceTimer) window.clearTimeout(fieldEntranceTimer)
       if (fieldLogoStop) clearTimeout(fieldLogoStop)
+      if (fieldLogoReturnTimer) clearTimeout(fieldLogoReturnTimer)
       stopFieldLogoAim()
       fieldLogoAnim.destroy()
       presenter.dispose()
