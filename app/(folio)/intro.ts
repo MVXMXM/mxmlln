@@ -90,7 +90,7 @@ export function skipIntroAnimation() {
     gradeFront.style.opacity = '1'
     gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
     gradeFront.style.transition = ''
-    gradeFront.style.zIndex = ''
+    gradeFront.style.zIndex = '2'
   }
 
   if (fieldIntroActive()) {
@@ -126,28 +126,24 @@ export function initIntroAnimation() {
   if (gradeFront) {
     // Above the field card veil (650), below the logo/mark (700+).
     if (field) gradeFront.style.zIndex = '660'
-    if (window.matchMedia('(max-width: 768px)').matches) {
+    // Equal sides + half-size radius — scale on a viewport rect was not a circle.
+    const circle = window.matchMedia('(max-width: 768px)').matches ? 420 : 525
+    gradeFront.style.width = `${circle}px`
+    gradeFront.style.height = `${circle}px`
+    gradeFront.style.borderRadius = `${circle / 2}px`
+    gradeFront.style.transform = 'translate(-50%, -50%)'
+    gradeFront.style.opacity = '1'
+    window.setTimeout(() => {
+      gradeFront.style.transition =
+        'width 500ms ease, height 500ms ease, border-radius 500ms ease'
+      gradeFront.getBoundingClientRect()
       gradeFront.style.width = '100%'
       gradeFront.style.height = '100%'
       gradeFront.style.borderRadius = '0px'
-      gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
-      gradeFront.style.opacity = '1'
-    } else {
-      const sx = 525 / Math.max(window.innerWidth, 1)
-      const sy = 525 / Math.max(window.innerHeight, 1)
-      gradeFront.style.borderRadius = '400px'
-      gradeFront.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`
-      gradeFront.style.opacity = '1'
       window.setTimeout(() => {
-        gradeFront.style.transition = 'transform 500ms ease, border-radius 500ms ease'
-        gradeFront.getBoundingClientRect()
-        gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
-        gradeFront.style.borderRadius = '0px'
-        window.setTimeout(() => {
-          gradeFront.style.transition = ''
-        }, 500)
-      }, 1250)
-    }
+        gradeFront.style.transition = ''
+      }, 500)
+    }, 1250)
   }
 
   if (field) {
@@ -159,7 +155,8 @@ export function initIntroAnimation() {
         window.__folioPlayFieldEntrance?.(1200)
         window.setTimeout(() => {
           if (loader) loader.style.display = 'none'
-          if (gradeFront) gradeFront.style.zIndex = ''
+          // Rest under the stage; folio-in drops the intro z-660 rule.
+          if (gradeFront) gradeFront.style.zIndex = '2'
           document.body.classList.add('folio-in')
         }, 1200)
       })()

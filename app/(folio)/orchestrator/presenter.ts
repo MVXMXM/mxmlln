@@ -14,6 +14,8 @@ type SetTargetOptions = {
   cssFade?: boolean
   /** Per-frame mix toward target (default 0.18). Higher = snappier. */
   mix?: number
+  /** Leave el.style.filter alone — field view pass owns saturate/brightness/contrast. */
+  externalFilter?: boolean
 }
 
 const FADE_CSS = 'opacity 0.3s ease, filter 0.3s ease'
@@ -37,13 +39,21 @@ function mixPose(from: Pose, to: Pose, t: number, snapFade: boolean): Pose {
   }
 }
 
-function applyFade(el: HTMLElement, pose: Pose) {
-  el.style.transition = FADE_CSS
+function applyFade(el: HTMLElement, pose: Pose, externalFilter: boolean) {
+  el.style.transition = externalFilter ? 'opacity 0.3s ease' : FADE_CSS
   el.style.opacity = String(pose.opacity)
-  el.style.filter = pose.blur ? `blur(${pose.blur}px)` : 'none'
+  if (!externalFilter) {
+    el.style.filter = pose.blur ? `blur(${pose.blur}px)` : 'none'
+  }
 }
 
-function applyPose(el: HTMLElement, pose: Pose, cssFade: boolean, origin = 'center center') {
+function applyPose(
+  el: HTMLElement,
+  pose: Pose,
+  cssFade: boolean,
+  externalFilter: boolean,
+  origin = 'center center',
+) {
   const rx = pose.rotateX ?? 0
   const ry = pose.rotateY ?? 0
   const tz = pose.translateZ ?? 0
@@ -58,7 +68,9 @@ function applyPose(el: HTMLElement, pose: Pose, cssFade: boolean, origin = 'cent
   el.style.willChange = 'transform, opacity'
   if (cssFade) return
   el.style.opacity = String(pose.opacity)
-  el.style.filter = pose.blur ? `blur(${pose.blur}px)` : ''
+  if (!externalFilter) {
+    el.style.filter = pose.blur ? `blur(${pose.blur}px)` : ''
+  }
   el.style.transition = 'none'
 }
 
@@ -66,6 +78,7 @@ export function createPresenter(actors: Map<string, ActorNode>) {
   let raf = 0
   let running = false
   let cssFade = false
+  let externalFilter = false
   let mixT = 0.18
 
   function tick() {
@@ -85,13 +98,15 @@ export function createPresenter(actors: Map<string, ActorNode>) {
         if (dx + dy + dz + ds + dr + drx + dry > 0.4) busy = true
         else Object.assign(next, actor.target)
       } else {
-        const db = Math.abs((next.blur ?? 0) - (actor.target.blur ?? 0))
+        const db = externalFilter
+          ? 0
+          : Math.abs((next.blur ?? 0) - (actor.target.blur ?? 0))
         const dop = Math.abs(next.opacity - actor.target.opacity)
         if (dx + dy + dz + ds + dr + drx + dry + db * 2 + dop * 40 > 0.4) busy = true
         else Object.assign(next, actor.target)
       }
       actor.current = next
-      applyPose(actor.el, next, cssFade)
+      applyPose(actor.el, next, cssFade, externalFilter)
     }
     if (busy) {
       raf = requestAnimationFrame(tick)
@@ -103,25 +118,27 @@ export function createPresenter(actors: Map<string, ActorNode>) {
   return {
     apply(targets: Map<string, Pose>) {
       cssFade = false
+      externalFilter = false
       for (const [id, pose] of targets) {
         const actor = actors.get(id)
         if (!actor) continue
         actor.target = pose
         actor.current = { ...pose }
-        applyPose(actor.el, pose, false)
+        applyPose(actor.el, pose, false, false)
       }
     },
     setTargets(targets: Map<string, Pose>, options: SetTargetOptions = {}) {
       const snap = options.snap ?? false
       const lerpOn = options.lerp ?? true
       cssFade = options.cssFade ?? false
+      externalFilter = options.externalFilter ?? false
       mixT = options.mix ?? 0.18
       for (const [id, pose] of targets) {
         const actor = actors.get(id)
         if (!actor) continue
         actor.target = pose
         if (cssFade) {
-          applyFade(actor.el, pose)
+          applyFade(actor.el, pose, externalFilter)
           actor.current = {
             ...actor.current,
             opacity: pose.opacity,
@@ -130,8 +147,8 @@ export function createPresenter(actors: Map<string, ActorNode>) {
         }
         if (snap || !lerpOn) {
           actor.current = { ...pose }
-          applyPose(actor.el, pose, cssFade)
-          if (cssFade) applyFade(actor.el, pose)
+          applyPose(actor.el, pose, cssFade, externalFilter)
+          if (cssFade) applyFade(actor.el, pose, externalFilter)
         }
       }
       if (snap || !lerpOn) {
@@ -153,8 +170,8 @@ export function createPresenter(actors: Map<string, ActorNode>) {
       if (!applyTargets) return
       for (const actor of actors.values()) {
         actor.current = { ...actor.target }
-        applyPose(actor.el, actor.target, cssFade)
-        if (cssFade) applyFade(actor.el, actor.target)
+        applyPose(actor.el, actor.target, cssFade, externalFilter)
+        if (cssFade) applyFade(actor.el, actor.target, externalFilter)
       }
     },
     poseSnapshot(ids?: string[]) {

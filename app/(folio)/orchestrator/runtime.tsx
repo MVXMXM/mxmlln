@@ -237,6 +237,8 @@ export function Orchestrator() {
     let fieldHoverId: string | null = null
     let fieldEntranceTimer = 0
     let fieldIntroLocked = false
+    /** True while park→entrance grow is running (cards no longer held at scale 0). */
+    let fieldEntrancePlaying = false
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -489,6 +491,7 @@ export function Orchestrator() {
       stage.style.perspectiveOrigin = ''
       fieldMark.classList.remove('is-in')
       fieldIntroLocked = false
+      fieldEntrancePlaying = false
       for (const actor of actors.values()) {
         actor.el.style.display = ''
         if (actor.el.parentElement !== stage) stage.append(actor.el)
@@ -586,24 +589,38 @@ export function Orchestrator() {
       }
     }
 
+    function fieldLayoutPoses() {
+      return fieldPoses(
+        fieldSlots,
+        fieldCamera,
+        fieldViewMetrics(),
+        fieldHoverId,
+        fieldHeadlineOcclusion(),
+        fieldScreenCenters(),
+      )
+    }
+
+    /** Park holds cards at 0 until entrance grows them in. */
+    function seedFieldIntroPoses(poses: Map<string, Pose>) {
+      if (!fieldIntroLocked || fieldEntrancePlaying) return poses
+      const seeded = new Map<string, Pose>()
+      for (const [id, pose] of poses) {
+        seeded.set(id, { ...pose, scale: 0, opacity: 0 })
+      }
+      return seeded
+    }
+
     /** Local sphere layout via presenter — enter / resize / hover / settle. */
     function paintFieldGeometry(snap = false) {
       if (mode !== 'field') return
       syncFieldWorld()
       if (!fieldIntroLocked) syncFieldLogoSpin()
-      const metrics = fieldViewMetrics()
-      const poses = fieldPoses(
-        fieldSlots,
-        fieldCamera,
-        metrics,
-        fieldHoverId,
-        fieldHeadlineOcclusion(),
-        fieldScreenCenters(),
-      )
+      const poses = seedFieldIntroPoses(fieldLayoutPoses())
       presenter.setTargets(poses, {
         snap,
         lerp: !snap,
         cssFade: true,
+        externalFilter: true,
         mix: snap ? undefined : 0.35,
       })
     }
@@ -640,13 +657,14 @@ export function Orchestrator() {
         window.clearTimeout(fieldEntranceTimer)
         fieldEntranceTimer = 0
       }
-      fieldMark.classList.remove('is-in', 'is-rest')
+      fieldEntrancePlaying = false
+      fieldMark.classList.remove('is-in')
       setFieldIntroLock(true)
       stage.style.visibility = 'visible'
       stage.style.transform = 'none'
       fieldHeadline.style.visibility = 'visible'
       fieldHeadline.style.transform = 'none'
-      // Orb stays at full 3D opacity; a flat veil covers it until entrance.
+      // Flat veil covers the stage; cards park at scale 0 for the grow-in.
       fieldVeil.style.transition = 'none'
       fieldVeil.classList.add('is-on')
       fieldVeil.style.opacity = ''
@@ -654,28 +672,23 @@ export function Orchestrator() {
     }
 
     function revealFieldMark() {
-      fieldMark.classList.add('is-in', 'is-rest')
+      fieldMark.classList.add('is-in')
       fieldLogoAnim.goToAndStop(0, true)
     }
 
-    /** Match WebIntro face under the intro, then shrink to rest size. */
+    /** Same-size face cut from WebIntro → LogoSpin (no resize). */
     function handoffFieldMark(onCovered?: () => void | Promise<void>) {
       return new Promise<void>((resolve) => {
         fieldLogoAnim.goToAndStop(0, true)
         // Instant cover — opacity fade would flash the veil between logos.
         fieldMark.style.transition = 'none'
-        fieldMark.classList.remove('is-rest')
         fieldMark.classList.add('is-in')
         fieldMark.getBoundingClientRect()
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             void Promise.resolve(onCovered?.()).then(() => {
               fieldMark.style.transition = ''
-              fieldMark.getBoundingClientRect()
-              requestAnimationFrame(() => {
-                fieldMark.classList.add('is-rest')
-                window.setTimeout(resolve, 520)
-              })
+              resolve()
             })
           })
         })
@@ -688,16 +701,37 @@ export function Orchestrator() {
         fieldEntranceTimer = 0
       }
       setFieldIntroLock(true)
+      fieldEntrancePlaying = true
+      // Inline z beats `body:not(.folio-in) .gradeFront { z-index:660 }`.
+      // Clearing to '' left the frost over the orb until folio-in — washed, then snap.
+      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
+      if (gradeFront) gradeFront.style.zIndex = '2'
+
       fieldVeil.style.transition = `opacity ${durationMs}ms ease`
       fieldVeil.getBoundingClientRect()
       fieldVeil.classList.remove('is-on')
       fieldVeil.style.opacity = '0'
+
+      syncFieldWorld()
+      // externalFilter: grow lerp must not overwrite fieldCueFilter each frame
+      // (blur-only), or atmosphere only appears on the final paintField.
+      presenter.setTargets(fieldLayoutPoses(), {
+        snap: false,
+        lerp: true,
+        cssFade: false,
+        externalFilter: true,
+        mix: 0.1,
+      })
+      paintFieldView(false)
+
       fieldEntranceTimer = window.setTimeout(() => {
         fieldEntranceTimer = 0
         fieldVeil.style.transition = ''
         fieldVeil.style.opacity = ''
         fieldVeil.style.display = ''
         setFieldIntroLock(false)
+        fieldEntrancePlaying = false
+        paintField(true)
       }, durationMs)
     }
 
@@ -706,19 +740,21 @@ export function Orchestrator() {
         window.clearTimeout(fieldEntranceTimer)
         fieldEntranceTimer = 0
       }
+      fieldEntrancePlaying = false
       fieldVeil.classList.remove('is-on')
       fieldVeil.style.transition = ''
       fieldVeil.style.opacity = ''
       fieldVeil.style.display = ''
-      fieldMark.classList.add('is-in', 'is-rest')
+      fieldMark.classList.add('is-in')
       fieldLogoAnim.goToAndStop(0, true)
       stage.style.visibility = ''
       stage.style.transform = ''
       fieldHeadline.style.visibility = ''
       fieldHeadline.style.transform = ''
       const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
-      if (gradeFront) gradeFront.style.zIndex = ''
+      if (gradeFront) gradeFront.style.zIndex = '2'
       setFieldIntroLock(false)
+      if (mode === 'field') paintField(true)
     }
 
     function setFieldHover(next: string | null) {
@@ -960,6 +996,7 @@ export function Orchestrator() {
         fieldVeil.style.opacity = ''
         fieldVeil.style.display = ''
         fieldIntroLocked = false
+        fieldEntrancePlaying = false
         if (fieldLogoStop) {
           clearTimeout(fieldLogoStop)
           fieldLogoStop = null
@@ -1014,7 +1051,7 @@ export function Orchestrator() {
           fieldVeil.style.transition = ''
           fieldVeil.style.opacity = ''
           fieldVeil.style.display = ''
-          fieldMark.classList.add('is-in', 'is-rest')
+          fieldMark.classList.add('is-in')
           fieldLogoAnim.goToAndStop(0, true)
           setFieldIntroLock(false)
           paintField(from !== 'field')
