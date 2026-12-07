@@ -27,17 +27,24 @@ export function boxForWidth(width: number, aspect: number) {
   return { width, height: width / ratio }
 }
 
+const PROBE_TIMEOUT_MS = 900
+
 export function probeCardAspect(card: FolioCard): Promise<number> {
   const hit = aspectCache.get(card.id)
   if (hit) return Promise.resolve(hit)
 
   return new Promise((resolve) => {
     const fallback = 1
+    let settled = false
     const done = (aspect: number) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
       const value = aspect > 0.05 && Number.isFinite(aspect) ? aspect : fallback
       aspectCache.set(card.id, value)
       resolve(value)
     }
+    const timer = window.setTimeout(() => done(fallback), PROBE_TIMEOUT_MS)
 
     if (card.media.kind === 'video') {
       const video = document.createElement('video')

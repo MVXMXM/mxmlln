@@ -259,6 +259,8 @@ export function fieldViewCues(
   hoverId: string | null = null,
   occlusion: FieldOcclusion | null = null,
   screenCenters?: Map<string, FieldScreenCenter>,
+  /** Narrow/mobile: opacity-only atmosphere — CSS filters thrash Safari GPUs. */
+  lite = false,
 ): Map<string, FieldViewCue> {
   const { width, height, radius, base } = metrics
   const hovering = Boolean(hoverId)
@@ -277,20 +279,22 @@ export function fieldViewCues(
     const near = fieldViewNearness(world.z, radius)
     const fog = fieldAtmosphereFog(near, sx, sy, width, height)
     const atmosphere = 1 - fog * (1 - ATMOS_MIN_OPACITY)
-    const atmosBlur = Math.pow(fog, 1.15) * ATMOS_BLUR_MAX
-    const behind = occlusionBlur(
-      sx - box.width / 2,
-      sy - box.height / 2,
-      box.width,
-      box.height,
-      occlusion,
-    )
-    const dimBlur = hovering && !isHover ? HOVER_DIM_BLUR : 0
+    const atmosBlur = lite ? 0 : Math.pow(fog, 1.15) * ATMOS_BLUR_MAX
+    const behind = lite
+      ? 0
+      : occlusionBlur(
+          sx - box.width / 2,
+          sy - box.height / 2,
+          box.width,
+          box.height,
+          occlusion,
+        )
+    const dimBlur = !lite && hovering && !isHover ? HOVER_DIM_BLUR : 0
 
-    const blur = isHover ? 0 : Math.max(dimBlur, behind, atmosBlur)
-    const saturate = isHover ? 1 : 1 - fog * (1 - ATMOS_MIN_SATURATE)
-    const brightness = isHover ? 1 : 1 + fog * (ATMOS_MAX_BRIGHTNESS - 1)
-    const contrast = isHover ? 1 : 1 - fog * (1 - ATMOS_MIN_CONTRAST)
+    const blur = isHover || lite ? 0 : Math.max(dimBlur, behind, atmosBlur)
+    const saturate = isHover || lite ? 1 : 1 - fog * (1 - ATMOS_MIN_SATURATE)
+    const brightness = isHover || lite ? 1 : 1 + fog * (ATMOS_MAX_BRIGHTNESS - 1)
+    const contrast = isHover || lite ? 1 : 1 - fog * (1 - ATMOS_MIN_CONTRAST)
     cues.set(slot.id, {
       opacity: isHover ? 1 : hovering ? Math.min(atmosphere, 0.72) : atmosphere,
       blur,
@@ -316,10 +320,11 @@ export function fieldPoses(
   hoverId: string | null = null,
   occlusion: FieldOcclusion | null = null,
   screenCenters?: Map<string, FieldScreenCenter>,
+  lite = false,
 ): Map<string, Pose> {
   const { radius, base } = metrics
   const poses = new Map<string, Pose>()
-  const cues = fieldViewCues(slots, camera, metrics, hoverId, occlusion, screenCenters)
+  const cues = fieldViewCues(slots, camera, metrics, hoverId, occlusion, screenCenters, lite)
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id

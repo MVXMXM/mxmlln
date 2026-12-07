@@ -15,6 +15,7 @@ import {
   CARD_SHADOW,
   createCardElement,
   dehydrateCards,
+  hydrateCardPosters,
   hydrateCards,
   mountCardVideo,
   unmountCardVideo,
@@ -31,6 +32,7 @@ import {
   fieldPoses,
   fieldRotatePoint,
   fieldViewCues,
+  fieldViewNearness,
   type FieldCamera,
   type FieldSlot,
 } from './layouts/field'
@@ -50,6 +52,13 @@ import type {
 const FIELD_LOGO_PATH = '/assets/LogoSpin2026.json'
 const FIELD_LOGO_PAUSE_MS = 120
 const FIELD_CAM_MIX = 0.22
+/** Skip CSS filter atmosphere under this width (Safari GPU). */
+const FIELD_LITE_MAX_WIDTH = 768
+const FIELD_VIDEO_MAX_DESKTOP = 6
+const FIELD_VIDEO_MAX_LITE = 2
+const FIELD_VIDEO_NEAR_DESKTOP = 0.58
+const FIELD_VIDEO_NEAR_LITE = 0.72
+const FIELD_VIDEO_SYNC_MS = 180
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -233,6 +242,7 @@ export function Orchestrator() {
     let fieldHoverId: string | null = null
     let fieldEntranceTimer = 0
     let fieldIntroLocked = false
+    let fieldVideoSyncAt = 0
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -511,20 +521,60 @@ export function Orchestrator() {
       return centers
     }
 
+    function fieldLiteMode() {
+      return window.innerWidth <= FIELD_LITE_MAX_WIDTH
+    }
+
+    /** Mount a few near/hovered videos; keep the rest on posters. */
+    function syncFieldVideos(force = false) {
+      if (mode !== 'field') return
+      const now = performance.now()
+      if (!force && now - fieldVideoSyncAt < FIELD_VIDEO_SYNC_MS) return
+      fieldVideoSyncAt = now
+      const lite = fieldLiteMode()
+      const maxLive = lite ? FIELD_VIDEO_MAX_LITE : FIELD_VIDEO_MAX_DESKTOP
+      const minNear = lite ? FIELD_VIDEO_NEAR_LITE : FIELD_VIDEO_NEAR_DESKTOP
+      const { radius } = fieldViewMetrics()
+      const ranked: { id: string; score: number }[] = []
+      for (const slot of fieldSlots) {
+        const el = actors.get(slot.id)?.el
+        if (!el?.dataset.videoSrc) continue
+        const world = fieldRotatePoint(
+          slot.ux * radius,
+          slot.uy * radius,
+          slot.uz * radius,
+          fieldCamera,
+        )
+        const near = fieldViewNearness(world.z, radius)
+        const hovered = slot.id === fieldHoverId
+        if (!hovered && near < minNear) continue
+        ranked.push({ id: slot.id, score: hovered ? 2 : near })
+      }
+      ranked.sort((a, b) => b.score - a.score)
+      const keep = new Set(ranked.slice(0, maxLive).map((entry) => entry.id))
+      for (const actor of actors.values()) {
+        if (!actor.el.dataset.videoSrc) continue
+        if (keep.has(actor.id)) mountCardVideo(actor.el)
+        else unmountCardVideo(actor.el)
+      }
+    }
+
     /**
      * Camera-dependent cues. `live` updates opacity/blur/z during spin;
      * at rest, presenter owns fade via geometry poses — only sync Prefer shadow.
      */
     function paintFieldView(live = false) {
       if (mode !== 'field') return
+      const lite = fieldLiteMode()
       const metrics = fieldViewMetrics()
       const cues = fieldViewCues(
         fieldSlots,
         fieldCamera,
         metrics,
         fieldHoverId,
-        fieldHeadlineOcclusion(),
-        fieldScreenCenters(),
+        lite ? null : fieldHeadlineOcclusion(),
+        lite ? undefined : fieldScreenCenters(),
+        lite,
       )
       for (const [id, cue] of cues) {
         const actor = actors.get(id)
@@ -559,6 +609,7 @@ export function Orchestrator() {
           z: cue.z,
         }
       }
+      syncFieldVideos(!live)
     }
 
     /** Local sphere layout via presenter — enter / resize / hover / settle. */
@@ -566,14 +617,16 @@ export function Orchestrator() {
       if (mode !== 'field') return
       syncFieldWorld()
       if (!fieldIntroLocked) syncFieldLogoSpin()
+      const lite = fieldLiteMode()
       const metrics = fieldViewMetrics()
       const poses = fieldPoses(
         fieldSlots,
         fieldCamera,
         metrics,
         fieldHoverId,
-        fieldHeadlineOcclusion(),
-        fieldScreenCenters(),
+        lite ? null : fieldHeadlineOcclusion(),
+        lite ? undefined : fieldScreenCenters(),
+        lite,
       )
       presenter.setTargets(poses, {
         snap,
@@ -939,6 +992,11 @@ export function Orchestrator() {
         }
         stopFieldLogoAim()
         fieldLogoAnim.pause()
+        dehydrateCards(
+          [...actors.values()]
+            .map((actor) => actor.el)
+            .filter((el) => el.dataset.videoSrc),
+        )
         stage.style.visibility = ''
         stage.style.transform = ''
         fieldHeadline.style.visibility = ''
@@ -972,8 +1030,8 @@ export function Orchestrator() {
         }
         for (const actor of actors.values()) {
           applyCardSurface(actor.el, 'field')
-          hydrateCards([actor.el])
         }
+        hydrateCardPosters([...actors.values()].map((actor) => actor.el))
         if (awaitingIntro) {
           parkFieldIntro()
         } else {
@@ -1328,13 +1386,14 @@ export function Orchestrator() {
     window.dehydratePileMedia = (rootEl) =>
       dehydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card[data-video-src]'))
 
-    // Probe media aspects before the first Field paint so intro fade-in
-    // doesn't land on 1:1 placeholders then jump to real ratios.
+    // Enter Field immediately so intro isn't gated on aspect probes; refresh
+    // ratios in the background (veil covers most of the first paint).
     let cancelled = false
+    setMode('field')
+    window.__folioReady = true
     void primeCardAspects(fieldCards).then(() => {
       if (cancelled) return
-      setMode('field')
-      window.__folioReady = true
+      repaintForAspects()
     })
 
     return () => {

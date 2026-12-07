@@ -295,6 +295,14 @@ export function hydrateCards(cards: Iterable<HTMLElement>) {
   }
 }
 
+/** Posters only — Field keeps videos off until near/hover sync. */
+export function hydrateCardPosters(cards: Iterable<HTMLElement>) {
+  for (const card of cards) {
+    if (card.dataset.videoSrc) applyCardPoster(card, card.dataset.videoSrc)
+    else if (card.dataset.src) applyCardPoster(card)
+  }
+}
+
 export function dehydrateCards(cards: Iterable<HTMLElement>) {
   for (const card of cards) {
     if (card.dataset.videoSrc) unmountCardVideo(card)
