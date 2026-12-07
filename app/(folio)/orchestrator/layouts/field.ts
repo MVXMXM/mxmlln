@@ -39,6 +39,8 @@ const PITCH_MAX = 26
 const LAT_MAX_DEG = 64
 /** Tiny latitude wobble only — longitude stays on shared meridians. */
 const JITTER_LAT_DEG = 0.6
+/** Narrow viewports — same breakpoint as Field lite filters. */
+export const FIELD_NARROW_MAX_WIDTH = 768
 /** Prefer-style atmosphere: wash/blur/desat in a tight band behind the logo. */
 const ATMOS_MIN_OPACITY = 0.18
 const ATMOS_BLUR_MAX = 10
@@ -135,8 +137,20 @@ export function fieldAtmosphereFog(
   return clamp(centerFog * depthWeight, 0, 1)
 }
 
+export function fieldNarrowViewport(
+  viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200,
+) {
+  return viewportWidth <= FIELD_NARROW_MAX_WIDTH
+}
+
 /** Prefer a factor pair so every band shares the same meridians. */
-function gridShape(n: number): { rows: number; cols: number } {
+function gridShape(n: number, narrow: boolean): { rows: number; cols: number } {
+  if (narrow) {
+    // Short stack vs desktop (8) — denser meridians, capped Y band.
+    const rows = 7
+    const cols = Math.max(10, Math.ceil(n / rows))
+    return { rows, cols }
+  }
   let cols = Math.round(Math.sqrt(n * 1.35))
   cols = clamp(cols, 8, 14)
   let rows = Math.max(4, Math.ceil(n / cols))
@@ -151,8 +165,32 @@ function gridShape(n: number): { rows: number; cols: number } {
   return { rows, cols }
 }
 
-/** Shared-meridian lat/long grid — columns line up; poles denser but orderly. */
-export function buildFieldSlots(cards: FolioCard[]): FieldSlot[] {
+function slotDirection(
+  lat: number,
+  lon: number,
+  rand: () => number,
+): Pick<FieldSlot, 'ux' | 'uy' | 'uz' | 'depth' | 'rot'> {
+  const jitter = (((rand() - 0.5) * 2 * JITTER_LAT_DEG) * Math.PI) / 180
+  const φ = lat + jitter
+  const cosLat = Math.cos(φ)
+  return {
+    ux: Math.cos(lon) * cosLat,
+    uy: Math.sin(φ),
+    uz: Math.sin(lon) * cosLat,
+    depth: 0.62 + rand() * 0.12,
+    rot: (rand() - 0.5) * 2,
+  }
+}
+
+/**
+ * Middle bands share meridians; top/bottom (tightest rings) split the remainder
+ * evenly and space freely around their latitude — no forced meridian snap.
+ */
+export function buildFieldSlots(
+  cards: FolioCard[],
+  options?: { narrow?: boolean },
+): FieldSlot[] {
+  const narrow = options?.narrow ?? false
   const rand = randStream(0x51ed)
   const order = cards.map((_, i) => i)
   for (let i = order.length - 1; i > 0; i -= 1) {
@@ -164,33 +202,86 @@ export function buildFieldSlots(cards: FolioCard[]): FieldSlot[] {
   const n = order.length
   if (n === 0) return []
 
-  const { rows, cols } = gridShape(n)
-  const slots: FieldSlot[] = []
+  const { rows, cols } = gridShape(n, narrow)
+  const usePoles = rows >= 3 && n >= 3
+  let middleRows = usePoles ? rows - 2 : rows
+  let middleCount = Math.min(n, middleRows * cols)
+  let leftover = n - middleCount
 
-  for (let i = 0; i < n; i += 1) {
-    const card = cards[order[i]!]!
-    const row = Math.floor(i / cols)
-    const col = i % cols
-    // Partial last row still snaps to the same meridians.
-    const rowCount = Math.min(rows, Math.ceil(n / cols))
-    const t = rowCount <= 1 ? 0.5 : row / (rowCount - 1)
-    const lat0 = ((t - 0.5) * 2 * LAT_MAX_DEG * Math.PI) / 180
-    const lon = (col / cols) * Math.PI * 2
-    const lat =
-      lat0 + (((rand() - 0.5) * 2 * JITTER_LAT_DEG * Math.PI) / 180)
-    const cosLat = Math.cos(lat)
-    const uy = Math.sin(lat)
-    const ux = Math.cos(lon) * cosLat
-    const uz = Math.sin(lon) * cosLat
-    slots.push({
-      id: card.id,
-      ux,
-      uy,
-      uz,
-      depth: 0.62 + rand() * 0.12,
-      rot: (rand() - 0.5) * 2,
-    })
+  // Prefer an even polar split — borrow one from the middle when leftover is odd.
+  if (usePoles && leftover % 2 === 1 && middleCount > 0) {
+    middleCount -= 1
+    leftover += 1
   }
+  // If the grid filled exactly, peel one middle row into balanced poles.
+  if (usePoles && leftover === 0 && middleRows > 1 && middleCount >= cols + 2) {
+    middleRows -= 1
+    middleCount = middleRows * cols
+    leftover = n - middleCount
+    if (leftover % 2 === 1 && middleCount > 0) {
+      middleCount -= 1
+      leftover += 1
+    }
+  }
+
+  let topCount = usePoles ? Math.ceil(leftover / 2) : 0
+  let bottomCount = usePoles ? Math.floor(leftover / 2) : 0
+  // Keep middle on full meridians after any borrow.
+  middleCount = Math.min(middleCount, middleRows * cols)
+  const used = topCount + middleCount + bottomCount
+  if (used < n) middleCount += n - used
+
+  const totalRows = usePoles ? middleRows + 2 : Math.max(middleRows, 1)
+  const latAt = (row: number) => {
+    const t = totalRows <= 1 ? 0.5 : row / (totalRows - 1)
+    return ((0.5 - t) * 2 * LAT_MAX_DEG * Math.PI) / 180
+  }
+
+  const slots: FieldSlot[] = []
+  let cursor = 0
+  const take = () => cards[order[cursor++]!]!
+
+  const placeRing = (count: number, row: number, sharedMeridians: boolean) => {
+    if (count <= 0) return
+    const lat = latAt(row)
+    const aligned = sharedMeridians && count === cols
+    for (let i = 0; i < count; i += 1) {
+      const card = take()
+      // Full middle rows snap to meridians; polar / short rings space evenly.
+      const lon = aligned
+        ? (i / cols) * Math.PI * 2
+        : ((i + 0.5) / count) * Math.PI * 2
+      slots.push({ id: card.id, ...slotDirection(lat, lon, rand) })
+    }
+  }
+
+  if (usePoles) {
+    placeRing(topCount, 0, false)
+    for (let m = 0; m < middleRows; m += 1) {
+      const rowCards = Math.min(cols, middleCount - m * cols)
+      if (rowCards <= 0) break
+      placeRing(rowCards, m + 1, true)
+    }
+    placeRing(bottomCount, totalRows - 1, false)
+  } else {
+    for (let r = 0; r < totalRows; r += 1) {
+      const rowCards = Math.min(cols, n - slots.length)
+      if (rowCards <= 0) break
+      placeRing(rowCards, r, rowCards === cols)
+    }
+  }
+
+  // Safety — any stragglers from count math land on the equator, evenly spaced.
+  if (cursor < n) {
+    const rest = n - cursor
+    const lat = 0
+    for (let i = 0; i < rest; i += 1) {
+      const card = take()
+      const lon = ((i + 0.5) / rest) * Math.PI * 2
+      slots.push({ id: card.id, ...slotDirection(lat, lon, rand) })
+    }
+  }
+
   return slots
 }
 

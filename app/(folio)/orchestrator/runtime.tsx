@@ -29,6 +29,7 @@ import {
   fieldCameraHome,
   fieldMetrics,
   fieldCueFilter,
+  fieldNarrowViewport,
   fieldPoses,
   fieldRotatePoint,
   fieldViewCues,
@@ -51,8 +52,6 @@ import type {
 const FIELD_LOGO_PATH = '/assets/LogoSpin2026.json'
 const FIELD_LOGO_PAUSE_MS = 120
 const FIELD_CAM_MIX = 0.22
-/** Skip CSS filter atmosphere under this width (Safari GPU). */
-const FIELD_LITE_MAX_WIDTH = 768
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -211,7 +210,9 @@ export function Orchestrator() {
     const actors = new Map<string, ActorNode>()
     const rotations = new Map<string, number>()
     const state: PileLayoutState = { hoverPile: null }
-    let fieldSlots: FieldSlot[] = buildFieldSlots(fieldCards)
+    let fieldSlots: FieldSlot[] = buildFieldSlots(fieldCards, {
+      narrow: fieldNarrowViewport(),
+    })
     let fieldCamera: FieldCamera = fieldCameraHome()
     let mode: FolioMode = 'piles'
     let lifecycle: StageLifecycleState = {
@@ -461,10 +462,17 @@ export function Orchestrator() {
       fieldWorld.style.transform = `rotateX(${fieldCamera.pitch}deg) rotateY(${fieldCamera.yaw}deg)`
     }
 
+    function refreshFieldSlots() {
+      fieldSlots = buildFieldSlots(fieldCards, {
+        narrow: fieldNarrowViewport(window.innerWidth),
+      })
+    }
+
     function mountFieldActors() {
       fieldWorld.style.display = 'block'
       fieldWorld.style.pointerEvents = 'auto'
       for (const actor of actors.values()) {
+        actor.el.style.display = ''
         if (actor.el.parentElement !== fieldWorld) fieldWorld.append(actor.el)
       }
     }
@@ -482,6 +490,7 @@ export function Orchestrator() {
       fieldMark.classList.remove('is-in')
       fieldIntroLocked = false
       for (const actor of actors.values()) {
+        actor.el.style.display = ''
         if (actor.el.parentElement !== stage) stage.append(actor.el)
       }
     }
@@ -514,10 +523,6 @@ export function Orchestrator() {
       return centers
     }
 
-    function fieldLiteMode() {
-      return window.innerWidth <= FIELD_LITE_MAX_WIDTH
-    }
-
     /** Same as piles: poster until focused, one live video max. */
     function dehydrateFieldCard(id: string | null) {
       if (!id) return
@@ -537,16 +542,14 @@ export function Orchestrator() {
      */
     function paintFieldView(live = false) {
       if (mode !== 'field') return
-      const lite = fieldLiteMode()
       const metrics = fieldViewMetrics()
       const cues = fieldViewCues(
         fieldSlots,
         fieldCamera,
         metrics,
         fieldHoverId,
-        lite ? null : fieldHeadlineOcclusion(),
-        lite ? undefined : fieldScreenCenters(),
-        lite,
+        fieldHeadlineOcclusion(),
+        fieldScreenCenters(),
       )
       for (const [id, cue] of cues) {
         const actor = actors.get(id)
@@ -588,16 +591,14 @@ export function Orchestrator() {
       if (mode !== 'field') return
       syncFieldWorld()
       if (!fieldIntroLocked) syncFieldLogoSpin()
-      const lite = fieldLiteMode()
       const metrics = fieldViewMetrics()
       const poses = fieldPoses(
         fieldSlots,
         fieldCamera,
         metrics,
         fieldHoverId,
-        lite ? null : fieldHeadlineOcclusion(),
-        lite ? undefined : fieldScreenCenters(),
-        lite,
+        fieldHeadlineOcclusion(),
+        fieldScreenCenters(),
       )
       presenter.setTargets(poses, {
         snap,
@@ -994,6 +995,7 @@ export function Orchestrator() {
           fieldVeil.style.transition = 'none'
           fieldVeil.classList.add('is-on')
         }
+        refreshFieldSlots()
         attachStageField()
         if (from !== 'field') {
           fieldCamera = fieldCameraHome()
@@ -1201,16 +1203,27 @@ export function Orchestrator() {
       if (document.body.dataset.folioCarouselSource === 'pile') closePileView()
     }
     const onResize = () => {
-      if (mode === 'field') paintField(true)
-      else if (mode === 'about') paintAbout(true)
+      if (mode === 'field') {
+        refreshFieldSlots()
+        // Re-clamp pitch if we crossed the narrow breakpoint.
+        fieldCamera = {
+          ...fieldCamera,
+          pitch: clampFieldPitch(fieldCamera.pitch),
+        }
+        fieldCamTarget = {
+          ...fieldCamTarget,
+          pitch: clampFieldPitch(fieldCamTarget.pitch),
+        }
+        paintField(true)
+      } else if (mode === 'about') paintAbout(true)
       else paint()
     }
 
     const onFieldWheel = (event: WheelEvent) => {
       if (mode !== 'field' || fieldIntroLocked) return
       event.preventDefault()
-      // Wheel pans the orb: horizontal → yaw, vertical → pitch.
-      nudgeFieldCam(event.deltaX * 0.12, -event.deltaY * 0.12)
+      // Wheel pans the orb (inverted to match grab direction).
+      nudgeFieldCam(-event.deltaX * 0.12, event.deltaY * 0.12)
     }
     const onFieldPointerDown = (event: PointerEvent) => {
       if (mode !== 'field' || fieldIntroLocked || event.button > 0) return
@@ -1243,10 +1256,10 @@ export function Orchestrator() {
           }
         }
         if (!fieldDrag.moved) return
-        // Drag pulls the world with the pointer (grab affordance).
+        // Drag turns the camera (grab the orb / look around).
         fieldCamTarget = {
-          yaw: fieldDrag.yaw + dx * 0.22,
-          pitch: clampFieldPitch(fieldDrag.pitch - dy * 0.18),
+          yaw: fieldDrag.yaw - dx * 0.22,
+          pitch: clampFieldPitch(fieldDrag.pitch + dy * 0.18),
         }
         fieldCamera = { ...fieldCamTarget }
         spinFieldWorld()
