@@ -57,7 +57,7 @@ export function applyCardPoster(
   card.style.position = card.style.position || 'absolute'
 }
 
-export type CardSurface = 'pile' | 'field' | 'orbit' | 'carousel'
+export type CardSurface = 'pile' | 'orb' | 'orbit' | 'carousel'
 
 export type CardSurfaceMetrics = {
   size: number
@@ -100,7 +100,7 @@ export function applyCardSurface(
     return
   }
 
-  if (surface === 'field') {
+  if (surface === 'orb') {
     card.style.borderRadius = `${ORCH.radius}px`
     card.style.pointerEvents = 'auto'
     card.style.cursor = 'pointer'

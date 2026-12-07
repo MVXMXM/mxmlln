@@ -24,18 +24,18 @@ import { closePileCarousel, openPileCarousel } from './formations'
 import { cardAspect, primeCardAspects } from './aspect'
 import { ABOUT_CARD_IDS, aboutPoses } from './layouts/about'
 import {
-  buildFieldSlots,
-  clampFieldPitch,
-  fieldCameraHome,
-  fieldMetrics,
-  fieldCueFilter,
-  fieldNarrowViewport,
-  fieldPoses,
-  fieldRotatePoint,
-  fieldViewCues,
-  type FieldCamera,
-  type FieldSlot,
-} from './layouts/field'
+  buildOrbSlots,
+  clampOrbPitch,
+  orbCameraHome,
+  orbMetrics,
+  orbCueFilter,
+  orbNarrowViewport,
+  orbPoses,
+  orbRotatePoint,
+  orbViewCues,
+  type OrbCamera,
+  type OrbSlot,
+} from './layouts/orb'
 import { cardsInPile, PILES, pilesPoses, type PileOrigin } from './layouts/piles'
 import { ORCH } from './metrics'
 import { createPresenter, type ActorNode } from './presenter'
@@ -49,15 +49,15 @@ import type {
   TransitionContract,
 } from './types'
 
-const FIELD_LOGO_PATH = '/assets/LogoSpin2026.json'
-const FIELD_LOGO_PAUSE_MS = 120
-const FIELD_CAM_MIX = 0.22
+const ORB_LOGO_PATH = '/assets/LogoSpin2026.json'
+const ORB_LOGO_PAUSE_MS = 120
+const ORB_CAM_MIX = 0.22
 /** Deg/frame at 60fps — ~1.2°/s turntable drift when idle. */
-const FIELD_IDLE_SPIN = 0.02
+const ORB_IDLE_SPIN = 0.02
 /** Per-frame mix toward aim frame (was 0.32; /1.5 for slower face turns). */
-const FIELD_LOGO_AIM_MIX = 0.213
+const ORB_LOGO_AIM_MIX = 0.213
 /** Wait before facing the user again — bridges gaps between nearby cards. */
-const FIELD_LOGO_RETURN_DELAY_MS = 280
+const ORB_LOGO_RETURN_DELAY_MS = 280
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -211,15 +211,15 @@ export function Orchestrator() {
 
     const cards = folioPileCards()
     const pileIds = new Set(cards.map((card) => card.id))
-    const fieldCards = FOLIO_CARDS
-    const byId = new Map(fieldCards.map((card) => [card.id, card]))
+    const orbCards = FOLIO_CARDS
+    const byId = new Map(orbCards.map((card) => [card.id, card]))
     const actors = new Map<string, ActorNode>()
     const rotations = new Map<string, number>()
     const state: PileLayoutState = { hoverPile: null }
-    let fieldSlots: FieldSlot[] = buildFieldSlots(fieldCards, {
-      narrow: fieldNarrowViewport(),
+    let orbSlots: OrbSlot[] = buildOrbSlots(orbCards, {
+      narrow: orbNarrowViewport(),
     })
-    let fieldCamera: FieldCamera = fieldCameraHome()
+    let orbCamera: OrbCamera = orbCameraHome()
     let mode: FolioMode = 'piles'
     let lifecycle: StageLifecycleState = {
       mode: 'piles',
@@ -229,7 +229,7 @@ export function Orchestrator() {
     const presenter = createPresenter(actors)
     const pileEls = new Map<FolioPileName, HTMLElement>()
     const hitEls = new Map<FolioPileName, HTMLElement>()
-    let fieldDrag: {
+    let orbDrag: {
       x: number
       y: number
       yaw: number
@@ -238,14 +238,14 @@ export function Orchestrator() {
       pointerId: number
       card: FolioCard | null
     } | null = null
-    let fieldRaf = 0
-    let fieldIdleRaf = 0
-    let fieldCamTarget: FieldCamera = { ...fieldCamera }
-    let fieldHoverId: string | null = null
-    let fieldEntranceTimer = 0
-    let fieldIntroLocked = false
+    let orbRaf = 0
+    let orbIdleRaf = 0
+    let orbCamTarget: OrbCamera = { ...orbCamera }
+    let orbHoverId: string | null = null
+    let orbEntranceTimer = 0
+    let orbIntroLocked = false
     /** True while park→entrance grow is running (cards no longer held at scale 0). */
-    let fieldEntrancePlaying = false
+    let orbEntrancePlaying = false
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -265,9 +265,9 @@ export function Orchestrator() {
       overflow: 'visible',
     })
 
-    const fieldWorld = document.createElement('div')
-    fieldWorld.className = 'folio-field-world'
-    Object.assign(fieldWorld.style, {
+    const orbWorld = document.createElement('div')
+    orbWorld.className = 'folio-orb-world'
+    Object.assign(orbWorld.style, {
       position: 'absolute',
       left: '50%',
       top: '50%',
@@ -277,10 +277,10 @@ export function Orchestrator() {
       pointerEvents: 'none',
       display: 'none',
     })
-    const fieldVeil = document.createElement('div')
-    fieldVeil.className = 'folio-field-veil'
-    fieldVeil.setAttribute('aria-hidden', 'true')
-    stage.append(fieldWorld)
+    const orbVeil = document.createElement('div')
+    orbVeil.className = 'folio-orb-veil'
+    orbVeil.setAttribute('aria-hidden', 'true')
+    stage.append(orbWorld)
 
     const content = document.createElement('div')
     content.className = 'ContentContainer'
@@ -324,138 +324,138 @@ export function Orchestrator() {
     </div>`
     title.innerHTML = titleMarkup
 
-    const fieldHeadline = document.createElement('div')
-    fieldHeadline.className = 'folio-field-headline'
-    fieldHeadline.setAttribute('aria-hidden', 'true')
-    const fieldMark = document.createElement('div')
-    fieldMark.className = 'folio-field-mark'
-    fieldHeadline.append(fieldMark)
+    const orbHeadline = document.createElement('div')
+    orbHeadline.className = 'folio-orb-headline'
+    orbHeadline.setAttribute('aria-hidden', 'true')
+    const orbMark = document.createElement('div')
+    orbMark.className = 'folio-orb-mark'
+    orbHeadline.append(orbMark)
 
-    const fieldLogoAnim = lottie.loadAnimation({
-      container: fieldMark,
-      path: FIELD_LOGO_PATH,
+    const orbLogoAnim = lottie.loadAnimation({
+      container: orbMark,
+      path: ORB_LOGO_PATH,
       renderer: 'svg',
       loop: true,
       autoplay: false,
     })
-    fieldLogoAnim.addEventListener('DOMLoaded', () => {
-      fieldLogoAnim.goToAndStop(0, true)
+    orbLogoAnim.addEventListener('DOMLoaded', () => {
+      orbLogoAnim.goToAndStop(0, true)
     })
-    let fieldLogoStop: ReturnType<typeof setTimeout> | null = null
-    let fieldLogoReturnTimer: ReturnType<typeof setTimeout> | null = null
-    let fieldLogoAimRaf = 0
-    let fieldLogoAimTarget: number | null = null
-    let fieldLogoYaw = fieldCamera.yaw
-    let fieldLogoPitch = fieldCamera.pitch
+    let orbLogoStop: ReturnType<typeof setTimeout> | null = null
+    let orbLogoReturnTimer: ReturnType<typeof setTimeout> | null = null
+    let orbLogoAimRaf = 0
+    let orbLogoAimTarget: number | null = null
+    let orbLogoYaw = orbCamera.yaw
+    let orbLogoPitch = orbCamera.pitch
 
-    function stopFieldLogoAim() {
-      if (fieldLogoAimRaf) cancelAnimationFrame(fieldLogoAimRaf)
-      fieldLogoAimRaf = 0
-      fieldLogoAimTarget = null
-      if (fieldLogoReturnTimer) {
-        clearTimeout(fieldLogoReturnTimer)
-        fieldLogoReturnTimer = null
+    function stopOrbLogoAim() {
+      if (orbLogoAimRaf) cancelAnimationFrame(orbLogoAimRaf)
+      orbLogoAimRaf = 0
+      orbLogoAimTarget = null
+      if (orbLogoReturnTimer) {
+        clearTimeout(orbLogoReturnTimer)
+        orbLogoReturnTimer = null
       }
     }
 
-    function tickFieldLogoAim() {
-      fieldLogoAimRaf = 0
-      if (fieldLogoAimTarget == null) return
-      const frames = Math.max(fieldLogoAnim.totalFrames || 30, 1)
-      const cur = fieldLogoAnim.currentFrame
-      let delta = fieldLogoAimTarget - cur
+    function tickOrbLogoAim() {
+      orbLogoAimRaf = 0
+      if (orbLogoAimTarget == null) return
+      const frames = Math.max(orbLogoAnim.totalFrames || 30, 1)
+      const cur = orbLogoAnim.currentFrame
+      let delta = orbLogoAimTarget - cur
       if (delta > frames / 2) delta -= frames
       if (delta < -frames / 2) delta += frames
       if (Math.abs(delta) < 0.35) {
-        fieldLogoAnim.goToAndStop(fieldLogoAimTarget, true)
-        fieldLogoAimTarget = null
+        orbLogoAnim.goToAndStop(orbLogoAimTarget, true)
+        orbLogoAimTarget = null
         return
       }
       // Cap step so large retargets ease in instead of leaping.
-      const step = Math.max(-2.2, Math.min(2.2, delta * FIELD_LOGO_AIM_MIX))
+      const step = Math.max(-2.2, Math.min(2.2, delta * ORB_LOGO_AIM_MIX))
       let next = cur + step
       if (next < 0) next += frames
       if (next >= frames) next -= frames
-      fieldLogoAnim.goToAndStop(next, true)
-      fieldLogoAimRaf = requestAnimationFrame(tickFieldLogoAim)
+      orbLogoAnim.goToAndStop(next, true)
+      orbLogoAimRaf = requestAnimationFrame(tickOrbLogoAim)
     }
 
     /** Retarget without canceling the RAF — interruptions keep current velocity. */
-    function startFieldLogoAim(target: number) {
-      fieldLogoAimTarget = target
-      if (!fieldLogoAimRaf) fieldLogoAimRaf = requestAnimationFrame(tickFieldLogoAim)
+    function startOrbLogoAim(target: number) {
+      orbLogoAimTarget = target
+      if (!orbLogoAimRaf) orbLogoAimRaf = requestAnimationFrame(tickOrbLogoAim)
     }
 
-    function cancelFieldLogoReturn() {
-      if (!fieldLogoReturnTimer) return
-      clearTimeout(fieldLogoReturnTimer)
-      fieldLogoReturnTimer = null
+    function cancelOrbLogoReturn() {
+      if (!orbLogoReturnTimer) return
+      clearTimeout(orbLogoReturnTimer)
+      orbLogoReturnTimer = null
     }
 
     /** Same delay/ease as hover-off — face user after orb interaction settles. */
-    function scheduleFieldLogoReturn() {
-      cancelFieldLogoReturn()
-      if (fieldHoverId || fieldIntroLocked || fieldDrag) return
-      fieldLogoReturnTimer = setTimeout(() => {
-        fieldLogoReturnTimer = null
-        if (fieldHoverId || fieldDrag || fieldIntroLocked) return
-        if (fieldLogoStop) {
-          clearTimeout(fieldLogoStop)
-          fieldLogoStop = null
+    function scheduleOrbLogoReturn() {
+      cancelOrbLogoReturn()
+      if (orbHoverId || orbIntroLocked || orbDrag) return
+      orbLogoReturnTimer = setTimeout(() => {
+        orbLogoReturnTimer = null
+        if (orbHoverId || orbDrag || orbIntroLocked) return
+        if (orbLogoStop) {
+          clearTimeout(orbLogoStop)
+          orbLogoStop = null
         }
-        fieldLogoAnim.pause()
-        startFieldLogoAim(0)
-      }, FIELD_LOGO_RETURN_DELAY_MS)
+        orbLogoAnim.pause()
+        startOrbLogoAim(0)
+      }, ORB_LOGO_RETURN_DELAY_MS)
     }
 
     /** Scrub LogoSpin so the face aims at the card (frame 0 = toward camera). */
-    function aimFieldLogoAtCard(cardId: string | null) {
-      cancelFieldLogoReturn()
-      if (fieldLogoStop) {
-        clearTimeout(fieldLogoStop)
-        fieldLogoStop = null
+    function aimOrbLogoAtCard(cardId: string | null) {
+      cancelOrbLogoReturn()
+      if (orbLogoStop) {
+        clearTimeout(orbLogoStop)
+        orbLogoStop = null
       }
-      fieldLogoAnim.pause()
+      orbLogoAnim.pause()
       if (!cardId) {
-        scheduleFieldLogoReturn()
+        scheduleOrbLogoReturn()
         return
       }
-      const frames = Math.max(fieldLogoAnim.totalFrames || 30, 1)
+      const frames = Math.max(orbLogoAnim.totalFrames || 30, 1)
       let target = 0
-      const slot = fieldSlots.find((entry) => entry.id === cardId)
+      const slot = orbSlots.find((entry) => entry.id === cardId)
       if (slot) {
-        const { radius } = fieldViewMetrics()
-        const world = fieldRotatePoint(
+        const { radius } = orbViewMetrics()
+        const world = orbRotatePoint(
           slot.ux * radius,
           slot.uy * radius,
           slot.uz * radius,
-          fieldCamera,
+          orbCamera,
         )
         // +Z toward camera; frame 0 faces +Z. Behind-pocket cards (low z) → ~½ turn.
         const angleDeg = (Math.atan2(world.x, world.z) * 180) / Math.PI
         target = (((-angleDeg / 360) * frames) % frames + frames) % frames
       }
-      startFieldLogoAim(target)
+      startOrbLogoAim(target)
     }
 
-    function syncFieldLogoSpin() {
-      if (fieldHoverId || fieldLogoAimTarget != null) return
-      const dyaw = fieldCamera.yaw - fieldLogoYaw
-      const dpitch = fieldCamera.pitch - fieldLogoPitch
-      fieldLogoYaw = fieldCamera.yaw
-      fieldLogoPitch = fieldCamera.pitch
+    function syncOrbLogoSpin() {
+      if (orbHoverId || orbLogoAimTarget != null) return
+      const dyaw = orbCamera.yaw - orbLogoYaw
+      const dpitch = orbCamera.pitch - orbLogoPitch
+      orbLogoYaw = orbCamera.yaw
+      orbLogoPitch = orbCamera.pitch
       const mag = Math.abs(dyaw) + Math.abs(dpitch)
       if (mag < 0.02) return
-      cancelFieldLogoReturn()
+      cancelOrbLogoReturn()
       // Invert vs camera delta so spin matches grab/scroll direction.
       const raw = (Math.abs(dyaw) >= Math.abs(dpitch) ? dyaw : -dpitch) >= 0 ? 1 : -1
-      fieldLogoAnim.setDirection(-raw as 1 | -1)
-      fieldLogoAnim.play()
-      if (fieldLogoStop) clearTimeout(fieldLogoStop)
-      fieldLogoStop = setTimeout(() => {
-        fieldLogoAnim.pause()
-        fieldLogoStop = null
-      }, FIELD_LOGO_PAUSE_MS)
+      orbLogoAnim.setDirection(-raw as 1 | -1)
+      orbLogoAnim.play()
+      if (orbLogoStop) clearTimeout(orbLogoStop)
+      orbLogoStop = setTimeout(() => {
+        orbLogoAnim.pause()
+        orbLogoStop = null
+      }, ORB_LOGO_PAUSE_MS)
     }
 
     const chrome = document.createElement('div')
@@ -491,8 +491,8 @@ export function Orchestrator() {
       return next
     }
 
-    function fieldViewMetrics() {
-      const { radius, base } = fieldMetrics(window.innerWidth, window.innerHeight)
+    function orbViewMetrics() {
+      const { radius, base } = orbMetrics(window.innerWidth, window.innerHeight)
       return {
         width: window.innerWidth,
         height: window.innerHeight,
@@ -501,49 +501,49 @@ export function Orchestrator() {
       }
     }
 
-    function syncFieldWorld() {
+    function syncOrbWorld() {
       const perspective = Math.max(640, Math.min(window.innerWidth, window.innerHeight) * 1.15)
       stage.style.perspective = `${perspective}px`
       stage.style.perspectiveOrigin = '50% 50%'
-      fieldWorld.style.transform = `rotateX(${fieldCamera.pitch}deg) rotateY(${fieldCamera.yaw}deg)`
+      orbWorld.style.transform = `rotateX(${orbCamera.pitch}deg) rotateY(${orbCamera.yaw}deg)`
     }
 
-    function refreshFieldSlots() {
-      fieldSlots = buildFieldSlots(fieldCards, {
-        narrow: fieldNarrowViewport(window.innerWidth),
+    function refreshOrbSlots() {
+      orbSlots = buildOrbSlots(orbCards, {
+        narrow: orbNarrowViewport(window.innerWidth),
       })
     }
 
-    function mountFieldActors() {
-      fieldWorld.style.display = 'block'
-      fieldWorld.style.pointerEvents = 'auto'
+    function mountOrbActors() {
+      orbWorld.style.display = 'block'
+      orbWorld.style.pointerEvents = 'auto'
       for (const actor of actors.values()) {
         actor.el.style.display = ''
-        if (actor.el.parentElement !== fieldWorld) fieldWorld.append(actor.el)
+        if (actor.el.parentElement !== orbWorld) orbWorld.append(actor.el)
       }
     }
 
-    function unmountFieldActors() {
-      fieldWorld.style.display = 'none'
-      fieldWorld.style.pointerEvents = 'none'
-      fieldWorld.style.transform = ''
-      fieldVeil.classList.remove('is-on')
-      fieldVeil.style.transition = ''
-      fieldVeil.style.opacity = ''
-      fieldVeil.style.display = ''
+    function unmountOrbActors() {
+      orbWorld.style.display = 'none'
+      orbWorld.style.pointerEvents = 'none'
+      orbWorld.style.transform = ''
+      orbVeil.classList.remove('is-on')
+      orbVeil.style.transition = ''
+      orbVeil.style.opacity = ''
+      orbVeil.style.display = ''
       stage.style.perspective = ''
       stage.style.perspectiveOrigin = ''
-      fieldMark.classList.remove('is-in')
-      fieldIntroLocked = false
-      fieldEntrancePlaying = false
+      orbMark.classList.remove('is-in')
+      orbIntroLocked = false
+      orbEntrancePlaying = false
       for (const actor of actors.values()) {
         actor.el.style.display = ''
         if (actor.el.parentElement !== stage) stage.append(actor.el)
       }
     }
 
-    function fieldHeadlineOcclusion() {
-      const rect = fieldMark.getBoundingClientRect()
+    function orbHeadlineOcclusion() {
+      const rect = orbMark.getBoundingClientRect()
       if (rect.width < 8 || rect.height < 8) return null
       const pad = 18
       return {
@@ -555,9 +555,9 @@ export function Orchestrator() {
     }
 
     /** Real painted centers — math projection drifts for pitched polar cards. */
-    function fieldScreenCenters() {
+    function orbScreenCenters() {
       const centers = new Map<string, { sx: number; sy: number }>()
-      for (const slot of fieldSlots) {
+      for (const slot of orbSlots) {
         const el = actors.get(slot.id)?.el
         if (!el) continue
         const rect = el.getBoundingClientRect()
@@ -571,13 +571,13 @@ export function Orchestrator() {
     }
 
     /** Same as piles: poster until focused, one live video max. */
-    function dehydrateFieldCard(id: string | null) {
+    function dehydrateOrbCard(id: string | null) {
       if (!id) return
       const el = actors.get(id)?.el
       if (el?.dataset.videoSrc) unmountCardVideo(el)
     }
 
-    function hydrateFieldCard(id: string | null) {
+    function hydrateOrbCard(id: string | null) {
       if (!id) return
       const el = actors.get(id)?.el
       if (el?.dataset.videoSrc) mountCardVideo(el)
@@ -587,23 +587,23 @@ export function Orchestrator() {
      * Camera-dependent cues. `live` updates opacity/blur/z during spin;
      * at rest, presenter owns fade via geometry poses — only sync Prefer shadow.
      */
-    function paintFieldView(live = false) {
-      if (mode !== 'field') return
-      const metrics = fieldViewMetrics()
-      const cues = fieldViewCues(
-        fieldSlots,
-        fieldCamera,
+    function paintOrbView(live = false) {
+      if (mode !== 'orb') return
+      const metrics = orbViewMetrics()
+      const cues = orbViewCues(
+        orbSlots,
+        orbCamera,
         metrics,
-        fieldHoverId,
-        fieldHeadlineOcclusion(),
-        fieldScreenCenters(),
+        orbHoverId,
+        orbHeadlineOcclusion(),
+        orbScreenCenters(),
       )
       for (const [id, cue] of cues) {
         const actor = actors.get(id)
         if (!actor) continue
         const { el } = actor
         const nextShadow = cue.showShadow ? CARD_SHADOW : 'none'
-        const nextFilter = fieldCueFilter(
+        const nextFilter = orbCueFilter(
           cue.blur,
           cue.saturate,
           cue.brightness,
@@ -633,20 +633,20 @@ export function Orchestrator() {
       }
     }
 
-    function fieldLayoutPoses() {
-      return fieldPoses(
-        fieldSlots,
-        fieldCamera,
-        fieldViewMetrics(),
-        fieldHoverId,
-        fieldHeadlineOcclusion(),
-        fieldScreenCenters(),
+    function orbLayoutPoses() {
+      return orbPoses(
+        orbSlots,
+        orbCamera,
+        orbViewMetrics(),
+        orbHoverId,
+        orbHeadlineOcclusion(),
+        orbScreenCenters(),
       )
     }
 
     /** Park holds cards at 0 until entrance grows them in. */
-    function seedFieldIntroPoses(poses: Map<string, Pose>) {
-      if (!fieldIntroLocked || fieldEntrancePlaying) return poses
+    function seedOrbIntroPoses(poses: Map<string, Pose>) {
+      if (!orbIntroLocked || orbEntrancePlaying) return poses
       const seeded = new Map<string, Pose>()
       for (const [id, pose] of poses) {
         seeded.set(id, { ...pose, scale: 0, opacity: 0 })
@@ -655,11 +655,11 @@ export function Orchestrator() {
     }
 
     /** Local sphere layout via presenter — enter / resize / hover / settle. */
-    function paintFieldGeometry(snap = false) {
-      if (mode !== 'field') return
-      syncFieldWorld()
-      if (!fieldIntroLocked) syncFieldLogoSpin()
-      const poses = seedFieldIntroPoses(fieldLayoutPoses())
+    function paintOrbGeometry(snap = false) {
+      if (mode !== 'orb') return
+      syncOrbWorld()
+      if (!orbIntroLocked) syncOrbLogoSpin()
+      const poses = seedOrbIntroPoses(orbLayoutPoses())
       presenter.setTargets(poses, {
         snap,
         lerp: !snap,
@@ -669,103 +669,103 @@ export function Orchestrator() {
       })
     }
 
-    function paintField(snap = false) {
-      if (mode !== 'field') return
-      paintFieldGeometry(snap)
-      paintFieldView(false)
-      if (fieldHoverId) {
-        const hoverEl = actors.get(fieldHoverId)?.el
+    function paintOrb(snap = false) {
+      if (mode !== 'orb') return
+      paintOrbGeometry(snap)
+      paintOrbView(false)
+      if (orbHoverId) {
+        const hoverEl = actors.get(orbHoverId)?.el
         if (hoverEl) focusGradeFront(hoverEl, { followOnly: true })
       }
     }
 
     /** Spin/pan: rotate the world; refresh fog/z/shadow without rewriting poses. */
-    function spinFieldWorld(opts?: { syncLogo?: boolean }) {
+    function spinOrbWorld(opts?: { syncLogo?: boolean }) {
       presenter.stop(true)
-      syncFieldWorld()
-      if ((opts?.syncLogo ?? true) && !fieldIntroLocked) syncFieldLogoSpin()
-      paintFieldView(true)
+      syncOrbWorld()
+      if ((opts?.syncLogo ?? true) && !orbIntroLocked) syncOrbLogoSpin()
+      paintOrbView(true)
     }
 
-    function stopFieldIdle() {
-      if (fieldIdleRaf) cancelAnimationFrame(fieldIdleRaf)
-      fieldIdleRaf = 0
+    function stopOrbIdle() {
+      if (orbIdleRaf) cancelAnimationFrame(orbIdleRaf)
+      orbIdleRaf = 0
     }
 
-    function tickFieldIdle() {
-      fieldIdleRaf = 0
-      if (mode !== 'field') return
-      fieldIdleRaf = requestAnimationFrame(tickFieldIdle)
+    function tickOrbIdle() {
+      orbIdleRaf = 0
+      if (mode !== 'orb') return
+      orbIdleRaf = requestAnimationFrame(tickOrbIdle)
       // Pause while user mix/drag/hover owns the cam — idle must not wipe
-      // fieldLogoYaw ahead of syncFieldLogoSpin.
-      if (fieldIntroLocked || fieldDrag || fieldHoverId || fieldRaf) return
+      // orbLogoYaw ahead of syncOrbLogoSpin.
+      if (orbIntroLocked || orbDrag || orbHoverId || orbRaf) return
       // Advance target + live cam together so wheel-mix deltas stay intact.
-      fieldCamTarget = {
-        yaw: fieldCamTarget.yaw + FIELD_IDLE_SPIN,
-        pitch: fieldCamTarget.pitch,
+      orbCamTarget = {
+        yaw: orbCamTarget.yaw + ORB_IDLE_SPIN,
+        pitch: orbCamTarget.pitch,
       }
-      fieldCamera = {
-        yaw: fieldCamera.yaw + FIELD_IDLE_SPIN,
-        pitch: fieldCamera.pitch,
+      orbCamera = {
+        yaw: orbCamera.yaw + ORB_IDLE_SPIN,
+        pitch: orbCamera.pitch,
       }
       // Orb only — LogoSpin stays put (too coarse for this rate), but absorb
-      // yaw so the next user pan still drives syncFieldLogoSpin correctly.
-      fieldLogoYaw = fieldCamera.yaw
-      fieldLogoPitch = fieldCamera.pitch
-      spinFieldWorld({ syncLogo: false })
+      // yaw so the next user pan still drives syncOrbLogoSpin correctly.
+      orbLogoYaw = orbCamera.yaw
+      orbLogoPitch = orbCamera.pitch
+      spinOrbWorld({ syncLogo: false })
     }
 
-    function ensureFieldIdle() {
-      if (mode !== 'field' || fieldIdleRaf) return
-      fieldIdleRaf = requestAnimationFrame(tickFieldIdle)
+    function ensureOrbIdle() {
+      if (mode !== 'orb' || orbIdleRaf) return
+      orbIdleRaf = requestAnimationFrame(tickOrbIdle)
     }
 
-    function setFieldIntroLock(locked: boolean) {
-      fieldIntroLocked = locked
-      if (mode === 'field') {
+    function setOrbIntroLock(locked: boolean) {
+      orbIntroLocked = locked
+      if (mode === 'orb') {
         stage.style.pointerEvents = locked ? 'none' : 'auto'
         stage.style.cursor = locked ? 'default' : 'grab'
-        if (!locked) ensureFieldIdle()
+        if (!locked) ensureOrbIdle()
       }
     }
 
-    function parkFieldIntro() {
+    function parkOrbIntro() {
       if (document.body.classList.contains('folio-in')) return
-      if (fieldEntranceTimer) {
-        window.clearTimeout(fieldEntranceTimer)
-        fieldEntranceTimer = 0
+      if (orbEntranceTimer) {
+        window.clearTimeout(orbEntranceTimer)
+        orbEntranceTimer = 0
       }
-      fieldEntrancePlaying = false
-      fieldMark.classList.remove('is-in')
-      setFieldIntroLock(true)
+      orbEntrancePlaying = false
+      orbMark.classList.remove('is-in')
+      setOrbIntroLock(true)
       stage.style.visibility = 'visible'
       stage.style.transform = 'none'
-      fieldHeadline.style.visibility = 'visible'
-      fieldHeadline.style.transform = 'none'
+      orbHeadline.style.visibility = 'visible'
+      orbHeadline.style.transform = 'none'
       // Flat veil covers the stage; cards park at scale 0 for the grow-in.
-      fieldVeil.style.transition = 'none'
-      fieldVeil.classList.add('is-on')
-      fieldVeil.style.opacity = ''
-      paintField(true)
+      orbVeil.style.transition = 'none'
+      orbVeil.classList.add('is-on')
+      orbVeil.style.opacity = ''
+      paintOrb(true)
     }
 
-    function revealFieldMark() {
-      fieldMark.classList.add('is-in')
-      fieldLogoAnim.goToAndStop(0, true)
+    function revealOrbMark() {
+      orbMark.classList.add('is-in')
+      orbLogoAnim.goToAndStop(0, true)
     }
 
     /** Same-size face cut from WebIntro → LogoSpin (no resize). */
-    function handoffFieldMark(onCovered?: () => void | Promise<void>) {
+    function handoffOrbMark(onCovered?: () => void | Promise<void>) {
       return new Promise<void>((resolve) => {
-        fieldLogoAnim.goToAndStop(0, true)
+        orbLogoAnim.goToAndStop(0, true)
         // Instant cover — opacity fade would flash the veil between logos.
-        fieldMark.style.transition = 'none'
-        fieldMark.classList.add('is-in')
-        fieldMark.getBoundingClientRect()
+        orbMark.style.transition = 'none'
+        orbMark.classList.add('is-in')
+        orbMark.getBoundingClientRect()
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             void Promise.resolve(onCovered?.()).then(() => {
-              fieldMark.style.transition = ''
+              orbMark.style.transition = ''
               resolve()
             })
           })
@@ -773,111 +773,111 @@ export function Orchestrator() {
       })
     }
 
-    function playFieldEntrance(durationMs = 1100) {
-      if (fieldEntranceTimer) {
-        window.clearTimeout(fieldEntranceTimer)
-        fieldEntranceTimer = 0
+    function playOrbEntrance(durationMs = 1100) {
+      if (orbEntranceTimer) {
+        window.clearTimeout(orbEntranceTimer)
+        orbEntranceTimer = 0
       }
-      setFieldIntroLock(true)
-      fieldEntrancePlaying = true
+      setOrbIntroLock(true)
+      orbEntrancePlaying = true
       // Inline z beats `body:not(.folio-in) .gradeFront { z-index:660 }`.
       // Clearing to '' left the frost over the orb until folio-in — washed, then snap.
       const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
       if (gradeFront) gradeFront.style.zIndex = '2'
 
-      fieldVeil.style.transition = `opacity ${durationMs}ms ease`
-      fieldVeil.getBoundingClientRect()
-      fieldVeil.classList.remove('is-on')
-      fieldVeil.style.opacity = '0'
+      orbVeil.style.transition = `opacity ${durationMs}ms ease`
+      orbVeil.getBoundingClientRect()
+      orbVeil.classList.remove('is-on')
+      orbVeil.style.opacity = '0'
 
-      syncFieldWorld()
-      // externalFilter: grow lerp must not overwrite fieldCueFilter each frame
-      // (blur-only), or atmosphere only appears on the final paintField.
-      presenter.setTargets(fieldLayoutPoses(), {
+      syncOrbWorld()
+      // externalFilter: grow lerp must not overwrite orbCueFilter each frame
+      // (blur-only), or atmosphere only appears on the final paintOrb.
+      presenter.setTargets(orbLayoutPoses(), {
         snap: false,
         lerp: true,
         cssFade: false,
         externalFilter: true,
         mix: 0.1,
       })
-      paintFieldView(false)
+      paintOrbView(false)
 
-      fieldEntranceTimer = window.setTimeout(() => {
-        fieldEntranceTimer = 0
-        fieldVeil.style.transition = ''
-        fieldVeil.style.opacity = ''
-        fieldVeil.style.display = ''
-        setFieldIntroLock(false)
-        fieldEntrancePlaying = false
-        paintField(true)
+      orbEntranceTimer = window.setTimeout(() => {
+        orbEntranceTimer = 0
+        orbVeil.style.transition = ''
+        orbVeil.style.opacity = ''
+        orbVeil.style.display = ''
+        setOrbIntroLock(false)
+        orbEntrancePlaying = false
+        paintOrb(true)
       }, durationMs)
     }
 
-    function settleFieldIntro() {
-      if (fieldEntranceTimer) {
-        window.clearTimeout(fieldEntranceTimer)
-        fieldEntranceTimer = 0
+    function settleOrbIntro() {
+      if (orbEntranceTimer) {
+        window.clearTimeout(orbEntranceTimer)
+        orbEntranceTimer = 0
       }
-      fieldEntrancePlaying = false
-      fieldVeil.classList.remove('is-on')
-      fieldVeil.style.transition = ''
-      fieldVeil.style.opacity = ''
-      fieldVeil.style.display = ''
-      fieldMark.classList.add('is-in')
-      fieldLogoAnim.goToAndStop(0, true)
+      orbEntrancePlaying = false
+      orbVeil.classList.remove('is-on')
+      orbVeil.style.transition = ''
+      orbVeil.style.opacity = ''
+      orbVeil.style.display = ''
+      orbMark.classList.add('is-in')
+      orbLogoAnim.goToAndStop(0, true)
       stage.style.visibility = ''
       stage.style.transform = ''
-      fieldHeadline.style.visibility = ''
-      fieldHeadline.style.transform = ''
+      orbHeadline.style.visibility = ''
+      orbHeadline.style.transform = ''
       const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
       if (gradeFront) gradeFront.style.zIndex = '2'
-      setFieldIntroLock(false)
-      if (mode === 'field') paintField(true)
+      setOrbIntroLock(false)
+      if (mode === 'orb') paintOrb(true)
     }
 
-    function setFieldHover(next: string | null) {
-      if (next === fieldHoverId) return
-      dehydrateFieldCard(fieldHoverId)
-      fieldHoverId = next
-      hydrateFieldCard(next)
-      stage.style.cursor = fieldDrag ? 'grabbing' : next ? 'pointer' : 'grab'
+    function setOrbHover(next: string | null) {
+      if (next === orbHoverId) return
+      dehydrateOrbCard(orbHoverId)
+      orbHoverId = next
+      hydrateOrbCard(next)
+      stage.style.cursor = orbDrag ? 'grabbing' : next ? 'pointer' : 'grab'
       const hoverEl = next ? actors.get(next)?.el : null
       if (hoverEl) focusGradeFront(hoverEl)
       else resetGradeFront()
-      paintField(false)
-      if (!fieldIntroLocked) aimFieldLogoAtCard(next)
+      paintOrb(false)
+      if (!orbIntroLocked) aimOrbLogoAtCard(next)
     }
 
-    function tickFieldCam() {
-      fieldRaf = 0
-      if (mode !== 'field') return
-      const dyaw = fieldCamTarget.yaw - fieldCamera.yaw
-      const dpitch = fieldCamTarget.pitch - fieldCamera.pitch
+    function tickOrbCam() {
+      orbRaf = 0
+      if (mode !== 'orb') return
+      const dyaw = orbCamTarget.yaw - orbCamera.yaw
+      const dpitch = orbCamTarget.pitch - orbCamera.pitch
       if (Math.abs(dyaw) + Math.abs(dpitch) < 0.08) {
-        fieldCamera = { ...fieldCamTarget }
+        orbCamera = { ...orbCamTarget }
         // One pose refresh after motion settles (z-index / occlusion).
-        paintField(true)
-        scheduleFieldLogoReturn()
+        paintOrb(true)
+        scheduleOrbLogoReturn()
         return
       }
-      fieldCamera = {
-        yaw: fieldCamera.yaw + dyaw * FIELD_CAM_MIX,
-        pitch: fieldCamera.pitch + dpitch * FIELD_CAM_MIX,
+      orbCamera = {
+        yaw: orbCamera.yaw + dyaw * ORB_CAM_MIX,
+        pitch: orbCamera.pitch + dpitch * ORB_CAM_MIX,
       }
-      spinFieldWorld()
-      fieldRaf = requestAnimationFrame(tickFieldCam)
+      spinOrbWorld()
+      orbRaf = requestAnimationFrame(tickOrbCam)
     }
 
-    function nudgeFieldCam(dyaw: number, dpitch: number) {
-      cancelFieldLogoReturn()
-      fieldCamTarget = {
-        yaw: fieldCamTarget.yaw + dyaw,
-        pitch: clampFieldPitch(fieldCamTarget.pitch + dpitch),
+    function nudgeOrbCam(dyaw: number, dpitch: number) {
+      cancelOrbLogoReturn()
+      orbCamTarget = {
+        yaw: orbCamTarget.yaw + dyaw,
+        pitch: clampOrbPitch(orbCamTarget.pitch + dpitch),
       }
-      if (!fieldRaf) fieldRaf = requestAnimationFrame(tickFieldCam)
+      if (!orbRaf) orbRaf = requestAnimationFrame(tickOrbCam)
     }
 
-    function attachStageField() {
+    function attachStageOrb() {
       Object.assign(stage.style, {
         position: 'fixed',
         inset: '0',
@@ -888,13 +888,13 @@ export function Orchestrator() {
         transformStyle: 'preserve-3d',
       })
       if (stage.parentElement !== root) root.append(stage)
-      mountFieldActors()
-      document.documentElement.classList.add('folio-field-active')
+      mountOrbActors()
+      document.documentElement.classList.add('folio-orb-active')
       window.scrollTo(0, 0)
     }
 
     function attachStagePiles() {
-      unmountFieldActors()
+      unmountOrbActors()
       Object.assign(stage.style, {
         position: 'absolute',
         inset: '0',
@@ -905,14 +905,14 @@ export function Orchestrator() {
         transformStyle: '',
       })
       if (stage.parentElement !== workPane) workPane.append(stage)
-      document.documentElement.classList.remove('folio-field-active')
+      document.documentElement.classList.remove('folio-orb-active')
     }
 
     function paintAbout(snap = false) {
       if (mode !== 'about') return
       const poses = aboutPoses(
         stage,
-        fieldCards.map((card) => card.id),
+        orbCards.map((card) => card.id),
       )
       presenter.setTargets(poses, {
         snap,
@@ -930,7 +930,7 @@ export function Orchestrator() {
           el.style.aspectRatio = String(cardAspect(id))
         }
         paintAbout(false)
-      } else if (mode === 'field') paintField(true)
+      } else if (mode === 'orb') paintOrb(true)
       else if (mode === 'piles') paint(false)
     }
 
@@ -1039,8 +1039,8 @@ export function Orchestrator() {
       const activeIds =
         next === 'piles'
           ? cards.map((card) => card.id)
-          : next === 'field'
-            ? fieldCards.map((card) => card.id)
+          : next === 'orb'
+            ? orbCards.map((card) => card.id)
             : next === 'about'
               ? folioAboutCardIds()
               : lifecycle.activeIds
@@ -1056,34 +1056,34 @@ export function Orchestrator() {
       content.style.visibility = showPiles ? '' : 'hidden'
       aboutHost.style.display = showAbout ? 'block' : 'none'
       aboutHost.setAttribute('aria-hidden', showAbout ? 'false' : 'true')
-      fieldHeadline.setAttribute('aria-hidden', next === 'field' ? 'false' : 'true')
-      // Field captures pan on the stage; About/piles keep stage inert so chrome stays clickable.
-      stage.style.pointerEvents = next === 'field' ? 'auto' : 'none'
+      orbHeadline.setAttribute('aria-hidden', next === 'orb' ? 'false' : 'true')
+      // Orb captures pan on the stage; About/piles keep stage inert so chrome stays clickable.
+      stage.style.pointerEvents = next === 'orb' ? 'auto' : 'none'
 
-      if (from === 'field' && next !== 'field') {
-        fieldDrag = null
-        fieldHoverId = null
-        if (fieldRaf) {
-          cancelAnimationFrame(fieldRaf)
-          fieldRaf = 0
+      if (from === 'orb' && next !== 'orb') {
+        orbDrag = null
+        orbHoverId = null
+        if (orbRaf) {
+          cancelAnimationFrame(orbRaf)
+          orbRaf = 0
         }
-        stopFieldIdle()
-        if (fieldEntranceTimer) {
-          window.clearTimeout(fieldEntranceTimer)
-          fieldEntranceTimer = 0
+        stopOrbIdle()
+        if (orbEntranceTimer) {
+          window.clearTimeout(orbEntranceTimer)
+          orbEntranceTimer = 0
         }
-        fieldVeil.classList.remove('is-on')
-        fieldVeil.style.transition = ''
-        fieldVeil.style.opacity = ''
-        fieldVeil.style.display = ''
-        fieldIntroLocked = false
-        fieldEntrancePlaying = false
-        if (fieldLogoStop) {
-          clearTimeout(fieldLogoStop)
-          fieldLogoStop = null
+        orbVeil.classList.remove('is-on')
+        orbVeil.style.transition = ''
+        orbVeil.style.opacity = ''
+        orbVeil.style.display = ''
+        orbIntroLocked = false
+        orbEntrancePlaying = false
+        if (orbLogoStop) {
+          clearTimeout(orbLogoStop)
+          orbLogoStop = null
         }
-        stopFieldLogoAim()
-        fieldLogoAnim.pause()
+        stopOrbLogoAim()
+        orbLogoAnim.pause()
         dehydrateCards(
           [...actors.values()]
             .map((actor) => actor.el)
@@ -1091,51 +1091,51 @@ export function Orchestrator() {
         )
         stage.style.visibility = ''
         stage.style.transform = ''
-        fieldHeadline.style.visibility = ''
-        fieldHeadline.style.transform = ''
+        orbHeadline.style.visibility = ''
+        orbHeadline.style.transform = ''
         attachStagePiles()
       }
 
-      if (next === 'field') {
+      if (next === 'orb') {
         if (pileExitTimer) {
           window.clearTimeout(pileExitTimer)
           pileExitTimer = 0
         }
         state.hoverPile = null
-        fieldHoverId = null
+        orbHoverId = null
         applyHoverChrome(null, hitEls, pileEls)
         const awaitingIntro =
-          from !== 'field' && !document.body.classList.contains('folio-in')
+          from !== 'orb' && !document.body.classList.contains('folio-in')
         // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
         if (!awaitingIntro) resetGradeFront()
-        // Cover before folio-field-active reveals the stage (avoids a one-frame flash).
+        // Cover before folio-orb-active reveals the stage (avoids a one-frame flash).
         if (awaitingIntro) {
-          fieldVeil.style.transition = 'none'
-          fieldVeil.classList.add('is-on')
+          orbVeil.style.transition = 'none'
+          orbVeil.classList.add('is-on')
         }
-        refreshFieldSlots()
-        attachStageField()
-        if (from !== 'field') {
-          fieldCamera = fieldCameraHome()
-          fieldCamTarget = { ...fieldCamera }
-          fieldLogoYaw = fieldCamera.yaw
-          fieldLogoPitch = fieldCamera.pitch
+        refreshOrbSlots()
+        attachStageOrb()
+        if (from !== 'orb') {
+          orbCamera = orbCameraHome()
+          orbCamTarget = { ...orbCamera }
+          orbLogoYaw = orbCamera.yaw
+          orbLogoPitch = orbCamera.pitch
         }
         for (const actor of actors.values()) {
-          applyCardSurface(actor.el, 'field')
+          applyCardSurface(actor.el, 'orb')
         }
         hydrateCardPosters([...actors.values()].map((actor) => actor.el))
         if (awaitingIntro) {
-          parkFieldIntro()
+          parkOrbIntro()
         } else {
-          fieldVeil.classList.remove('is-on')
-          fieldVeil.style.transition = ''
-          fieldVeil.style.opacity = ''
-          fieldVeil.style.display = ''
-          fieldMark.classList.add('is-in')
-          fieldLogoAnim.goToAndStop(0, true)
-          setFieldIntroLock(false)
-          paintField(from !== 'field')
+          orbVeil.classList.remove('is-on')
+          orbVeil.style.transition = ''
+          orbVeil.style.opacity = ''
+          orbVeil.style.display = ''
+          orbMark.classList.add('is-in')
+          orbLogoAnim.goToAndStop(0, true)
+          setOrbIntroLock(false)
+          paintOrb(from !== 'orb')
         }
         return
       }
@@ -1152,7 +1152,7 @@ export function Orchestrator() {
         window.scrollTo(0, 0)
         for (const actor of actors.values()) {
           const on = aboutIdSet.has(actor.id)
-          applyCardSurface(actor.el, on ? 'field' : 'pile')
+          applyCardSurface(actor.el, on ? 'orb' : 'pile')
           actor.el.style.pointerEvents = on ? 'auto' : 'none'
           if (on) hydrateCards([actor.el])
         }
@@ -1160,7 +1160,7 @@ export function Orchestrator() {
         requestAnimationFrame(() => {
           if (mode !== 'about') return
           paintAbout(from === 'about')
-          void primeCardAspects(fieldCards).then(() => {
+          void primeCardAspects(orbCards).then(() => {
             if (mode === 'about') repaintForAspects()
           })
           if (from !== 'about') {
@@ -1297,7 +1297,7 @@ export function Orchestrator() {
       })
     }
 
-    for (const card of fieldCards) {
+    for (const card of orbCards) {
       if (actors.has(card.id)) continue
       const el = createCardElement(card)
       el.style.pointerEvents = 'none'
@@ -1321,39 +1321,39 @@ export function Orchestrator() {
       if (document.body.dataset.folioCarouselSource === 'pile') closePileView()
     }
     const onResize = () => {
-      if (mode === 'field') {
-        refreshFieldSlots()
+      if (mode === 'orb') {
+        refreshOrbSlots()
         // Re-clamp pitch if we crossed the narrow breakpoint.
-        fieldCamera = {
-          ...fieldCamera,
-          pitch: clampFieldPitch(fieldCamera.pitch),
+        orbCamera = {
+          ...orbCamera,
+          pitch: clampOrbPitch(orbCamera.pitch),
         }
-        fieldCamTarget = {
-          ...fieldCamTarget,
-          pitch: clampFieldPitch(fieldCamTarget.pitch),
+        orbCamTarget = {
+          ...orbCamTarget,
+          pitch: clampOrbPitch(orbCamTarget.pitch),
         }
-        paintField(true)
+        paintOrb(true)
       } else if (mode === 'about') paintAbout(true)
       else paint()
     }
 
-    const onFieldWheel = (event: WheelEvent) => {
-      if (mode !== 'field' || fieldIntroLocked) return
+    const onOrbWheel = (event: WheelEvent) => {
+      if (mode !== 'orb' || orbIntroLocked) return
       event.preventDefault()
       // Wheel pans the orb (inverted to match grab direction).
-      nudgeFieldCam(-event.deltaX * 0.12, event.deltaY * 0.12)
+      nudgeOrbCam(-event.deltaX * 0.12, event.deltaY * 0.12)
     }
-    const onFieldPointerDown = (event: PointerEvent) => {
-      if (mode !== 'field' || fieldIntroLocked || event.button > 0) return
+    const onOrbPointerDown = (event: PointerEvent) => {
+      if (mode !== 'orb' || orbIntroLocked || event.button > 0) return
       const target = event.target
       const cardEl =
         target instanceof Element ? target.closest<HTMLElement>('.Card') : null
       const cardId = cardEl?.dataset.cardId
-      fieldDrag = {
+      orbDrag = {
         x: event.clientX,
         y: event.clientY,
-        yaw: fieldCamTarget.yaw,
-        pitch: fieldCamTarget.pitch,
+        yaw: orbCamTarget.yaw,
+        pitch: orbCamTarget.pitch,
         moved: false,
         pointerId: event.pointerId,
         card: cardId ? byId.get(cardId) ?? null : null,
@@ -1361,65 +1361,65 @@ export function Orchestrator() {
       stage.setPointerCapture?.(event.pointerId)
       stage.style.cursor = 'grabbing'
     }
-    const onFieldPointerMove = (event: PointerEvent) => {
-      if (mode !== 'field' || fieldIntroLocked) return
-      if (fieldDrag && event.pointerId === fieldDrag.pointerId) {
-        const dx = event.clientX - fieldDrag.x
-        const dy = event.clientY - fieldDrag.y
+    const onOrbPointerMove = (event: PointerEvent) => {
+      if (mode !== 'orb' || orbIntroLocked) return
+      if (orbDrag && event.pointerId === orbDrag.pointerId) {
+        const dx = event.clientX - orbDrag.x
+        const dy = event.clientY - orbDrag.y
         if (Math.hypot(dx, dy) > 4) {
-          if (!fieldDrag.moved) {
-            fieldDrag.moved = true
-            if (fieldHoverId) setFieldHover(null)
+          if (!orbDrag.moved) {
+            orbDrag.moved = true
+            if (orbHoverId) setOrbHover(null)
             presenter.stop(true)
           }
         }
-        if (!fieldDrag.moved) return
-        cancelFieldLogoReturn()
+        if (!orbDrag.moved) return
+        cancelOrbLogoReturn()
         // Drag turns the camera (grab the orb / look around).
-        fieldCamTarget = {
-          yaw: fieldDrag.yaw - dx * 0.22,
-          pitch: clampFieldPitch(fieldDrag.pitch + dy * 0.18),
+        orbCamTarget = {
+          yaw: orbDrag.yaw - dx * 0.22,
+          pitch: clampOrbPitch(orbDrag.pitch + dy * 0.18),
         }
-        fieldCamera = { ...fieldCamTarget }
-        spinFieldWorld()
+        orbCamera = { ...orbCamTarget }
+        spinOrbWorld()
         return
       }
-      if (fieldDrag) return
+      if (orbDrag) return
       const under = document.elementFromPoint(event.clientX, event.clientY)
       const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
-      setFieldHover(cardEl?.dataset.cardId ?? null)
+      setOrbHover(cardEl?.dataset.cardId ?? null)
     }
-    const onFieldPointerUp = (event: PointerEvent) => {
-      if (!fieldDrag || event.pointerId !== fieldDrag.pointerId) return
-      const drag = fieldDrag
-      fieldDrag = null
+    const onOrbPointerUp = (event: PointerEvent) => {
+      if (!orbDrag || event.pointerId !== orbDrag.pointerId) return
+      const drag = orbDrag
+      orbDrag = null
       try {
         stage.releasePointerCapture?.(drag.pointerId)
       } catch {
         /* already released */
       }
-      if (drag.moved) scheduleFieldLogoReturn()
+      if (drag.moved) scheduleOrbLogoReturn()
       if (!drag.moved && drag.card) {
         const el = actors.get(drag.card.id)?.el
         if (el) openCard(drag.card, el)
       }
-      if (drag.moved) paintField(true)
+      if (drag.moved) paintOrb(true)
       const under = document.elementFromPoint(event.clientX, event.clientY)
       const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
-      setFieldHover(cardEl?.dataset.cardId ?? null)
+      setOrbHover(cardEl?.dataset.cardId ?? null)
     }
-    const onFieldPointerLeave = () => {
-      if (mode !== 'field' || fieldDrag) return
-      setFieldHover(null)
+    const onOrbPointerLeave = () => {
+      if (mode !== 'orb' || orbDrag) return
+      setOrbHover(null)
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)
-    window.addEventListener('wheel', onFieldWheel, { passive: false })
-    stage.addEventListener('pointerdown', onFieldPointerDown)
-    stage.addEventListener('pointerleave', onFieldPointerLeave)
-    window.addEventListener('pointermove', onFieldPointerMove)
-    window.addEventListener('pointerup', onFieldPointerUp)
-    window.addEventListener('pointercancel', onFieldPointerUp)
+    window.addEventListener('wheel', onOrbWheel, { passive: false })
+    stage.addEventListener('pointerdown', onOrbPointerDown)
+    stage.addEventListener('pointerleave', onOrbPointerLeave)
+    window.addEventListener('pointermove', onOrbPointerMove)
+    window.addEventListener('pointerup', onOrbPointerUp)
+    window.addEventListener('pointercancel', onOrbPointerUp)
 
     for (const [id, actor] of actors) {
       const card = byId.get(id)
@@ -1431,7 +1431,7 @@ export function Orchestrator() {
           openCard(card, actor.el)
           return
         }
-        // Field opens via pointerup (drag vs click). Ignore native click.
+        // Orb opens via pointerup (drag vs click). Ignore native click.
       })
     }
 
@@ -1440,16 +1440,16 @@ export function Orchestrator() {
     // Raise it immediately — cards exist in the DOM while aspects probe, before intro.
     content.append(title, chrome)
     workPane.append(content, aboutHost, stage)
-    root.append(workPane, fieldVeil, fieldHeadline)
-    fieldVeil.style.display = 'block'
-    fieldVeil.style.transition = 'none'
-    fieldVeil.classList.add('is-on')
+    root.append(workPane, orbVeil, orbHeadline)
+    orbVeil.style.display = 'block'
+    orbVeil.style.transition = 'none'
+    orbVeil.classList.add('is-on')
 
     window.__folioSetMode = setMode
-    window.__folioRevealFieldMark = revealFieldMark
-    window.__folioHandoffFieldMark = handoffFieldMark
-    window.__folioPlayFieldEntrance = playFieldEntrance
-    window.__folioSettleFieldIntro = settleFieldIntro
+    window.__folioRevealOrbMark = revealOrbMark
+    window.__folioHandoffOrbMark = handoffOrbMark
+    window.__folioPlayOrbEntrance = playOrbEntrance
+    window.__folioSettleOrbIntro = settleOrbIntro
     // Formations speak viewport space; presenter stores stage-local.
     // Lock offset for a transition token so scroll/layout mid-lerp cannot jump cards.
     window.__folioLockStageOffset = () => {
@@ -1492,12 +1492,12 @@ export function Orchestrator() {
     window.dehydratePileMedia = (rootEl) =>
       dehydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card[data-video-src]'))
 
-    // Enter Field immediately so intro isn't gated on aspect probes; refresh
+    // Enter Orb immediately so intro isn't gated on aspect probes; refresh
     // ratios in the background (veil covers most of the first paint).
     let cancelled = false
-    setMode('field')
+    setMode('orb')
     window.__folioReady = true
-    void primeCardAspects(fieldCards).then(() => {
+    void primeCardAspects(orbCards).then(() => {
       if (cancelled) return
       repaintForAspects()
     })
@@ -1505,30 +1505,30 @@ export function Orchestrator() {
     return () => {
       cancelled = true
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
-      if (fieldRaf) cancelAnimationFrame(fieldRaf)
-      stopFieldIdle()
-      if (fieldEntranceTimer) window.clearTimeout(fieldEntranceTimer)
-      if (fieldLogoStop) clearTimeout(fieldLogoStop)
-      if (fieldLogoReturnTimer) clearTimeout(fieldLogoReturnTimer)
-      stopFieldLogoAim()
-      fieldLogoAnim.destroy()
+      if (orbRaf) cancelAnimationFrame(orbRaf)
+      stopOrbIdle()
+      if (orbEntranceTimer) window.clearTimeout(orbEntranceTimer)
+      if (orbLogoStop) clearTimeout(orbLogoStop)
+      if (orbLogoReturnTimer) clearTimeout(orbLogoReturnTimer)
+      stopOrbLogoAim()
+      orbLogoAnim.destroy()
       presenter.dispose()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', onResize)
-      window.removeEventListener('wheel', onFieldWheel)
-      stage.removeEventListener('pointerdown', onFieldPointerDown)
-      stage.removeEventListener('pointerleave', onFieldPointerLeave)
-      window.removeEventListener('pointermove', onFieldPointerMove)
-      window.removeEventListener('pointerup', onFieldPointerUp)
-      window.removeEventListener('pointercancel', onFieldPointerUp)
-      document.documentElement.classList.remove('folio-field-active')
+      window.removeEventListener('wheel', onOrbWheel)
+      stage.removeEventListener('pointerdown', onOrbPointerDown)
+      stage.removeEventListener('pointerleave', onOrbPointerLeave)
+      window.removeEventListener('pointermove', onOrbPointerMove)
+      window.removeEventListener('pointerup', onOrbPointerUp)
+      window.removeEventListener('pointercancel', onOrbPointerUp)
+      document.documentElement.classList.remove('folio-orb-active')
       root.replaceChildren()
       delete window.collapseExpandedPile
       delete window.__folioSetMode
-      delete window.__folioRevealFieldMark
-      delete window.__folioHandoffFieldMark
-      delete window.__folioPlayFieldEntrance
-      delete window.__folioSettleFieldIntro
+      delete window.__folioRevealOrbMark
+      delete window.__folioHandoffOrbMark
+      delete window.__folioPlayOrbEntrance
+      delete window.__folioSettleOrbIntro
       delete window.__folioIntroLottie
       delete window.__folioSetChatPoses
       delete window.__folioPoseSnapshot

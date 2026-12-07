@@ -11,13 +11,13 @@ type IntroLottie = {
   totalFrames: number
 }
 
-function fieldIntroActive() {
-  return document.documentElement.classList.contains('folio-field-active')
+function orbIntroActive() {
+  return document.documentElement.classList.contains('folio-orb-active')
 }
 
-function settleContentForField() {
+function settleContentForOrb() {
   const content = document.querySelector<HTMLElement>('.ContentContainer')
-  if (!content || !fieldIntroActive()) return
+  if (!content || !orbIntroActive()) return
   content.style.top = '0px'
   content.style.transform = 'none'
   content.style.transition = ''
@@ -69,7 +69,7 @@ async function handoffIntroLogo() {
   if (anim) await waitForIntroFace(anim)
   // Reveal the resting mark under the intro first, then cut the loader —
   // hiding before paint leaves a blank frame.
-  await window.__folioHandoffFieldMark?.(async () => {
+  await window.__folioHandoffOrbMark?.(async () => {
     if (!loader) return
     loader.style.transition = 'none'
     loader.style.opacity = '0'
@@ -93,9 +93,9 @@ export function skipIntroAnimation() {
     gradeFront.style.zIndex = '2'
   }
 
-  if (fieldIntroActive()) {
-    window.__folioSettleFieldIntro?.()
-    settleContentForField()
+  if (orbIntroActive()) {
+    window.__folioSettleOrbIntro?.()
+    settleContentForOrb()
   } else {
     const content = document.querySelector<HTMLElement>('.ContentContainer')
     if (content) {
@@ -108,12 +108,12 @@ export function skipIntroAnimation() {
   }
 
   document.body.classList.add('folio-in')
-  document.body.style.overflowY = fieldIntroActive() ? 'hidden' : 'auto'
+  document.body.style.overflowY = orbIntroActive() ? 'hidden' : 'auto'
   document.querySelector('.folio-dock')?.classList.add('is-in')
 }
 
 export function initIntroAnimation() {
-  const field = fieldIntroActive()
+  const orb = orbIntroActive()
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
 
   if (loader) {
@@ -124,8 +124,8 @@ export function initIntroAnimation() {
 
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
   if (gradeFront) {
-    // Above the field card veil (650), below the logo/mark (700+).
-    if (field) gradeFront.style.zIndex = '660'
+    // Above the orb card veil (650), below the logo/mark (700+).
+    if (orb) gradeFront.style.zIndex = '660'
     // Equal sides + half-size radius — scale on a viewport rect was not a circle.
     const circle = window.matchMedia('(max-width: 768px)').matches ? 420 : 525
     gradeFront.style.width = `${circle}px`
@@ -146,13 +146,13 @@ export function initIntroAnimation() {
     }, 1250)
   }
 
-  if (field) {
-    settleContentForField()
+  if (orb) {
+    settleContentForOrb()
     // After the logo lands, wait for signature→face, then cut over.
     window.setTimeout(() => {
       void (async () => {
         await handoffIntroLogo()
-        window.__folioPlayFieldEntrance?.(1200)
+        window.__folioPlayOrbEntrance?.(1200)
         window.setTimeout(() => {
           if (loader) loader.style.display = 'none'
           // Rest under the stage; folio-in drops the intro z-660 rule.
@@ -190,6 +190,6 @@ export function initIntroAnimation() {
 
   document.body.style.overflowY = 'hidden'
   window.setTimeout(() => {
-    document.body.style.overflowY = fieldIntroActive() ? 'hidden' : 'auto'
+    document.body.style.overflowY = orbIntroActive() ? 'hidden' : 'auto'
   }, 4000)
 }

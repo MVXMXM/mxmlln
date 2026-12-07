@@ -14,7 +14,7 @@ type SetTargetOptions = {
   cssFade?: boolean
   /** Per-frame mix toward target (default 0.18). Higher = snappier. */
   mix?: number
-  /** Leave el.style.filter alone — field view pass owns saturate/brightness/contrast. */
+  /** Leave el.style.filter alone — orb view pass owns saturate/brightness/contrast. */
   externalFilter?: boolean
 }
 

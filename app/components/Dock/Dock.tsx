@@ -10,7 +10,7 @@ import { SegmentedController } from '@mvxmxm/maxos';
 import '@mvxmxm/maxos/segmented-controller.css';
 import './dock.css';
 
-export type DockItem = 'about' | 'work' | 'field' | 'chat';
+export type DockItem = 'about' | 'work' | 'orb' | 'chat';
 type Panel = 'info' | 'contact';
 
 const DOCK_ICON = { size: 18, strokeWidth: 1.75, 'aria-hidden': true as const };
@@ -18,7 +18,7 @@ const DOCK_ICON = { size: 18, strokeWidth: 1.75, 'aria-hidden': true as const };
 const ITEMS: { id: DockItem; label: string; icon: ReactNode }[] = [
   { id: 'about', label: 'About', icon: <Hourglass {...DOCK_ICON} /> },
   { id: 'work', label: 'Work', icon: <Layers {...DOCK_ICON} /> },
-  { id: 'field', label: 'Field', icon: <House {...DOCK_ICON} /> },
+  { id: 'orb', label: 'Orb', icon: <House {...DOCK_ICON} /> },
   { id: 'chat', label: 'Chat', icon: <MessageCircle {...DOCK_ICON} /> },
 ];
 
@@ -102,7 +102,7 @@ export function Dock({
   onActiveItemChange?: (item: DockItem) => void;
   onSend?: (value: string) => void;
 }) {
-  const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('field');
+  const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('orb');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [closing, setClosing] = useState(false);
   const [contactSettled, setContactSettled] = useState(false);

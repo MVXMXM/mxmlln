@@ -36,16 +36,16 @@ html:has(.folio-page.is-chat-session) body {
   max-height: var(--folio-vv-height, 100dvh);
 }
 
-/* Field mode: pan owns the viewport; pile chrome is hidden via runtime. */
-html.folio-field-active,
-html.folio-field-active body {
+/* Orb mode: pan owns the viewport; pile chrome is hidden via runtime. */
+html.folio-orb-active,
+html.folio-orb-active body {
   overflow: hidden;
   overscroll-behavior: none;
   height: var(--folio-vv-height, 100%);
   max-height: var(--folio-vv-height, 100dvh);
 }
 
-html.folio-field-active .folio-card-stage {
+html.folio-orb-active .folio-card-stage {
   touch-action: none;
   cursor: grab;
   perspective: 900px;
@@ -53,23 +53,23 @@ html.folio-field-active .folio-card-stage {
   transform-style: preserve-3d;
 }
 
-html.folio-field-active .folio-card-stage:active {
+html.folio-orb-active .folio-card-stage:active {
   cursor: grabbing;
 }
 
-html.folio-field-active .folio-field-world {
+html.folio-orb-active .folio-orb-world {
   transform-style: preserve-3d;
   pointer-events: auto;
 }
 
-html.folio-field-active .folio-field-world .Card {
+html.folio-orb-active .folio-orb-world .Card {
   transform-style: preserve-3d;
   backface-visibility: hidden;
 }
 
 /* Flat veil over the orb (outside the 3D stage). Match .gradeBG so intro
    wash stays continuous; fading opacity on the 3D world would flatten it. */
-.folio-field-veil {
+.folio-orb-veil {
   position: fixed;
   inset: 0;
   z-index: 650;
@@ -91,28 +91,28 @@ html.folio-field-active .folio-field-world .Card {
   will-change: background-position;
 }
 
-html.folio-field-active .folio-field-veil {
+html.folio-orb-active .folio-orb-veil {
   display: block;
 }
 
-.folio-field-veil.is-on {
+.folio-orb-veil.is-on {
   opacity: 1;
   transition: none;
 }
 
 /* Keep the frosted intro bloom above the card veil, below the logo/mark.
    gradeFront lives under .folio-page, not as a body child. */
-html.folio-field-active body:not(.folio-in) .gradeFront {
+html.folio-orb-active body:not(.folio-in) .gradeFront {
   z-index: 660;
 }
 
-html.folio-field-active .folio-work-pane {
+html.folio-orb-active .folio-work-pane {
   pointer-events: none;
 }
 
-/* Fixed center spin mark over the field; cards blur when they pass under it.
+/* Fixed center spin mark over the orb; cards blur when they pass under it.
    Same box as WebIntro (.IntroLoader) so the handoff is a face cut, not a resize. */
-.folio-field-headline {
+.folio-orb-headline {
   position: fixed;
   inset: 0;
   z-index: 700;
@@ -122,11 +122,11 @@ html.folio-field-active .folio-work-pane {
   pointer-events: none;
 }
 
-html.folio-field-active .folio-field-headline {
+html.folio-orb-active .folio-orb-headline {
   display: flex;
 }
 
-.folio-field-mark {
+.folio-orb-mark {
   width: 300px;
   height: 300px;
   filter: brightness(0);
@@ -134,14 +134,14 @@ html.folio-field-active .folio-field-headline {
   transition: opacity 160ms ease;
 }
 
-.folio-field-mark.is-in {
+.folio-orb-mark.is-in {
   opacity: 1;
 }
 
 @media (max-width: 768px) {
   /* ~25% smaller; IntroLoader matches so mobile handoff stays 1:1. */
   .folio-page .IntroLoader,
-  .folio-field-mark {
+  .folio-orb-mark {
     width: 225px;
     height: 225px;
   }
@@ -937,51 +937,8 @@ html.folio-field-active .folio-field-headline {
   transition: gap 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* chatBlurb p would crush this to 16px — keep Amplifying .Title face. */
-.folio-assistant-msg .chatBlurb .folio-empty-prompt {
-  width: max-content;
-  max-width: min(560px, calc(100vw - 48px));
-  max-height: 120px;
-  margin: 0 0 40px;
-  padding: 0 12px;
-  font-family: Archivo, var(--font-sans), sans-serif;
-  font-weight: 500;
-  font-size: 28px;
-  line-height: 32px;
-  letter-spacing: 0;
-  text-align: center;
-  text-wrap: balance;
-  color: #000;
-  background: none;
-  mix-blend-mode: normal;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
-  transition:
-    opacity 0.22s ease,
-    margin-bottom 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    max-height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (min-width: 1000px) {
-  .folio-assistant-msg .chatBlurb .folio-empty-prompt {
-    font-size: 44px;
-    line-height: 48px;
-  }
-}
-
-.folio-assistant-msg.is-waiting.is-logo-in:not(.is-loading) .chatBlurb .folio-empty-prompt {
-  opacity: 1;
-}
-
 .folio-assistant-msg.is-waiting.is-loading .chatBlurb {
   gap: 0;
-}
-
-.folio-assistant-msg.is-waiting.is-loading .chatBlurb .folio-empty-prompt {
-  opacity: 0;
-  margin-bottom: 0;
-  max-height: 0;
 }
 
 .folio-assistant-msg.is-reply .chatBlurb p {
@@ -1117,8 +1074,7 @@ html.folio-field-active .folio-field-headline {
 
 @media (prefers-reduced-motion: reduce) {
   .folio-assistant-msg .chatResponseLogoContainer,
-  .folio-assistant-msg .chatResponseLogo,
-  .folio-empty-prompt {
+  .folio-assistant-msg .chatResponseLogo {
     transition: none;
   }
 }

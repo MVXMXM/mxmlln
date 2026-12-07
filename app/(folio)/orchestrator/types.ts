@@ -1,6 +1,6 @@
 import type { FolioHomePile } from '@/content/folio/catalog'
 
-export type FolioMode = 'piles' | 'field' | 'about' | 'orbit' | 'carousel'
+export type FolioMode = 'piles' | 'orb' | 'about' | 'orbit' | 'carousel'
 export type FolioStageMode = FolioMode | 'orbitLoading' | 'carouselResult' | 'chatExit'
 
 export type Pose = {

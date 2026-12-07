@@ -2,10 +2,10 @@ import type { FolioCard } from '@/content/folio/catalog'
 import { boxForLongEdge, cardAspect } from '../aspect'
 import type { Pose } from '../types'
 
-/** World yaw/pitch in degrees (applied on `.folio-field-world`). */
-export type FieldCamera = { yaw: number; pitch: number }
+/** World yaw/pitch in degrees (applied on `.folio-orb-world`). */
+export type OrbCamera = { yaw: number; pitch: number }
 
-export type FieldSlot = {
+export type OrbSlot = {
   id: string
   /** Unit sphere direction (card center faces origin). */
   ux: number
@@ -15,7 +15,7 @@ export type FieldSlot = {
   rot: number
 }
 
-export type FieldMetrics = {
+export type OrbMetrics = {
   width: number
   height: number
   radius: number
@@ -23,7 +23,7 @@ export type FieldMetrics = {
 }
 
 /** Axis-aligned zone in viewport/stage space (fixed stage = viewport). */
-export type FieldOcclusion = {
+export type OrbOcclusion = {
   left: number
   top: number
   right: number
@@ -39,8 +39,8 @@ const PITCH_MAX = 26
 const LAT_MAX_DEG = 64
 /** Tiny latitude wobble only — longitude stays on shared meridians. */
 const JITTER_LAT_DEG = 0.6
-/** Narrow viewports — same breakpoint as Field lite filters. */
-export const FIELD_NARROW_MAX_WIDTH = 768
+/** Narrow viewports — same breakpoint as Orb lite filters. */
+export const ORB_NARROW_MAX_WIDTH = 768
 /** Prefer-style atmosphere: wash/blur/desat in a tight band behind the logo. */
 const ATMOS_MIN_OPACITY = 0.18
 const ATMOS_BLUR_MAX = 10
@@ -61,7 +61,7 @@ const ATMOS_CENTER_PAD_PX = 300
 /** Narrow: match the ~25% smaller logo so fewer cards take filter hits. */
 const ATMOS_NARROW_SCALE = 0.75
 /** Prefer drops tile shadow once fog passes this amount. */
-export const FIELD_SHADOW_FOG = 0.35
+export const ORB_SHADOW_FOG = 0.35
 
 function randStream(seed: number) {
   let a = seed >>> 0
@@ -78,11 +78,11 @@ function clamp(n: number, lo: number, hi: number) {
 }
 
 /** Rotate point by world pitch (X) then yaw (Y) — matches CSS `rotateX` then `rotateY`. */
-export function fieldRotatePoint(
+export function orbRotatePoint(
   x: number,
   y: number,
   z: number,
-  camera: FieldCamera,
+  camera: OrbCamera,
 ): { x: number; y: number; z: number } {
   const pitch = (camera.pitch * Math.PI) / 180
   const yaw = (camera.yaw * Math.PI) / 180
@@ -104,7 +104,7 @@ function occlusionBlur(
   y: number,
   w: number,
   h: number,
-  zone: FieldOcclusion | null,
+  zone: OrbOcclusion | null,
 ): number {
   if (!zone) return 0
   const overlapX = Math.min(x + w, zone.right) - Math.max(x, zone.left)
@@ -116,13 +116,13 @@ function occlusionBlur(
 
 /** 1 = toward camera (clear), 0 = far back behind the logo (atmosphere).
  *  CSS +Z points toward the viewer — higher worldZ is closer. */
-export function fieldViewNearness(worldZ: number, radius: number) {
+export function orbViewNearness(worldZ: number, radius: number) {
   return clamp(0.5 + worldZ / (2 * Math.max(radius, 1)), 0, 1)
 }
 
 /** 0 = clear, 1 = full atmosphere — center pocket gates; depth only strengthens.
  *  Upper/lower cards pitched onto the logo still fog (depth alone used to zero them). */
-export function fieldAtmosphereFog(
+export function orbAtmosphereFog(
   near: number,
   sx: number,
   sy: number,
@@ -132,7 +132,7 @@ export function fieldAtmosphereFog(
   const depthClear = near >= ATMOS_CLEAR_ABOVE ? 1 : near / ATMOS_CLEAR_ABOVE
   const depthFog = 1 - depthClear
   const halfMin = Math.max(Math.min(width, height) * 0.5, 1)
-  const scale = width <= FIELD_NARROW_MAX_WIDTH ? ATMOS_NARROW_SCALE : 1
+  const scale = width <= ORB_NARROW_MAX_WIDTH ? ATMOS_NARROW_SCALE : 1
   const atmosRadiusPx =
     (ATMOS_CENTER_RADIUS * halfMin + ATMOS_CENTER_PAD_PX) * scale
   const radialPx = Math.hypot(sx - width / 2, sy - height / 2)
@@ -141,10 +141,10 @@ export function fieldAtmosphereFog(
   return clamp(centerFog * depthWeight, 0, 1)
 }
 
-export function fieldNarrowViewport(
+export function orbNarrowViewport(
   viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200,
 ) {
-  return viewportWidth <= FIELD_NARROW_MAX_WIDTH
+  return viewportWidth <= ORB_NARROW_MAX_WIDTH
 }
 
 /** Prefer a factor pair so every band shares the same meridians. */
@@ -173,7 +173,7 @@ function slotDirection(
   lat: number,
   lon: number,
   rand: () => number,
-): Pick<FieldSlot, 'ux' | 'uy' | 'uz' | 'depth' | 'rot'> {
+): Pick<OrbSlot, 'ux' | 'uy' | 'uz' | 'depth' | 'rot'> {
   const jitter = (((rand() - 0.5) * 2 * JITTER_LAT_DEG) * Math.PI) / 180
   const φ = lat + jitter
   const cosLat = Math.cos(φ)
@@ -190,10 +190,10 @@ function slotDirection(
  * Middle bands share meridians; top/bottom (tightest rings) split the remainder
  * evenly and space freely around their latitude — no forced meridian snap.
  */
-export function buildFieldSlots(
+export function buildOrbSlots(
   cards: FolioCard[],
   options?: { narrow?: boolean },
-): FieldSlot[] {
+): OrbSlot[] {
   const narrow = options?.narrow ?? false
   const rand = randStream(0x51ed)
   const order = cards.map((_, i) => i)
@@ -241,7 +241,7 @@ export function buildFieldSlots(
     return ((0.5 - t) * 2 * LAT_MAX_DEG * Math.PI) / 180
   }
 
-  const slots: FieldSlot[] = []
+  const slots: OrbSlot[] = []
   let cursor = 0
   const take = () => cards[order[cursor++]!]!
 
@@ -290,28 +290,28 @@ export function buildFieldSlots(
 }
 
 /** Card long-edge as a fraction of sphere radius — keeps relative scale across viewports. */
-const FIELD_BASE_RATIO = 220 / (900 * 0.9)
+const ORB_BASE_RATIO = 220 / (900 * 0.9)
 /** Floor so portrait phones don’t shrink the orb and flash empty poles. */
-const FIELD_RADIUS_MIN = 600
+const ORB_RADIUS_MIN = 600
 
-export function fieldMetrics(viewportWidth = window.innerWidth, viewportHeight = window.innerHeight) {
-  const radius = Math.max(Math.min(viewportWidth, viewportHeight) * 0.9, FIELD_RADIUS_MIN)
+export function orbMetrics(viewportWidth = window.innerWidth, viewportHeight = window.innerHeight) {
+  const radius = Math.max(Math.min(viewportWidth, viewportHeight) * 0.9, ORB_RADIUS_MIN)
   return {
     radius,
     // Was fixed 160/220px — radius scaled, cards didn't, so phones looked oversized.
-    base: radius * FIELD_BASE_RATIO,
+    base: radius * ORB_BASE_RATIO,
   }
 }
 
-export function fieldCameraHome(): FieldCamera {
+export function orbCameraHome(): OrbCamera {
   return { yaw: 0, pitch: -8 }
 }
 
-export function clampFieldPitch(pitch: number) {
+export function clampOrbPitch(pitch: number) {
   return clamp(pitch, -PITCH_MAX, PITCH_MAX)
 }
 
-export type FieldViewCue = {
+export type OrbViewCue = {
   opacity: number
   blur: number
   /** 1 = full color; falls toward ATMOS_MIN_SATURATE with fog. */
@@ -324,7 +324,7 @@ export type FieldViewCue = {
   showShadow: boolean
 }
 
-export function fieldCueFilter(
+export function orbCueFilter(
   blur: number,
   saturate: number,
   brightness: number,
@@ -338,7 +338,7 @@ export function fieldCueFilter(
   return parts.length ? parts.join(' ') : 'none'
 }
 
-function fieldSlotBox(slot: FieldSlot, base: number, isHover: boolean) {
+function orbSlotBox(slot: OrbSlot, base: number, isHover: boolean) {
   const ring = Math.sqrt(Math.max(0, 1 - slot.uy * slot.uy))
   const latScale = 0.42 + ring * 0.68
   let depthScale = (0.78 + (slot.depth - 0.22) * (0.22 / 0.78)) * latScale
@@ -346,38 +346,38 @@ function fieldSlotBox(slot: FieldSlot, base: number, isHover: boolean) {
   return boxForLongEdge(base * depthScale, cardAspect(slot.id))
 }
 
-export type FieldScreenCenter = { sx: number; sy: number }
+export type OrbScreenCenter = { sx: number; sy: number }
 
 /**
  * Camera-dependent cues only (atmosphere, z-order, Prefer shadow cutoff).
  * Pass DOM screen centers when available — math projection misses pitched poles.
  */
-export function fieldViewCues(
-  slots: FieldSlot[],
-  camera: FieldCamera,
-  metrics: FieldMetrics,
+export function orbViewCues(
+  slots: OrbSlot[],
+  camera: OrbCamera,
+  metrics: OrbMetrics,
   hoverId: string | null = null,
-  occlusion: FieldOcclusion | null = null,
-  screenCenters?: Map<string, FieldScreenCenter>,
+  occlusion: OrbOcclusion | null = null,
+  screenCenters?: Map<string, OrbScreenCenter>,
   /** Narrow/mobile: opacity-only atmosphere — CSS filters thrash Safari GPUs. */
   lite = false,
-): Map<string, FieldViewCue> {
+): Map<string, OrbViewCue> {
   const { width, height, radius, base } = metrics
   const hovering = Boolean(hoverId)
-  const cues = new Map<string, FieldViewCue>()
+  const cues = new Map<string, OrbViewCue>()
   const perspective = Math.max(640, Math.min(width, height) * 1.15)
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id
-    const box = fieldSlotBox(slot, base, isHover)
+    const box = orbSlotBox(slot, base, isHover)
     const r = radius - (isHover ? HOVER_LIFT : 0)
-    const world = fieldRotatePoint(slot.ux * r, slot.uy * r, slot.uz * r, camera)
+    const world = orbRotatePoint(slot.ux * r, slot.uy * r, slot.uz * r, camera)
     const denom = Math.max(perspective - world.z, 40)
     const projected = screenCenters?.get(slot.id)
     const sx = projected?.sx ?? width / 2 + (world.x * perspective) / denom
     const sy = projected?.sy ?? height / 2 + (world.y * perspective) / denom
-    const near = fieldViewNearness(world.z, radius)
-    const fog = fieldAtmosphereFog(near, sx, sy, width, height)
+    const near = orbViewNearness(world.z, radius)
+    const fog = orbAtmosphereFog(near, sx, sy, width, height)
     const atmosphere = 1 - fog * (1 - ATMOS_MIN_OPACITY)
     const atmosBlur = lite ? 0 : Math.pow(fog, 1.15) * ATMOS_BLUR_MAX
     const behind = lite
@@ -403,7 +403,7 @@ export function fieldViewCues(
       contrast,
       // CSS +Z toward viewer — nearer cards must stack above.
       z: Math.round(500 + world.z) + (isHover ? 80 : 0),
-      showShadow: isHover || fog <= FIELD_SHADOW_FOG,
+      showShadow: isHover || fog <= ORB_SHADOW_FOG,
     })
   }
   return cues
@@ -411,24 +411,24 @@ export function fieldViewCues(
 
 /**
  * Local sphere poses (card centers on sphere, faces origin).
- * World yaw/pitch lives on `.folio-field-world`; camera cues come from fieldViewCues.
+ * World yaw/pitch lives on `.folio-orb-world`; camera cues come from orbViewCues.
  */
-export function fieldPoses(
-  slots: FieldSlot[],
-  camera: FieldCamera,
-  metrics: FieldMetrics,
+export function orbPoses(
+  slots: OrbSlot[],
+  camera: OrbCamera,
+  metrics: OrbMetrics,
   hoverId: string | null = null,
-  occlusion: FieldOcclusion | null = null,
-  screenCenters?: Map<string, FieldScreenCenter>,
+  occlusion: OrbOcclusion | null = null,
+  screenCenters?: Map<string, OrbScreenCenter>,
   lite = false,
 ): Map<string, Pose> {
   const { radius, base } = metrics
   const poses = new Map<string, Pose>()
-  const cues = fieldViewCues(slots, camera, metrics, hoverId, occlusion, screenCenters, lite)
+  const cues = orbViewCues(slots, camera, metrics, hoverId, occlusion, screenCenters, lite)
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id
-    const box = fieldSlotBox(slot, base, isHover)
+    const box = orbSlotBox(slot, base, isHover)
     const r = radius - (isHover ? HOVER_LIFT : 0)
     const cx = slot.ux * r
     const cy = slot.uy * r

@@ -306,18 +306,13 @@ export function HomeDock() {
 
   useLayoutEffect(() => {
     if (!chatMounted) return
-    if (
-      !browsing &&
-      !userMessage &&
-      window.matchMedia('(max-width: 768px)').matches
-    ) {
-      return
-    }
     const grid = masonry.current
     if (!grid) return
     const frame = column.current
 
     if (!browsing) {
+      // Empty composer keeps the orb — orbit only starts once a query is in flight.
+      if (!userMessage) return
       logoFromRef.current = null
       if (frame) {
         frame.classList.remove('is-answered', 'is-miss')
@@ -329,13 +324,13 @@ export function HomeDock() {
         frame.style.transition = ''
         frame.style.opacity = ''
       }
-      setOrbitLoading(!!userMessage)
+      setOrbitLoading(true)
       if (skipBegin.current) {
         skipBegin.current = false
         return
       }
       if (!grid.classList.contains('is-orbit')) beginFolioSession(grid)
-      if (userMessage) setOrbitLoading(true)
+      setOrbitLoading(true)
       return
     }
 
@@ -442,14 +437,6 @@ export function HomeDock() {
     shellVvOff.current = null
   }
 
-  function mountChatShell() {
-    setChatMounted(true)
-    setLogoIn(false)
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => setLogoIn(true))
-    })
-  }
-
   function openChat() {
     if (closeTimer.current) {
       window.clearTimeout(closeTimer.current)
@@ -457,17 +444,14 @@ export function HomeDock() {
     }
     setChatOpen(true)
     cancelPendingShell()
-    if (!window.matchMedia('(max-width: 768px)').matches) {
-      mountChatShell()
-      return
-    }
+    // Composer only — orb stays put until submit mounts the chat shell.
+    if (!window.matchMedia('(max-width: 768px)').matches) return
     let done = false
     const finish = () => {
       if (done) return
       done = true
       cancelPendingShell()
       enterChatSessionMobile()
-      mountChatShell()
     }
     const unbind = bindFolioVisualViewport(() => {
       if (folioKeyboardLatched()) finish()
@@ -495,7 +479,7 @@ export function HomeDock() {
       return
     }
     closeChat()
-    if (item === 'field') window.__folioSetMode?.('field')
+    if (item === 'orb') window.__folioSetMode?.('orb')
     else if (item === 'work') window.__folioSetMode?.('piles')
     else if (item === 'about') window.__folioSetMode?.('about')
   }
@@ -554,7 +538,7 @@ export function HomeDock() {
       setAssistantMessage(null)
       setFailure(null)
       setEmptyMiss(false)
-      // Empty orbit may already be mid-spin — hold clock has to restart for this turn.
+      // Restart hold clock for this turn’s orbit intro.
       if (!fromResult) armOrbitHold()
       setOrbitLoading(true)
 
@@ -655,11 +639,6 @@ export function HomeDock() {
                 <div className="chatResponseLogoContainer">
                   <ChatResponseMark spinning={loading && !reducedMotion()} />
                 </div>
-                {waiting ? (
-                  <p className="Title folio-empty-prompt" aria-hidden={loading}>
-                    What can I help you find?
-                  </p>
-                ) : null}
                 {browsing && emptyMiss && assistantMessage !== null ? (
                   <MissBlurb text={assistantMessage} />
                 ) : browsing && assistantMessage !== null ? (

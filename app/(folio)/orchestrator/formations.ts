@@ -33,11 +33,11 @@ declare global {
     mountCardVideo?: (card: HTMLElement) => void
     dehydratePileMedia?: (root: Element) => void
     hydratePileMedia?: (root: Element, options?: { frontOnly?: boolean }) => void
-    __folioSetMode?: (mode: 'piles' | 'field' | 'about' | 'orbit' | 'carousel') => void
-    __folioRevealFieldMark?: () => void
-    __folioHandoffFieldMark?: (onCovered?: () => void | Promise<void>) => Promise<void>
-    __folioPlayFieldEntrance?: (durationMs?: number) => void
-    __folioSettleFieldIntro?: () => void
+    __folioSetMode?: (mode: 'piles' | 'orb' | 'about' | 'orbit' | 'carousel') => void
+    __folioRevealOrbMark?: () => void
+    __folioHandoffOrbMark?: (onCovered?: () => void | Promise<void>) => Promise<void>
+    __folioPlayOrbEntrance?: (durationMs?: number) => void
+    __folioSettleOrbIntro?: () => void
     __folioIntroLottie?: {
       play: () => void
       pause: () => void
@@ -453,9 +453,9 @@ function endChatSessionChrome(grid: HTMLElement) {
   page()?.classList.remove('is-chat-session')
   delete document.body.dataset.folioCarouselSource
   const marked = document.body.dataset.folioMode
-  const restore: 'piles' | 'field' = marked === 'piles' || marked === 'field' ? marked : 'field'
+  const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
   for (const card of orchestratorCards()) {
-    applyCardSurface(card, restore === 'field' ? 'field' : 'pile')
+    applyCardSurface(card, restore === 'orb' ? 'orb' : 'pile')
   }
   window.__folioUnlockStageOffset?.()
   window.__folioSetMode?.(restore)
@@ -1868,9 +1868,9 @@ export function exitChatSession() {
     orbitCards = []
     delete document.body.dataset.folioCarouselSource
     const marked = document.body.dataset.folioMode
-    const restore: 'piles' | 'field' = marked === 'piles' || marked === 'field' ? marked : 'field'
+    const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
     for (const card of orchestratorCards()) {
-      applyCardSurface(card, restore === 'field' ? 'field' : 'pile')
+      applyCardSurface(card, restore === 'orb' ? 'orb' : 'pile')
     }
     window.__folioUnlockStageOffset?.()
     window.__folioSetMode?.(restore)
