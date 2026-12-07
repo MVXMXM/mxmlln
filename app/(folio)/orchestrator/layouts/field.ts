@@ -38,6 +38,17 @@ const PITCH_MAX = 72
 const LAT_MAX_DEG = 64
 /** Tiny latitude wobble only — longitude stays on shared meridians. */
 const JITTER_LAT_DEG = 0.6
+/** Prefer-style atmosphere: wash/blur only in a tight band behind the logo. */
+const ATMOS_MIN_OPACITY = 0.3
+const ATMOS_BLUR_MAX = 10
+/** Nearness above this stays fully clear — fog only in the deepest band. */
+const ATMOS_CLEAR_ABOVE = 0.62
+/** Screen-space radius (× half min-viewport) where atmosphere can apply. */
+const ATMOS_CENTER_RADIUS = 0.38
+/** Extra pixels added on top of the fractional radius. */
+const ATMOS_CENTER_PAD_PX = 300
+/** Prefer drops tile shadow once fog passes this amount. */
+export const FIELD_SHADOW_FOG = 0.35
 
 function randStream(seed: number) {
   let a = seed >>> 0
@@ -88,6 +99,28 @@ function occlusionBlur(
   if (overlapX <= 0 || overlapY <= 0) return 0
   const t = Math.min(1, (overlapX * overlapY) / Math.max(w * h * 0.2, 1))
   return 4 + t * (HEADLINE_BLUR_MAX - 4)
+}
+
+/** 1 = toward camera (clear), 0 = far back behind the logo (atmosphere).
+ *  CSS +Z points toward the viewer — higher worldZ is closer. */
+export function fieldViewNearness(worldZ: number, radius: number) {
+  return clamp(0.5 + worldZ / (2 * Math.max(radius, 1)), 0, 1)
+}
+
+/** 0 = clear, 1 = full atmosphere — depth fog gated to a small center pocket. */
+export function fieldAtmosphereFog(
+  near: number,
+  sx: number,
+  sy: number,
+  width: number,
+  height: number,
+) {
+  const depthClear = near >= ATMOS_CLEAR_ABOVE ? 1 : near / ATMOS_CLEAR_ABOVE
+  const halfMin = Math.max(Math.min(width, height) * 0.5, 1)
+  const atmosRadiusPx = ATMOS_CENTER_RADIUS * halfMin + ATMOS_CENTER_PAD_PX
+  const radialPx = Math.hypot(sx - width / 2, sy - height / 2)
+  const centerFog = clamp(1 - radialPx / atmosRadiusPx, 0, 1)
+  return clamp((1 - depthClear) * centerFog, 0, 1)
 }
 
 /** Prefer a factor pair so every band shares the same meridians. */
@@ -207,7 +240,10 @@ export function fieldPoses(
     const denom = Math.max(perspective - world.z, 40)
     const sx = width / 2 + (world.x * perspective) / denom
     const sy = height / 2 + (world.y * perspective) / denom
-    const restAlpha = 0.84 + slot.depth * 0.16
+    const near = fieldViewNearness(world.z, radius)
+    const fog = fieldAtmosphereFog(near, sx, sy, width, height)
+    const atmosphere = 1 - fog * (1 - ATMOS_MIN_OPACITY)
+    const atmosBlur = Math.pow(fog, 1.15) * ATMOS_BLUR_MAX
     const behind = occlusionBlur(
       sx - box.width / 2,
       sy - box.height / 2,
@@ -216,9 +252,6 @@ export function fieldPoses(
       occlusion,
     )
     const dimBlur = hovering && !isHover ? HOVER_DIM_BLUR : 0
-    // Mild fade when nearly edge-on to the viewer after world rotate
-    const facing = Math.max(0, -world.z / radius)
-    const graze = hovering && !isHover ? 1 : 0.55 + facing * 0.45
 
     poses.set(slot.id, {
       x: cx - box.width / 2,
@@ -230,8 +263,8 @@ export function fieldPoses(
       rotateY,
       translateZ: cz,
       scale: isHover ? 1.04 : 1,
-      opacity: isHover ? 1 : hovering ? Math.min(restAlpha, 0.72) * graze : restAlpha * graze,
-      blur: isHover ? 0 : Math.max(dimBlur, behind),
+      opacity: isHover ? 1 : hovering ? Math.min(atmosphere, 0.72) : atmosphere,
+      blur: isHover ? 0 : Math.max(dimBlur, behind, atmosBlur),
       z: Math.round(500 - world.z) + (isHover ? 80 : 0),
     })
   }

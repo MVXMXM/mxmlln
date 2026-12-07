@@ -12,6 +12,7 @@ import {
 import { openLightbox } from '../lightbox'
 import {
   applyCardSurface,
+  CARD_SHADOW,
   createCardElement,
   dehydrateCards,
   hydrateCards,
@@ -24,9 +25,13 @@ import { ABOUT_CARD_IDS, aboutPoses } from './layouts/about'
 import {
   buildFieldSlots,
   clampFieldPitch,
+  FIELD_SHADOW_FOG,
+  fieldAtmosphereFog,
   fieldCameraHome,
   fieldMetrics,
   fieldPoses,
+  fieldRotatePoint,
+  fieldViewNearness,
   type FieldCamera,
   type FieldSlot,
 } from './layouts/field'
@@ -450,6 +455,29 @@ export function Orchestrator() {
         cssFade: true,
         mix: snap ? undefined : 0.35,
       })
+      // Prefer: drop shadow once fog builds — keeps rim cards crisp.
+      const radius = metrics.radius
+      const perspective = Math.max(640, Math.min(metrics.width, metrics.height) * 1.15)
+      for (const slot of fieldSlots) {
+        const el = actors.get(slot.id)?.el
+        if (!el) continue
+        if (fieldHoverId === slot.id) {
+          el.style.boxShadow = CARD_SHADOW
+          continue
+        }
+        const world = fieldRotatePoint(
+          slot.ux * radius,
+          slot.uy * radius,
+          slot.uz * radius,
+          fieldCamera,
+        )
+        const denom = Math.max(perspective - world.z, 40)
+        const sx = metrics.width / 2 + (world.x * perspective) / denom
+        const sy = metrics.height / 2 + (world.y * perspective) / denom
+        const near = fieldViewNearness(world.z, radius)
+        const fog = fieldAtmosphereFog(near, sx, sy, metrics.width, metrics.height)
+        el.style.boxShadow = fog > FIELD_SHADOW_FOG ? 'none' : CARD_SHADOW
+      }
       if (fieldHoverId) {
         const hoverEl = actors.get(fieldHoverId)?.el
         if (hoverEl) focusGradeFront(hoverEl, { followOnly: true })

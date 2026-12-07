@@ -52,13 +52,11 @@ export type CardSurfaceMetrics = {
   sizeWide?: number
 }
 
-const ORBIT_THUMB_BORDER = 4
 const ORBIT_THUMB_RADIUS = 16
-const ORBIT_THUMB_SHADOW_Y = 8
-const ORBIT_THUMB_SHADOW_BLUR = 18
 
-const PILE_SHADOW = '0 4px 12px oklch(0.25 0.04 260 / 0.12)'
-const CAROUSEL_SHADOW = '0 0px 30px rgba(0, 0, 0, 0.15)'
+/** Prefer-style dual lift: warm contact edge + soft far blur. */
+export const CARD_SHADOW =
+  '0 1px 2px rgba(20, 18, 15, 0.06), 0 18px 44px -14px rgba(20, 18, 15, 0.22)'
 
 /** Sole owner of border / radius / shadow / pointer chrome. Presenter owns pose. */
 export function applyCardSurface(
@@ -72,6 +70,8 @@ export function applyCardSurface(
   card.style.display = 'block'
   card.style.contentVisibility = 'visible'
   card.style.transformOrigin = 'center center'
+  card.style.border = 'none'
+  card.style.boxShadow = CARD_SHADOW
 
   const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
   if (inner) {
@@ -81,27 +81,21 @@ export function applyCardSurface(
   }
 
   if (surface === 'pile') {
-    card.style.border = `${ORCH.border}px solid #ffffff`
     card.style.borderRadius = `${ORCH.radius}px`
-    card.style.boxShadow = PILE_SHADOW
     card.style.pointerEvents = 'none'
     card.style.cursor = ''
     return
   }
 
   if (surface === 'field') {
-    card.style.border = `${ORCH.border}px solid #ffffff`
     card.style.borderRadius = `${ORCH.radius}px`
-    card.style.boxShadow = PILE_SHADOW
     card.style.pointerEvents = 'auto'
     card.style.cursor = 'pointer'
     return
   }
 
   if (surface === 'carousel') {
-    card.style.border = `${ORCH.border}px solid #ffffff`
     card.style.borderRadius = `${ORCH.radius}px`
-    card.style.boxShadow = CAROUSEL_SHADOW
     card.style.pointerEvents = 'auto'
     card.style.cursor = 'pointer'
     return
@@ -110,13 +104,8 @@ export function applyCardSurface(
   const size = metrics?.size ?? 40
   const sizeWide = metrics?.sizeWide ?? size
   const t = size / Math.max(sizeWide, 1)
-  const border = Math.max(1, ORBIT_THUMB_BORDER * t)
   const radius = Math.max(2, ORBIT_THUMB_RADIUS * t)
-  const shadowY = ORBIT_THUMB_SHADOW_Y * t
-  const shadowBlur = ORBIT_THUMB_SHADOW_BLUR * t
-  card.style.border = `${border}px solid #ffffff`
   card.style.borderRadius = `${radius}px`
-  card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.12)`
   card.style.pointerEvents = 'none'
   card.style.cursor = ''
 }

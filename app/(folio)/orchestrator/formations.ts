@@ -1,6 +1,6 @@
 import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
-import { applyCardSurface } from './actors'
+import { applyCardSurface, CARD_SHADOW } from './actors'
 import type {
   FolioStageMode,
   Pose,
@@ -950,13 +950,10 @@ function applyOrbitSurfaceProgress(
 ) {
   // t=0 orbit thumb → t=1 carousel/pile chrome
   const orbitT = size / Math.max(sizeWide, 1)
-  const border = lerp(Math.max(1, 4 * orbitT), ORCH.border, t)
   const radius = lerp(Math.max(2, 16 * orbitT), ORCH.radius, t)
-  const shadowY = lerp(8 * orbitT, 0, t)
-  const shadowBlur = lerp(18 * orbitT, 30, t)
-  card.style.border = `${border}px solid #ffffff`
+  card.style.border = 'none'
   card.style.borderRadius = `${radius}px`
-  card.style.boxShadow = `0 ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.15)`
+  card.style.boxShadow = CARD_SHADOW
 }
 
 function paintCarousel(logical: number, stepperIndex?: number) {

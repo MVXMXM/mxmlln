@@ -4,6 +4,5 @@ export const ORCH = {
   pile: 400,
   label: 464,
   fanSpread: 200,
-  border: 10,
   radius: 24,
 } as const
