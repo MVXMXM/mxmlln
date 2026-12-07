@@ -1,8 +1,30 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react'
 import lottie from 'lottie-web'
 import { Dock, type DockItem } from '@/app/components/Dock/Dock'
+
+/** TEMP: Field mobile perf A/B — flip false (or delete the gate) to restore the dock. */
+const TEMP_HIDE_MOBILE_DOCK = true
+
+function useNarrowViewport() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia('(max-width: 768px)')
+      mq.addEventListener('change', onChange)
+      return () => mq.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia('(max-width: 768px)').matches,
+    () => false,
+  )
+}
 import {
   bindFolioVisualViewport,
   folioKeyboardLatched,
@@ -270,6 +292,7 @@ async function presentLoadingTurn(frame: HTMLElement, text: string, origin: DOMR
 }
 
 export function HomeDock() {
+  const narrow = useNarrowViewport()
   const turn = useRef<FolioTurn | null>(null)
   const turnId = useRef(0)
   const busy = useRef(false)
@@ -676,9 +699,11 @@ export function HomeDock() {
           {failure}
         </p>
       ) : null}
-      <div className="folio-dock">
-        <Dock onActiveItemChange={selectItem} onSend={send} />
-      </div>
+      {TEMP_HIDE_MOBILE_DOCK && narrow ? null : (
+        <div className="folio-dock">
+          <Dock onActiveItemChange={selectItem} onSend={send} />
+        </div>
+      )}
     </>
   )
 }
