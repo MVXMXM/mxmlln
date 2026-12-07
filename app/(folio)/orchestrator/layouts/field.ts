@@ -194,12 +194,17 @@ export function buildFieldSlots(cards: FolioCard[]): FieldSlot[] {
   return slots
 }
 
+/** Card long-edge as a fraction of sphere radius — keeps relative scale across viewports. */
+const FIELD_BASE_RATIO = 220 / (900 * 0.9)
+/** Floor so portrait phones don’t shrink the orb and flash empty poles. */
+const FIELD_RADIUS_MIN = 600
+
 export function fieldMetrics(viewportWidth = window.innerWidth, viewportHeight = window.innerHeight) {
-  const narrow = viewportWidth < 760
-  const radius = Math.min(viewportWidth, viewportHeight) * 0.9
+  const radius = Math.max(Math.min(viewportWidth, viewportHeight) * 0.9, FIELD_RADIUS_MIN)
   return {
     radius,
-    base: narrow ? 160 : 220,
+    // Was fixed 160/220px — radius scaled, cards didn't, so phones looked oversized.
+    base: radius * FIELD_BASE_RATIO,
   }
 }
 
