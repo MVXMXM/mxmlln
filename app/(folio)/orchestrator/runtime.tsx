@@ -658,7 +658,7 @@ export function Orchestrator() {
       fieldLogoAnim.goToAndStop(0, true)
     }
 
-    /** Match WebIntro face at 300px under the intro, then shrink to 250. */
+    /** Match WebIntro face under the intro, then shrink to rest size. */
     function handoffFieldMark(onCovered?: () => void | Promise<void>) {
       return new Promise<void>((resolve) => {
         fieldLogoAnim.goToAndStop(0, true)

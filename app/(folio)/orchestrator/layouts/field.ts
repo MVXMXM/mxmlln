@@ -58,6 +58,8 @@ const ATMOS_CENTER_FOG_FLOOR = 0.62
 const ATMOS_CENTER_RADIUS = 0.38
 /** Extra pixels added on top of the fractional radius. */
 const ATMOS_CENTER_PAD_PX = 300
+/** Narrow: match the ~25% smaller logo so fewer cards take filter hits. */
+const ATMOS_NARROW_SCALE = 0.75
 /** Prefer drops tile shadow once fog passes this amount. */
 export const FIELD_SHADOW_FOG = 0.35
 
@@ -130,7 +132,9 @@ export function fieldAtmosphereFog(
   const depthClear = near >= ATMOS_CLEAR_ABOVE ? 1 : near / ATMOS_CLEAR_ABOVE
   const depthFog = 1 - depthClear
   const halfMin = Math.max(Math.min(width, height) * 0.5, 1)
-  const atmosRadiusPx = ATMOS_CENTER_RADIUS * halfMin + ATMOS_CENTER_PAD_PX
+  const scale = width <= FIELD_NARROW_MAX_WIDTH ? ATMOS_NARROW_SCALE : 1
+  const atmosRadiusPx =
+    (ATMOS_CENTER_RADIUS * halfMin + ATMOS_CENTER_PAD_PX) * scale
   const radialPx = Math.hypot(sx - width / 2, sy - height / 2)
   const centerFog = clamp(1 - radialPx / atmosRadiusPx, 0, 1)
   const depthWeight = ATMOS_CENTER_FOG_FLOOR + (1 - ATMOS_CENTER_FOG_FLOOR) * depthFog
