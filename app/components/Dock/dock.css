@@ -220,6 +220,17 @@
   -webkit-backdrop-filter: saturate(1.6);
 }
 
+/* Mobile frost — blur only; no SVG/WebGL lens (composer resize stays cheap). */
+.mx-dock .dockDynamicContainer[data-dock-glass='frost'] {
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+}
+
+.mx-dock .dockDynamicContainer[data-dock-glass='frost'] .dockGlassBackdrop,
+.mx-dock .dockDynamicContainer[data-dock-glass='frost'] .dockGlassDefs {
+  display: none !important;
+}
+
 .mx-dock .dockDynamicContainer[data-dock-capture='true'] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs) {
   pointer-events: auto;
 }

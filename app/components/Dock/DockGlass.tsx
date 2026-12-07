@@ -322,8 +322,29 @@ function attachPhotoLiquidGlass(el: HTMLElement) {
 }
 
 export function attachLiquidGlass(el: HTMLElement) {
-  if (usesSvgBackdropLens(navigator.userAgent)) return attachSvgLiquidGlass(el);
-  return attachPhotoLiquidGlass(el);
+  const mq = window.matchMedia(DOCK_FROST_MQ);
+  let dispose: (() => void) | undefined;
+
+  const mount = () => {
+    dispose?.();
+    dispose = undefined;
+    if (mq.matches) {
+      dispose = mountFrostGlass(el);
+      return;
+    }
+    if (usesSvgBackdropLens(navigator.userAgent)) {
+      dispose = attachSvgLiquidGlass(el);
+      return;
+    }
+    dispose = attachPhotoLiquidGlass(el);
+  };
+
+  mount();
+  mq.addEventListener('change', mount);
+  return () => {
+    mq.removeEventListener('change', mount);
+    dispose?.();
+  };
 }
 const PAGE_SCALE = 0.5;
 
@@ -1577,6 +1598,19 @@ function mountCapturedGlass(dock: HTMLElement) {
   };
 }
 
+/** Mobile: CSS blur only — no SVG displacement or capture lens. */
+const DOCK_FROST_MQ = '(max-width: 768px)';
+
+function mountFrostGlass(dock: HTMLElement) {
+  dock.dataset.dockGlass = 'frost';
+  delete dock.dataset.dockNative;
+  delete dock.dataset.dockMoving;
+  delete dock.dataset.dockCapture;
+  return () => {
+    if (dock.dataset.dockGlass === 'frost') delete dock.dataset.dockGlass;
+  };
+}
+
 // CriOS is WebKit, so iOS Chrome falls through with Safari and Firefox.
 function usesSvgBackdropLens(userAgent: string) {
   return /Chrome|Chromium|Edg\//.test(userAgent);
@@ -1728,10 +1762,34 @@ export function DockGlass() {
     const backdrop = ref.current;
     const dock = backdrop?.parentElement;
     if (!backdrop || !dock) return;
-    if (usesSvgBackdropLens(navigator.userAgent)) {
-      return mountSvgLens(dock, backdrop, mapRef, displacementRefs);
-    }
-    return mountCapturedGlass(dock);
+
+    const mq = window.matchMedia(DOCK_FROST_MQ);
+    let dispose: (() => void) | undefined;
+
+    const mount = () => {
+      dispose?.();
+      dispose = undefined;
+      delete dock.dataset.dockGlass;
+      delete dock.dataset.dockNative;
+      delete dock.dataset.dockMoving;
+      delete dock.dataset.dockCapture;
+      if (mq.matches) {
+        dispose = mountFrostGlass(dock);
+        return;
+      }
+      if (usesSvgBackdropLens(navigator.userAgent)) {
+        dispose = mountSvgLens(dock, backdrop, mapRef, displacementRefs);
+        return;
+      }
+      dispose = mountCapturedGlass(dock);
+    };
+
+    mount();
+    mq.addEventListener('change', mount);
+    return () => {
+      mq.removeEventListener('change', mount);
+      dispose?.();
+    };
   }, []);
 
   return (
