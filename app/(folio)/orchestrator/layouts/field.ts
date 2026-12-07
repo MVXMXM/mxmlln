@@ -33,16 +33,25 @@ export type FieldOcclusion = {
 const HOVER_DIM_BLUR = 10
 const HEADLINE_BLUR_MAX = 14
 const HOVER_LIFT = 56
-const PITCH_MAX = 72
+/** Max |pitch| — poles stay out of view; only a slight top/bottom overhang. */
+const PITCH_MAX = 26
 /** Keep bands off the true poles so meridians stay readable. */
 const LAT_MAX_DEG = 64
 /** Tiny latitude wobble only — longitude stays on shared meridians. */
 const JITTER_LAT_DEG = 0.6
-/** Prefer-style atmosphere: wash/blur only in a tight band behind the logo. */
-const ATMOS_MIN_OPACITY = 0.3
+/** Prefer-style atmosphere: wash/blur/desat in a tight band behind the logo. */
+const ATMOS_MIN_OPACITY = 0.18
 const ATMOS_BLUR_MAX = 10
-/** Nearness above this stays fully clear — fog only in the deepest band. */
+/** Full fog drops saturation to this (1 = full color). */
+const ATMOS_MIN_SATURATE = 0.28
+/** Full fog lifts brightness to this (1 = unchanged). */
+const ATMOS_MAX_BRIGHTNESS = 2.0
+/** Full fog drops contrast to this (1 = unchanged). */
+const ATMOS_MIN_CONTRAST = 0.52
+/** Nearness above this is treated as fully forward for depth weighting. */
 const ATMOS_CLEAR_ABOVE = 0.62
+/** Even forward cards get this much fog when parked on the logo pocket. */
+const ATMOS_CENTER_FOG_FLOOR = 0.62
 /** Screen-space radius (× half min-viewport) where atmosphere can apply. */
 const ATMOS_CENTER_RADIUS = 0.38
 /** Extra pixels added on top of the fractional radius. */
@@ -107,7 +116,8 @@ export function fieldViewNearness(worldZ: number, radius: number) {
   return clamp(0.5 + worldZ / (2 * Math.max(radius, 1)), 0, 1)
 }
 
-/** 0 = clear, 1 = full atmosphere — depth fog gated to a small center pocket. */
+/** 0 = clear, 1 = full atmosphere — center pocket gates; depth only strengthens.
+ *  Upper/lower cards pitched onto the logo still fog (depth alone used to zero them). */
 export function fieldAtmosphereFog(
   near: number,
   sx: number,
@@ -116,11 +126,13 @@ export function fieldAtmosphereFog(
   height: number,
 ) {
   const depthClear = near >= ATMOS_CLEAR_ABOVE ? 1 : near / ATMOS_CLEAR_ABOVE
+  const depthFog = 1 - depthClear
   const halfMin = Math.max(Math.min(width, height) * 0.5, 1)
   const atmosRadiusPx = ATMOS_CENTER_RADIUS * halfMin + ATMOS_CENTER_PAD_PX
   const radialPx = Math.hypot(sx - width / 2, sy - height / 2)
   const centerFog = clamp(1 - radialPx / atmosRadiusPx, 0, 1)
-  return clamp((1 - depthClear) * centerFog, 0, 1)
+  const depthWeight = ATMOS_CENTER_FOG_FLOOR + (1 - ATMOS_CENTER_FOG_FLOOR) * depthFog
+  return clamp(centerFog * depthWeight, 0, 1)
 }
 
 /** Prefer a factor pair so every band shares the same meridians. */
@@ -202,8 +214,28 @@ export function clampFieldPitch(pitch: number) {
 export type FieldViewCue = {
   opacity: number
   blur: number
+  /** 1 = full color; falls toward ATMOS_MIN_SATURATE with fog. */
+  saturate: number
+  /** 1 = unchanged; rises toward ATMOS_MAX_BRIGHTNESS with fog. */
+  brightness: number
+  /** 1 = unchanged; falls toward ATMOS_MIN_CONTRAST with fog. */
+  contrast: number
   z: number
   showShadow: boolean
+}
+
+export function fieldCueFilter(
+  blur: number,
+  saturate: number,
+  brightness: number,
+  contrast: number,
+) {
+  const parts: string[] = []
+  if (blur > 0.05) parts.push(`blur(${blur.toFixed(2)}px)`)
+  if (saturate < 0.995) parts.push(`saturate(${saturate.toFixed(3)})`)
+  if (brightness > 1.005) parts.push(`brightness(${brightness.toFixed(3)})`)
+  if (contrast < 0.995) parts.push(`contrast(${contrast.toFixed(3)})`)
+  return parts.length ? parts.join(' ') : 'none'
 }
 
 function fieldSlotBox(slot: FieldSlot, base: number, isHover: boolean) {
@@ -214,9 +246,11 @@ function fieldSlotBox(slot: FieldSlot, base: number, isHover: boolean) {
   return boxForLongEdge(base * depthScale, cardAspect(slot.id))
 }
 
+export type FieldScreenCenter = { sx: number; sy: number }
+
 /**
  * Camera-dependent cues only (atmosphere, z-order, Prefer shadow cutoff).
- * Safe to refresh every drag frame — does not rewrite sphere geometry.
+ * Pass DOM screen centers when available — math projection misses pitched poles.
  */
 export function fieldViewCues(
   slots: FieldSlot[],
@@ -224,6 +258,7 @@ export function fieldViewCues(
   metrics: FieldMetrics,
   hoverId: string | null = null,
   occlusion: FieldOcclusion | null = null,
+  screenCenters?: Map<string, FieldScreenCenter>,
 ): Map<string, FieldViewCue> {
   const { width, height, radius, base } = metrics
   const hovering = Boolean(hoverId)
@@ -236,8 +271,9 @@ export function fieldViewCues(
     const r = radius - (isHover ? HOVER_LIFT : 0)
     const world = fieldRotatePoint(slot.ux * r, slot.uy * r, slot.uz * r, camera)
     const denom = Math.max(perspective - world.z, 40)
-    const sx = width / 2 + (world.x * perspective) / denom
-    const sy = height / 2 + (world.y * perspective) / denom
+    const projected = screenCenters?.get(slot.id)
+    const sx = projected?.sx ?? width / 2 + (world.x * perspective) / denom
+    const sy = projected?.sy ?? height / 2 + (world.y * perspective) / denom
     const near = fieldViewNearness(world.z, radius)
     const fog = fieldAtmosphereFog(near, sx, sy, width, height)
     const atmosphere = 1 - fog * (1 - ATMOS_MIN_OPACITY)
@@ -251,10 +287,18 @@ export function fieldViewCues(
     )
     const dimBlur = hovering && !isHover ? HOVER_DIM_BLUR : 0
 
+    const blur = isHover ? 0 : Math.max(dimBlur, behind, atmosBlur)
+    const saturate = isHover ? 1 : 1 - fog * (1 - ATMOS_MIN_SATURATE)
+    const brightness = isHover ? 1 : 1 + fog * (ATMOS_MAX_BRIGHTNESS - 1)
+    const contrast = isHover ? 1 : 1 - fog * (1 - ATMOS_MIN_CONTRAST)
     cues.set(slot.id, {
       opacity: isHover ? 1 : hovering ? Math.min(atmosphere, 0.72) : atmosphere,
-      blur: isHover ? 0 : Math.max(dimBlur, behind, atmosBlur),
-      z: Math.round(500 - world.z) + (isHover ? 80 : 0),
+      blur,
+      saturate,
+      brightness,
+      contrast,
+      // CSS +Z toward viewer — nearer cards must stack above.
+      z: Math.round(500 + world.z) + (isHover ? 80 : 0),
       showShadow: isHover || fog <= FIELD_SHADOW_FOG,
     })
   }
@@ -271,10 +315,11 @@ export function fieldPoses(
   metrics: FieldMetrics,
   hoverId: string | null = null,
   occlusion: FieldOcclusion | null = null,
+  screenCenters?: Map<string, FieldScreenCenter>,
 ): Map<string, Pose> {
   const { radius, base } = metrics
   const poses = new Map<string, Pose>()
-  const cues = fieldViewCues(slots, camera, metrics, hoverId, occlusion)
+  const cues = fieldViewCues(slots, camera, metrics, hoverId, occlusion, screenCenters)
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id

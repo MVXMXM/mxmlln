@@ -27,6 +27,7 @@ import {
   clampFieldPitch,
   fieldCameraHome,
   fieldMetrics,
+  fieldCueFilter,
   fieldPoses,
   fieldViewCues,
   type FieldCamera,
@@ -433,6 +434,22 @@ export function Orchestrator() {
       }
     }
 
+    /** Real painted centers — math projection drifts for pitched polar cards. */
+    function fieldScreenCenters() {
+      const centers = new Map<string, { sx: number; sy: number }>()
+      for (const slot of fieldSlots) {
+        const el = actors.get(slot.id)?.el
+        if (!el) continue
+        const rect = el.getBoundingClientRect()
+        if (rect.width < 1 || rect.height < 1) continue
+        centers.set(slot.id, {
+          sx: rect.left + rect.width / 2,
+          sy: rect.top + rect.height / 2,
+        })
+      }
+      return centers
+    }
+
     /**
      * Camera-dependent cues. `live` updates opacity/blur/z during spin;
      * at rest, presenter owns fade via geometry poses — only sync Prefer shadow.
@@ -446,20 +463,27 @@ export function Orchestrator() {
         metrics,
         fieldHoverId,
         fieldHeadlineOcclusion(),
+        fieldScreenCenters(),
       )
       for (const [id, cue] of cues) {
         const actor = actors.get(id)
         if (!actor) continue
         const { el } = actor
         const nextShadow = cue.showShadow ? CARD_SHADOW : 'none'
+        const nextFilter = fieldCueFilter(
+          cue.blur,
+          cue.saturate,
+          cue.brightness,
+          cue.contrast,
+        )
+        // View pass owns filter (blur + desat) so presenter blur-only doesn't wipe it.
         if (el.style.boxShadow !== nextShadow) el.style.boxShadow = nextShadow
+        if (el.style.filter !== nextFilter) el.style.filter = nextFilter
         if (!live) continue
         const nextOp = String(cue.opacity)
-        const nextFilter = cue.blur ? `blur(${cue.blur}px)` : 'none'
         const nextZ = String(cue.z)
         if (el.style.transition) el.style.transition = 'none'
         if (el.style.opacity !== nextOp) el.style.opacity = nextOp
-        if (el.style.filter !== nextFilter) el.style.filter = nextFilter
         if (el.style.zIndex !== nextZ) el.style.zIndex = nextZ
         actor.current = {
           ...actor.current,
@@ -488,6 +512,7 @@ export function Orchestrator() {
         metrics,
         fieldHoverId,
         fieldHeadlineOcclusion(),
+        fieldScreenCenters(),
       )
       presenter.setTargets(poses, {
         snap,
