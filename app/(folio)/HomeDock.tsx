@@ -484,6 +484,10 @@ export function HomeDock() {
     else if (item === 'about') window.__folioSetMode?.('about')
   }
 
+  function onComposerFocus() {
+    openChat()
+  }
+
   async function send(value: string) {
     if (busy.current) return
     busy.current = true
@@ -656,7 +660,11 @@ export function HomeDock() {
         </p>
       ) : null}
       <div className="folio-dock">
-        <Dock onActiveItemChange={selectItem} onSend={send} />
+        <Dock
+          onActiveItemChange={selectItem}
+          onSend={send}
+          onComposerFocus={onComposerFocus}
+        />
       </div>
     </>
   )

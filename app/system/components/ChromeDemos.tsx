@@ -229,7 +229,16 @@ export function DockDemo() {
             <WorkSkeleton />
           )}
         </div>
-        <Dock contained activeItem={selected} onActiveItemChange={select} onSend={() => setSent((count) => count + 1)} />
+        <Dock
+          contained
+          activeItem={selected}
+          onActiveItemChange={select}
+          onComposerFocus={() => select('chat')}
+          onSend={() => {
+            select('chat')
+            setSent((count) => count + 1)
+          }}
+        />
       </div>
     </div>
   );
