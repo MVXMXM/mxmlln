@@ -13,28 +13,35 @@ flowchart TD
   Prompt[User prompt] --> Context[Read on-screen context]
   Context --> CtxType{Context}
   CtxType -->|Overview / all work| ScopeAll[Reason over all work]
-  CtxType -->|Detail view| RelCtx["Context relevant to prompt? · S1"]
+  CtxType -->|Detail view| RelCtx["AssessContextRelevance · S1"]
   CtxType -->|Artifact view| RelCtx
   RelCtx -->|Yes| ScopeCtx[Reason over prompt relative to context]
   RelCtx -->|No| ScopeAll
-  ScopeCtx --> Clear["Intent clear? · S1"]
+  ScopeCtx --> Clear["AssessIntentClarity · S1"]
   ScopeAll --> Clear
-  Clear -->|No| Clarify["Ask follow-up question · S2"]
+  Clear -->|No| Clarify["ClarifyIntent · S2"]
   Clarify --> Prompt
-  Clear -->|Yes| Match["Relevant artifacts in catalog? · S1"]
+  Clear -->|Yes| Match["SelectArtifacts · S1"]
   Match -->|No| Error[Error for now]
-  Match -->|Yes| Single["All pertain to one case study or article? · S1"]
-  Single -->|Yes| ShowAuthored[Display that case study or article]
-  Single -->|No| Collage[Create collage of relevant artifacts]
-  ShowAuthored --> Blurb["Write blurb · S2"]
+  Match -->|Yes| Single["ResolveDetailView · S1"]
+  Single -->|Case study / article| ShowAuthored[Display authored detail]
+  Single -->|Collage| Collage[Display collage]
+  ShowAuthored --> Blurb["WriteBlurb · S2"]
   Collage --> Blurb
-
-  subgraph Legend[" "]
-    direction LR
-    L1["S1 · System 1 Decisions — judgments & selection"]
-    L2["S2 · System 2 Responses — prose"]
-  end
 ```
+
+### Intents
+
+Named model-facing actions on the map (verbs, not views). Parameters/results are the contract for the prompt rework — System 2 never selects.
+
+| Intent | System | Parameters | Result |
+| --- | --- | --- | --- |
+| **AssessContextRelevance** | S1 | `prompt`, `context` (overview \| detail \| artifact) | `corpus`: `context` \| `all-work` |
+| **AssessIntentClarity** | S1 | `prompt`, `corpus` | `clear`: bool |
+| **ClarifyIntent** | S2 | `prompt`, `corpus`, ambiguity hint | `followUpQuestion` |
+| **SelectArtifacts** | S1 | `prompt`, `corpus`, catalog projection | `artifactIds` (empty → error for now) |
+| **ResolveDetailView** | S1 | `artifactIds`, authored detail index | `detailView`: case study \| article \| collage (+ id when authored) |
+| **WriteBlurb** | S2 | `prompt`, `artifactIds`, `detailView` | `blurb` |
 
 ## Views
 
