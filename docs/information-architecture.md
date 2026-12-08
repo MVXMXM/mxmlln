@@ -30,18 +30,18 @@ flowchart TD
   Collage --> Blurb
 ```
 
-### Intents
+### Tools
 
-Named model-facing actions on the map (verbs, not views). Parameters/results are the contract for the prompt rework — System 2 never selects.
+Named model-facing actions the assistant can invoke while handling a prompt (verbs, not views). Parameters/results are the contract for the prompt rework — System 2 never selects.
 
-| Intent | System | Parameters | Result |
-| --- | --- | --- | --- |
-| **AssessContextRelevance** | S1 | `prompt`, `context` (overview \| detail \| artifact) | `corpus`: `context` \| `all-work` |
-| **AssessIntentClarity** | S1 | `prompt`, `corpus` | `clear`: bool |
-| **ClarifyIntent** | S2 | `prompt`, `corpus`, ambiguity hint | `followUpQuestion` |
-| **SelectArtifacts** | S1 | `prompt`, `corpus`, catalog projection | `artifactIds` (empty → error for now) |
-| **ResolveDetailView** | S1 | `artifactIds`, authored detail index | `detailView`: case study \| article \| collage (+ id when authored) |
-| **WriteBlurb** | S2 | `prompt`, `artifactIds`, `detailView` | `blurb` |
+| Tool | System | Description | Parameters | Result |
+| --- | --- | --- | --- | --- |
+| **AssessContextRelevance** | S1 | Decide whether on-screen context is about the visitor’s prompt, or search should widen to all work | `prompt`, `context` (overview \| detail \| artifact) | `corpus`: `context` \| `all-work` |
+| **AssessIntentClarity** | S1 | Decide whether the prompt is clear enough to select work | `prompt`, `corpus` | `clear`: bool |
+| **ClarifyIntent** | S2 | Ask a short follow-up when intent is unclear | `prompt`, `corpus`, ambiguity hint | `followUpQuestion` |
+| **SelectArtifacts** | S1 | Pick catalog artifacts that best match the prompt within the chosen corpus | `prompt`, `corpus`, catalog projection | `artifactIds` (empty → error for now) |
+| **ResolveDetailView** | S1 | Choose how to present the shortlist: authored case study / article, or a collage | `artifactIds`, authored detail index | `detailView`: case study \| article \| collage (+ id when authored) |
+| **WriteBlurb** | S2 | Write the answer blurb for the selected artifacts and detail view | `prompt`, `artifactIds`, `detailView` | `blurb` |
 
 ## Views
 
