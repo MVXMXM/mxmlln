@@ -52,6 +52,11 @@ const ATMOS_MAX_BRIGHTNESS = 2.0
 const ATMOS_MIN_CONTRAST = 0.52
 /** Nearness above this is treated as fully forward for depth weighting. */
 const ATMOS_CLEAR_ABOVE = 0.62
+/**
+ * Past this nearness, compensate scale so CSS perspective stops enlarging cards.
+ * Symmetric about the view axis — leave/enter limbs match at the cap.
+ */
+const NEAR_SIZE_CAP = 0.7
 /** Even forward cards get this much fog when parked on the logo pocket. */
 const ATMOS_CENTER_FOG_FLOOR = 0.62
 /** Screen-space radius (× half min-viewport) where atmosphere can apply. */
@@ -189,6 +194,9 @@ function slotDirection(
 /**
  * Middle bands share meridians; top/bottom (tightest rings) split the remainder
  * evenly and space freely around their latitude — no forced meridian snap.
+ *
+ * Catalog order fills column-major (down each meridian, then next) so the
+ * orb→carousel ribbon can keep catalog + startIndex without scatter.
  */
 export function buildOrbSlots(
   cards: FolioCard[],
@@ -196,14 +204,7 @@ export function buildOrbSlots(
 ): OrbSlot[] {
   const narrow = options?.narrow ?? false
   const rand = randStream(0x51ed)
-  const order = cards.map((_, i) => i)
-  for (let i = order.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rand() * (i + 1))
-    const swap = order[i]!
-    order[i] = order[j]!
-    order[j] = swap
-  }
-  const n = order.length
+  const n = cards.length
   if (n === 0) return []
 
   const { rows, cols } = gridShape(n, narrow)
@@ -243,7 +244,7 @@ export function buildOrbSlots(
 
   const slots: OrbSlot[] = []
   let cursor = 0
-  const take = () => cards[order[cursor++]!]!
+  const take = () => cards[cursor++]!
 
   const placeRing = (count: number, row: number, sharedMeridians: boolean) => {
     if (count <= 0) return
@@ -259,20 +260,25 @@ export function buildOrbSlots(
     }
   }
 
+  const placeMiddleColumns = () => {
+    let placed = 0
+    const rowBase = usePoles ? 1 : 0
+    for (let col = 0; col < cols && placed < middleCount; col += 1) {
+      const lon = (col / cols) * Math.PI * 2
+      for (let m = 0; m < middleRows && placed < middleCount; m += 1) {
+        const card = take()
+        slots.push({ id: card.id, ...slotDirection(latAt(rowBase + m), lon, rand) })
+        placed += 1
+      }
+    }
+  }
+
   if (usePoles) {
     placeRing(topCount, 0, false)
-    for (let m = 0; m < middleRows; m += 1) {
-      const rowCards = Math.min(cols, middleCount - m * cols)
-      if (rowCards <= 0) break
-      placeRing(rowCards, m + 1, true)
-    }
+    placeMiddleColumns()
     placeRing(bottomCount, totalRows - 1, false)
   } else {
-    for (let r = 0; r < totalRows; r += 1) {
-      const rowCards = Math.min(cols, n - slots.length)
-      if (rowCards <= 0) break
-      placeRing(rowCards, r, rowCards === cols)
-    }
+    placeMiddleColumns()
   }
 
   // Safety — any stragglers from count math land on the equator, evenly spaced.
@@ -320,6 +326,8 @@ export type OrbViewCue = {
   brightness: number
   /** 1 = unchanged; falls toward ATMOS_MIN_CONTRAST with fog. */
   contrast: number
+  /** Perspective size lock — must update live on spin/drag with camera. */
+  scale: number
   z: number
   showShadow: boolean
 }
@@ -344,6 +352,18 @@ function orbSlotBox(slot: OrbSlot, base: number, isHover: boolean) {
   let depthScale = (0.78 + (slot.depth - 0.22) * (0.22 / 0.78)) * latScale
   if (isHover) depthScale *= 1.06
   return boxForLongEdge(base * depthScale, cardAspect(slot.id))
+}
+
+function orbPerspectiveScale(worldZ: number, perspective: number) {
+  return perspective / Math.max(perspective - worldZ, 40)
+}
+
+/** Counter CSS perspective so cards don't keep growing once nearer than NEAR_SIZE_CAP. */
+function orbSizeCapScale(worldZ: number, radius: number, perspective: number) {
+  const near = orbViewNearness(worldZ, radius)
+  if (near <= NEAR_SIZE_CAP) return 1
+  const zCap = (NEAR_SIZE_CAP - 0.5) * 2 * radius
+  return orbPerspectiveScale(zCap, perspective) / orbPerspectiveScale(worldZ, perspective)
 }
 
 export type OrbScreenCenter = { sx: number; sy: number }
@@ -395,12 +415,14 @@ export function orbViewCues(
     const saturate = isHover || lite ? 1 : 1 - fog * (1 - ATMOS_MIN_SATURATE)
     const brightness = isHover || lite ? 1 : 1 + fog * (ATMOS_MAX_BRIGHTNESS - 1)
     const contrast = isHover || lite ? 1 : 1 - fog * (1 - ATMOS_MIN_CONTRAST)
+    const sizeCap = orbSizeCapScale(world.z, radius, perspective)
     cues.set(slot.id, {
       opacity: isHover ? 1 : hovering ? Math.min(atmosphere, 0.72) : atmosphere,
       blur,
       saturate,
       brightness,
       contrast,
+      scale: (isHover ? 1.04 : 1) * sizeCap,
       // CSS +Z toward viewer — nearer cards must stack above.
       z: Math.round(500 + world.z) + (isHover ? 80 : 0),
       showShadow: isHover || fog <= ORB_SHADOW_FOG,
@@ -450,7 +472,7 @@ export function orbPoses(
       rotateX,
       rotateY,
       translateZ: cz,
-      scale: isHover ? 1.04 : 1,
+      scale: cue.scale,
       opacity: cue.opacity,
       blur: cue.blur,
       z: cue.z,

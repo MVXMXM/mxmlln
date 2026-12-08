@@ -58,6 +58,8 @@ const ORB_IDLE_SPIN = 0.02
 const ORB_LOGO_AIM_MIX = 0.213
 /** Wait before facing the user again — bridges gaps between nearby cards. */
 const ORB_LOGO_RETURN_DELAY_MS = 280
+/** Orb click: rotate selected card to center + fade logo before carousel. */
+const ORB_CENTER_MS = 520
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -246,6 +248,9 @@ export function Orchestrator() {
     let orbIntroLocked = false
     /** True while park→entrance grow is running (cards no longer held at scale 0). */
     let orbEntrancePlaying = false
+    /** Blocks re-entry while center→carousel prelude runs. */
+    let orbCarouselLock = false
+    let orbCenterRaf = 0
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -584,7 +589,7 @@ export function Orchestrator() {
     }
 
     /**
-     * Camera-dependent cues. `live` updates opacity/blur/z during spin;
+     * Camera-dependent cues. `live` updates opacity/blur/z/scale during spin;
      * at rest, presenter owns fade via geometry poses — only sync Prefer shadow.
      */
     function paintOrbView(live = false) {
@@ -618,18 +623,26 @@ export function Orchestrator() {
         if (el.style.transition) el.style.transition = 'none'
         if (el.style.opacity !== nextOp) el.style.opacity = nextOp
         if (el.style.zIndex !== nextZ) el.style.zIndex = nextZ
-        actor.current = {
+        const pose = {
           ...actor.current,
           opacity: cue.opacity,
           blur: cue.blur,
           z: cue.z,
+          scale: cue.scale,
         }
+        actor.current = pose
         actor.target = {
           ...actor.target,
           opacity: cue.opacity,
           blur: cue.blur,
           z: cue.z,
+          scale: cue.scale,
         }
+        // Size cap follows camera — rewrite transform without a full geometry pass.
+        const rx = pose.rotateX ?? 0
+        const ry = pose.rotateY ?? 0
+        const tz = pose.translateZ ?? 0
+        el.style.transform = `translate3d(${pose.x}px, ${pose.y}px, ${tz}px) rotateY(${ry}deg) rotateX(${rx}deg) rotate(${pose.rotate}deg) scale(${pose.scale})`
       }
     }
 
@@ -1202,15 +1215,146 @@ export function Orchestrator() {
         .map((card) => actors.get(card.id)?.el)
         .filter((el): el is HTMLElement => Boolean(el))
       if (!group.length) return
-      document.body.dataset.folioCarouselSource = 'pile'
-      openPileCarousel(group)
+      openPileCarousel(group, { source: 'pile' })
+    }
+
+    /** Screen-space error of a card vs viewport center (px). */
+    function cardScreenError(cardId: string) {
+      const el = actors.get(cardId)?.el
+      if (!el) return null
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return null
+      return {
+        x: rect.left + rect.width / 2 - window.innerWidth / 2,
+        y: rect.top + rect.height / 2 - window.innerHeight / 2,
+      }
+    }
+
+    function shrinkOrbMark() {
+      cancelOrbLogoReturn()
+      stopOrbLogoAim()
+      if (orbLogoStop) {
+        clearTimeout(orbLogoStop)
+        orbLogoStop = null
+      }
+      orbLogoAnim.pause()
+      orbMark.classList.remove('is-in')
+    }
+
+    /**
+     * Fade logo out and servo the orb so the clicked card hits viewport center.
+     * Screen-space only — clicks are always on the visible front; no absolute
+     * slot facing (that was flipping to the back hemisphere).
+     */
+    function preludeOrbCarousel(cardId: string) {
+      return new Promise<void>((resolve) => {
+        stopOrbIdle()
+        if (orbRaf) {
+          cancelAnimationFrame(orbRaf)
+          orbRaf = 0
+        }
+        if (orbCenterRaf) {
+          cancelAnimationFrame(orbCenterRaf)
+          orbCenterRaf = 0
+        }
+        setOrbHover(null)
+        shrinkOrbMark()
+        const t0 = performance.now()
+        // px → camera deg. Calibrate X/Y signs independently — yaw can be
+        // right while pitch is inverted, and a joint hypot check hides that.
+        const yawGain = 0.055
+        const pitchGain = 0.07
+        const donePx = 3
+        let yawSign = -1
+        let pitchSign = 1
+        let calibrated = false
+
+        const tick = (now: number) => {
+          orbCenterRaf = 0
+          if (mode !== 'orb') {
+            resolve()
+            return
+          }
+          const err = cardScreenError(cardId)
+          const elapsed = now - t0
+          if (
+            !err ||
+            (Math.abs(err.x) < donePx && Math.abs(err.y) < donePx) ||
+            elapsed >= ORB_CENTER_MS
+          ) {
+            paintOrb(true)
+            resolve()
+            return
+          }
+          const fade = 1 - Math.min(1, elapsed / ORB_CENTER_MS) * 0.45
+          const gy = yawGain * fade
+          const gp = pitchGain * fade
+          // No pitch clamp here — idle PITCH_MAX blocks top/bottom cards from
+          // reaching viewport center; carousel opens immediately after.
+          orbCamera = {
+            yaw: orbCamera.yaw + yawSign * err.x * gy,
+            pitch: orbCamera.pitch + pitchSign * err.y * gp,
+          }
+          orbCamTarget = { ...orbCamera }
+          spinOrbWorld({ syncLogo: false })
+          if (!calibrated) {
+            calibrated = true
+            const after = cardScreenError(cardId)
+            if (after) {
+              let fixed = false
+              if (Math.abs(after.x) > Math.abs(err.x) + 0.5) {
+                yawSign *= -1
+                orbCamera = {
+                  ...orbCamera,
+                  yaw: orbCamera.yaw + 2 * yawSign * err.x * gy,
+                }
+                fixed = true
+              }
+              if (Math.abs(after.y) > Math.abs(err.y) + 0.5) {
+                pitchSign *= -1
+                orbCamera = {
+                  ...orbCamera,
+                  pitch: orbCamera.pitch + 2 * pitchSign * err.y * gp,
+                }
+                fixed = true
+              }
+              if (fixed) {
+                orbCamTarget = { ...orbCamera }
+                spinOrbWorld({ syncLogo: false })
+              }
+            }
+          }
+          orbCenterRaf = requestAnimationFrame(tick)
+        }
+        orbCenterRaf = requestAnimationFrame(tick)
+      })
+    }
+
+    async function openOrbCarousel(card: FolioCard) {
+      if (mode !== 'orb' || orbIntroLocked || orbCarouselLock) return
+      orbCarouselLock = true
+      try {
+        await preludeOrbCarousel(card.id)
+        if (mode !== 'orb') return
+        const group = orbCards
+          .map((item) => actors.get(item.id)?.el)
+          .filter((el): el is HTMLElement => Boolean(el))
+        if (!group.length) return
+        const startIndex = Math.max(
+          0,
+          group.findIndex((el) => el.dataset.cardId === card.id),
+        )
+        openPileCarousel(group, { source: 'orb', startIndex })
+      } finally {
+        orbCarouselLock = false
+      }
     }
 
     function closePileView() {
-      if (mode === 'piles') return
+      if (mode === 'piles' || mode === 'orb') return
+      const source = document.body.dataset.folioCarouselSource
       void closePileCarousel().then(() => {
-        if (document.body.dataset.folioCarouselSource === 'pile') return
-        setMode('piles')
+        setMode(source === 'orb' ? 'orb' : 'piles')
       })
     }
 
@@ -1318,7 +1462,8 @@ export function Orchestrator() {
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (document.body.dataset.folioCarouselSource === 'pile') closePileView()
+      const source = document.body.dataset.folioCarouselSource
+      if (source === 'pile' || source === 'orb') closePileView()
     }
     const onResize = () => {
       if (mode === 'orb') {
@@ -1399,10 +1544,7 @@ export function Orchestrator() {
         /* already released */
       }
       if (drag.moved) scheduleOrbLogoReturn()
-      if (!drag.moved && drag.card) {
-        const el = actors.get(drag.card.id)?.el
-        if (el) openCard(drag.card, el)
-      }
+      if (!drag.moved && drag.card) openOrbCarousel(drag.card)
       if (drag.moved) paintOrb(true)
       const under = document.elementFromPoint(event.clientX, event.clientY)
       const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
@@ -1510,6 +1652,7 @@ export function Orchestrator() {
       if (orbEntranceTimer) window.clearTimeout(orbEntranceTimer)
       if (orbLogoStop) clearTimeout(orbLogoStop)
       if (orbLogoReturnTimer) clearTimeout(orbLogoReturnTimer)
+      if (orbCenterRaf) cancelAnimationFrame(orbCenterRaf)
       stopOrbLogoAim()
       orbLogoAnim.destroy()
       presenter.dispose()

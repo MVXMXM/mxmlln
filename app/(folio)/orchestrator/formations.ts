@@ -211,6 +211,8 @@ export const ORBIT_HOLD_MS = 2000
 /** Shorter hold for pile browse — chat keeps ORBIT_HOLD_MS. */
 export const PILE_ORBIT_HOLD_MS = 450
 export const ORBIT_TRAVEL_MS = 1100
+/** Orb→carousel: ease ring from selected-card anchor to canonical center. */
+const CAROUSEL_RECENTER_MS = 420
 
 const ORBIT_REORBIT_CULL_MS = 160
 const ORBIT_REORBIT_MS = 400
@@ -695,39 +697,41 @@ function mountCarouselStepper(cardCount: number) {
   headline.className = 'folio-carousel-headline'
   chrome.appendChild(headline)
 
-  const stops = stepperStopCount(cardCount)
-  if (stops >= 2) {
-    const root = document.createElement('div')
-    root.className = 'folio-carousel-stepper'
-
-    const pill = document.createElement('div')
-    pill.className = 'folio-carousel-pill'
-    pill.setAttribute('role', 'tablist')
-    pill.setAttribute('aria-label', 'Card pages')
-    for (let i = 0; i < stops; i++) {
-      const cardIndex = cardIndexForStop(i, cardCount, stops)
-      const dot = document.createElement('button')
-      dot.type = 'button'
-      dot.className = 'folio-carousel-dot'
-      dot.setAttribute('role', 'tab')
-      dot.setAttribute('aria-label', `Show card ${cardIndex + 1}`)
-      const fill = document.createElement('span')
-      fill.className = 'folio-carousel-dot-fill'
-      fill.setAttribute('aria-hidden', 'true')
-      dot.appendChild(fill)
-      dot.addEventListener('click', (event) => {
-        event.preventDefault()
-        pauseCarouselAutoplay()
-        snapCarousel(cardIndexForStop(i, cardCount, stops))
-      })
-      pill.appendChild(dot)
-    }
-    lockCarouselPillWidth(pill, stops)
-    root.appendChild(pill)
-    chrome.appendChild(root)
-    carouselStepper = root
-    carouselPlaying = !motion()
-  }
+  // Stepper paused while we test dense carousels (e.g. full orb catalog).
+  // const stops = stepperStopCount(cardCount)
+  // if (stops >= 2) {
+  //   const root = document.createElement('div')
+  //   root.className = 'folio-carousel-stepper'
+  //
+  //   const pill = document.createElement('div')
+  //   pill.className = 'folio-carousel-pill'
+  //   pill.setAttribute('role', 'tablist')
+  //   pill.setAttribute('aria-label', 'Card pages')
+  //   for (let i = 0; i < stops; i++) {
+  //     const cardIndex = cardIndexForStop(i, cardCount, stops)
+  //     const dot = document.createElement('button')
+  //     dot.type = 'button'
+  //     dot.className = 'folio-carousel-dot'
+  //     dot.setAttribute('role', 'tab')
+  //     dot.setAttribute('aria-label', `Show card ${cardIndex + 1}`)
+  //     const fill = document.createElement('span')
+  //     fill.className = 'folio-carousel-dot-fill'
+  //     fill.setAttribute('aria-hidden', 'true')
+  //     dot.appendChild(fill)
+  //     dot.addEventListener('click', (event) => {
+  //       event.preventDefault()
+  //       pauseCarouselAutoplay()
+  //       snapCarousel(cardIndexForStop(i, cardCount, stops))
+  //     })
+  //     pill.appendChild(dot)
+  //   }
+  //   lockCarouselPillWidth(pill, stops)
+  //   root.appendChild(pill)
+  //   chrome.appendChild(root)
+  //   carouselStepper = root
+  //   carouselPlaying = !motion()
+  // }
+  void cardCount
 
   document.body.appendChild(chrome)
   carouselChrome = chrome
@@ -1113,12 +1117,16 @@ function carouselDragGain() {
   return carousel.step / Math.max(48, carousel.size * 0.75)
 }
 
-function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
+function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) {
   disposeCarousel()
   const metrics = carouselMetrics(cards.length)
   grid.classList.add('is-carousel')
   cards.forEach((card) => styleCarouselCard(card, metrics.size))
   mountCarouselStepper(cards.length)
+  const origin = cards.length
+    ? ((Math.round(startIndex) % cards.length) + cards.length) % cards.length
+    : 0
+  const startOffset = origin * metrics.step
 
   const onWheel = (event: WheelEvent) => {
     if (!carousel) return
@@ -1270,8 +1278,8 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
 
   carousel = {
     cards,
-    offset: 0,
-    rest: 0,
+    offset: startOffset,
+    rest: startOffset,
     velocity: 0,
     size: metrics.size,
     radius: metrics.radius,
@@ -1281,7 +1289,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
     grid,
     springFrame: 0,
     inputUntil: 0,
-    gestureOrigin: 0,
+    gestureOrigin: origin,
     drag: null,
     dispose: () => {
       stopCarouselSpring()
@@ -1300,7 +1308,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[]) {
       grid.classList.remove('is-carousel')
     },
   }
-  paintCarousel(0)
+  paintCarousel(startOffset, origin)
 }
 
 export function reorbitSession(grid: HTMLElement): Promise<void> {
@@ -1705,13 +1713,14 @@ function ensureCarouselHost(): HTMLElement {
   return host
 }
 
-function mountPileCarouselClose() {
+function mountPileCarouselClose(source: 'pile' | 'orb' = 'pile') {
   removePileCarouselClose()
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'folio-all-work'
-  btn.setAttribute('aria-label', 'All work')
-  btn.textContent = 'all work'
+  const label = source === 'orb' ? 'overview' : 'all work'
+  btn.setAttribute('aria-label', label)
+  btn.textContent = label
   btn.addEventListener('click', () => {
     window.collapseExpandedPile?.()
   })
@@ -1720,15 +1729,44 @@ function mountPileCarouselClose() {
   pileCarouselCloseGlass = attachLiquidGlass(btn)
 }
 
-/** Direct pile → carousel lerp (no orbit bridge). */
-export function openPileCarousel(cards: HTMLElement[]) {
+/** Direct pile/orb → carousel lerp (no orbit bridge). */
+export function openPileCarousel(
+  cards: HTMLElement[],
+  opts?: { source?: 'pile' | 'orb'; startIndex?: number },
+) {
   if (!cards.length) return
+  const source = opts?.source ?? 'pile'
+  const startIndex = (() => {
+    if (!cards.length) return 0
+    const raw = Math.round(opts?.startIndex ?? 0)
+    return ((raw % cards.length) + cards.length) % cards.length
+  })()
   const token = ++motionToken
   disposeCarousel()
   stopOrbit()
   syncFolioVisualViewport()
   window.scrollTo(0, 0)
   window.__folioUnlockStageOffset?.()
+
+  // Orb: screen centers for place, logical pose boxes for size (skip perspective AABBs).
+  const focusCard = cards[startIndex]
+  const focusId = focusCard?.dataset.cardId
+  const preSnapshots =
+    source === 'orb' ? (window.__folioLocalSnapshot?.() ?? new Map()) : null
+  const screenCenters =
+    source === 'orb'
+      ? new Map(
+          cards
+            .map((card) => {
+              const id = card.dataset.cardId
+              if (!id) return null
+              const r = card.getBoundingClientRect()
+              return [id, { x: r.left + r.width / 2, y: r.top + r.height / 2 }] as const
+            })
+            .filter((entry): entry is readonly [string, { x: number; y: number }] => Boolean(entry)),
+        )
+      : null
+  const focusScreen = focusId ? screenCenters?.get(focusId) : null
 
   const run = () => {
     if (token !== motionToken) return
@@ -1738,7 +1776,7 @@ export function openPileCarousel(cards: HTMLElement[]) {
     host.classList.remove('is-orbit')
     host.classList.add('is-result', 'is-carousel')
 
-    document.body.dataset.folioCarouselSource = 'pile'
+    document.body.dataset.folioCarouselSource = source
     document.body.dataset.folioMode = 'carousel'
     window.__folioSetMode?.('carousel')
 
@@ -1753,32 +1791,93 @@ export function openPileCarousel(cards: HTMLElement[]) {
     // Stage-local poses — avoids viewport↔stage conversion drift after scroll.
     const stageEl = document.querySelector<HTMLElement>('.folio-card-stage')
     const sr = stageEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
-    const snapshots = window.__folioLocalSnapshot?.() ?? new Map()
+    const snapshots = preSnapshots ?? window.__folioLocalSnapshot?.() ?? new Map()
     const hidePoses = new Map<string, Pose>()
     const fromPoses = new Map<string, Pose>()
     for (const card of orchestratorCards()) {
       const id = card.dataset.cardId
       if (!id) continue
       card.style.transition = 'none'
-      const snap = snapshots.get(id)
       if (!keep.has(card)) {
         card.style.pointerEvents = 'none'
+        const snap = snapshots.get(id)
         if (snap) hidePoses.set(id, { ...snap, opacity: 0, blur: 0 })
         continue
       }
-      if (snap) fromPoses.set(id, { ...snap, opacity: 1, blur: 0, z: 40 })
+      const hero = id === focusId
+      const center = screenCenters?.get(id)
+      const snap = snapshots.get(id)
+      if (center && snap) {
+        const w = Math.max(1, snap.width * (snap.scale || 1))
+        const h = Math.max(1, snap.height * (snap.scale || 1))
+        fromPoses.set(id, {
+          x: center.x - sr.left - w / 2,
+          y: center.y - sr.top - h / 2,
+          width: w,
+          height: h,
+          rotate: 0,
+          rotateX: 0,
+          rotateY: 0,
+          translateZ: 0,
+          scale: 1,
+          opacity: 1,
+          blur: 0,
+          z: hero ? 60 : 40,
+        })
+        continue
+      }
+      if (snap) {
+        fromPoses.set(id, {
+          ...snap,
+          rotateX: 0,
+          rotateY: 0,
+          translateZ: 0,
+          opacity: 1,
+          blur: 0,
+          z: hero ? 60 : 40,
+        })
+      }
     }
     if (hidePoses.size) window.__folioSetLocalPoses?.(hidePoses, { snap: true, lerp: false })
 
     const metrics = carouselMetrics(cards.length)
-    const ring: RingPose = {
+    const startOffset = startIndex * metrics.step
+    // Focus card sits at (cx, cy - radius) on the ring — pin that to the selection.
+    const useAnchor = Boolean(source === 'orb' && focusScreen)
+    const finalRing: RingPose = {
       cx: metrics.cx - sr.left,
       cy: metrics.cy - sr.top,
       radius: metrics.radius,
       size: metrics.size,
     }
+    const anchoredRing: RingPose = useAnchor && focusScreen
+      ? {
+          cx: focusScreen.x - sr.left,
+          cy: focusScreen.y - sr.top + metrics.radius,
+          radius: metrics.radius,
+          size: metrics.size,
+        }
+      : finalRing
+
     for (const card of cards) applyCardSurface(card, 'carousel')
-    const toPoses = carouselPoses(ids, 0, ring, metrics.step, cards.length > 1)
+    const toAnchored = carouselPoses(
+      ids,
+      startOffset,
+      anchoredRing,
+      metrics.step,
+      cards.length > 1,
+    )
+    if (focusId) {
+      const hero = toAnchored.get(focusId)
+      if (hero) hero.z = 60
+    }
+    const toFinal = useAnchor
+      ? carouselPoses(ids, startOffset, finalRing, metrics.step, cards.length > 1)
+      : toAnchored
+    if (focusId && toFinal !== toAnchored) {
+      const hero = toFinal.get(focusId)
+      if (hero) hero.z = 60
+    }
 
     // mountCarousel / paintCarousel speak viewport — keep those metrics in viewport space.
     const viewportRing: RingPose = {
@@ -1789,34 +1888,42 @@ export function openPileCarousel(cards: HTMLElement[]) {
     }
 
     if (fromPoses.size) window.__folioSetLocalPoses?.(fromPoses, { snap: true, lerp: false })
-    else window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
+    else window.__folioSetLocalPoses?.(toAnchored, { snap: true, lerp: false })
 
     const finish = () => {
       if (token !== motionToken) return
-      window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
+      window.__folioSetLocalPoses?.(toFinal, { snap: true, lerp: false })
       // Seed carousel state with viewport metrics; first paint converts via live stage offset.
-      mountCarousel(host, cards)
+      mountCarousel(host, cards, startIndex)
       if (carousel) {
         carousel.cx = viewportRing.cx
         carousel.cy = viewportRing.cy
         carousel.radius = viewportRing.radius
         carousel.size = viewportRing.size
         carousel.step = metrics.step
-        paintCarousel(0)
+        paintCarousel(startOffset, startIndex)
       }
-      mountPileCarouselClose()
+      mountPileCarouselClose(source)
     }
 
     if (motion() || !fromPoses.size) {
-      window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
+      window.__folioSetLocalPoses?.(toFinal, { snap: true, lerp: false })
       finish()
       return
     }
 
     requestAnimationFrame(() => {
       if (token !== motionToken) return
-      window.__folioSetLocalPoses?.(toPoses, { snap: false, lerp: true })
-      window.setTimeout(finish, ORBIT_INTRO_MS)
+      window.__folioSetLocalPoses?.(toAnchored, { snap: false, lerp: true })
+      window.setTimeout(() => {
+        if (token !== motionToken) return
+        if (!useAnchor || toFinal === toAnchored) {
+          finish()
+          return
+        }
+        window.__folioSetLocalPoses?.(toFinal, { snap: false, lerp: true })
+        window.setTimeout(finish, CAROUSEL_RECENTER_MS)
+      }, ORBIT_INTRO_MS)
     })
   }
 
