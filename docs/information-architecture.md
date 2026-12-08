@@ -13,26 +13,28 @@ flowchart TD
   Prompt[User prompt] --> Context[Read on-screen context]
   Context --> CtxType{Context}
   CtxType -->|Overview / all work| ScopeAll[Reason over all work]
-  CtxType -->|Detail view| RelCtx{Context relevant to prompt?}
+  CtxType -->|Detail view| RelCtx["Context relevant to prompt? · S1"]
   CtxType -->|Artifact view| RelCtx
   RelCtx -->|Yes| ScopeCtx[Reason over prompt relative to context]
   RelCtx -->|No| ScopeAll
-  ScopeCtx --> Clear{Intent clear?}
+  ScopeCtx --> Clear["Intent clear? · S1"]
   ScopeAll --> Clear
-  Clear -->|No| Clarify[Ask follow-up question]
+  Clear -->|No| Clarify["Ask follow-up question · S2"]
   Clarify --> Prompt
-  Clear -->|Yes| Match{Relevant artifacts in catalog?}
+  Clear -->|Yes| Match["Relevant artifacts in catalog? · S1"]
   Match -->|No| Error[Error for now]
-  Match -->|Yes| Single{All pertain to one case study or article?}
+  Match -->|Yes| Single["All pertain to one case study or article? · S1"]
   Single -->|Yes| ShowAuthored[Display that case study or article]
   Single -->|No| Collage[Create collage of relevant artifacts]
+  ShowAuthored --> Blurb["Write blurb · S2"]
+  Collage --> Blurb
+
+  subgraph Legend[" "]
+    direction LR
+    L1["S1 · System 1 Decisions — judgments & selection"]
+    L2["S2 · System 2 Responses — prose"]
+  end
 ```
-
-**Context** is whatever is on screen when the prompt is sent: all work (Overview), a Detail view (case study / article / collage), or a single Artifact view. It biases what the model might be asked about; it is not automatically the search corpus.
-
-**Relevance gate.** If the visitor is deep in a detail or artifact but the prompt is about something else, drop context and reason over all work.
-
-**Clarify** sits after the corpus is chosen (context vs all work). The same skill can fire earlier if the prompt is too vague to judge context relevance — treat that as Clarify before the relevance gate, then re-enter from the prompt.
 
 ## Views
 
@@ -70,12 +72,3 @@ Atomic units of design work (see `FolioCard` in [`content/folio/catalog.ts`](../
 | **role** | Maximillian’s contribution |
 | **themes** | Freeform facets (AI, music, editorial, …) |
 | **action** | What interacting with an artifact does |
-
-## Skills
-
-Actions the system can take to serve visitor intent.
-
-| Skill | When | Outcome |
-| --- | --- | --- |
-| **Search work** | Visitor asks for specific proof (topic, medium, client, vibe) | Select one or more artifacts; present via a view tool (often carousel, sometimes a collage or other detail view) |
-| **Clarify** | Query is too vague or ambiguous to select well | Ask a short clarifying question before searching |
