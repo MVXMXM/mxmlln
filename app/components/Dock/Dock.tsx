@@ -195,6 +195,8 @@ export function Dock({
 
   function selectMode(item: ModeItem) {
     const next: DockItem = activeItem === item ? 'orb' : item;
+    setComposerFocused(false);
+    inputRef.current?.blur();
     setUncontrolledItem(next);
     onActiveItemChange?.(next);
   }
