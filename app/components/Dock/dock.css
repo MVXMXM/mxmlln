@@ -485,7 +485,7 @@ body:not([data-folio-mode='orb']) .mx-dock .dockModeRail,
 }
 
 .mx-dock[data-composer-focus='true'] .dockComposer {
-  padding: 0 16px 0 28px;
+  padding: 0 17px 0 28px;
 }
 
 .mx-dock .dockComposerField {
@@ -569,8 +569,8 @@ body:not([data-folio-mode='orb']) .mx-dock .dockModeRail,
   align-items: center;
   justify-content: center;
   width: 0;
-  height: 40px;
-  margin-right: 0;
+  height: 30px;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   opacity: 0;
@@ -578,13 +578,11 @@ body:not([data-folio-mode='orb']) .mx-dock .dockModeRail,
   pointer-events: none;
   transition:
     width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    margin 0.42s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mx-dock[data-composer-focus='true'] .dockComposerSend {
-  width: 40px;
-  margin-right: -8px;
+  width: 30px;
   opacity: 1;
   pointer-events: auto;
 }
@@ -605,8 +603,8 @@ body:not([data-folio-mode='orb']) .mx-dock .dockModeRail,
 
 .mx-dock .dockComposerSendIcon {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
 }
 
 .mx-dock .lottieMark {

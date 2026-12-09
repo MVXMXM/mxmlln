@@ -1413,6 +1413,8 @@ export function Orchestrator() {
       }
       stage.style.pointerEvents = 'none'
       shrinkOrbMark()
+      // Show Back immediately — don't wait for logo/atmosphere to finish.
+      mountFolioBack('detail')
       const reduced = prefersReducedMotion()
       if (!reduced) {
         await waitMs(ORB_LOGO_GROW_MS)
@@ -1608,10 +1610,8 @@ export function Orchestrator() {
     }
 
     async function runDetailHandoff(from: FolioMode, next: FolioMode, token: number) {
-      if (orbCarouselLock && token === modeHandoffToken) {
-        // Another morph owns the stage — drop this dock handoff.
-        return
-      }
+      // Superseded before start — don't clobber a newer handoff's lock.
+      if (token !== modeHandoffToken) return
       orbCarouselLock = true
       try {
         if (from === 'orb' && isDetailMode(next)) await leaveOrbToDetail(next, token)

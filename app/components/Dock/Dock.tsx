@@ -297,8 +297,9 @@ export function Dock({
                 tabIndex={composerExpanded ? 0 : -1}
                 aria-hidden={!composerExpanded}
                 aria-label="Send message"
+                onMouseDown={(event) => event.preventDefault()}
               >
-                <CircleArrowUp className="dockComposerSendIcon" size={26} strokeWidth={1.75} aria-hidden />
+                <CircleArrowUp className="dockComposerSendIcon" size={30} strokeWidth={1.75} aria-hidden />
               </button>
             </form>
           </div>

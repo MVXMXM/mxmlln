@@ -625,7 +625,11 @@ function pauseCarouselAutoplay() {
 
 function advanceCarouselAutoplay() {
   if (!carousel?.cards.length || !carouselPlaying) return
-  const next = (activeCarouselIndex() + 1) % carousel.cards.length
+  const next = activeCarouselIndex() + 1
+  if (next >= carousel.cards.length) {
+    pauseCarouselAutoplay()
+    return
+  }
   snapCarousel(next)
 }
 
@@ -842,30 +846,15 @@ function styleCarouselCard(card: HTMLElement, size: number) {
   applyCardSurface(card, 'carousel', { size })
 }
 
-function carouselPeriod() {
+function clampCarouselIndex(index: number, total = carousel?.cards.length ?? 0) {
+  if (total <= 0) return 0
+  return Math.min(total - 1, Math.max(0, Math.round(index)))
+}
+
+function clampCarouselOffset(logical: number) {
   if (!carousel?.cards.length) return 0
-  return carousel.cards.length * carousel.step
-}
-
-function wrapCarouselIndex(index: number, total = carousel?.cards.length ?? 0) {
-  if (total <= 0) return 0
-  return ((index % total) + total) % total
-}
-
-function shortestCarouselDelta(from: number, to: number, total: number) {
-  if (total <= 0) return 0
-  let d = ((to - from) % total) + total
-  d %= total
-  if (d > total / 2) d -= total
-  return d
-}
-
-function normalizeCarouselOffset(logical: number) {
-  const span = carouselPeriod()
-  if (span <= 0) return 0
-  let next = ((logical % span) + span) % span
-  if (next > span - 1e-9) next = 0
-  return next
+  const max = (carousel.cards.length - 1) * carousel.step
+  return Math.min(max, Math.max(0, logical))
 }
 
 function easeOutCubic(t: number) {
@@ -1012,27 +1001,30 @@ function applyCarouselInput(raw: number, originIndex: number) {
 
 function resolveGestureSnapIndex(fromOffset: number, originIndex: number, velocity = 0) {
   if (!carousel) return originIndex
-  const { step } = carousel
+  const { step, cards } = carousel
   const delta = fromOffset - originIndex * step
   let next = originIndex
   if (delta > step * CAROUSEL_COMMIT_FRAC || velocity > CAROUSEL_FLICK_VELOCITY) next = originIndex + 1
   else if (delta < -step * CAROUSEL_COMMIT_FRAC || velocity < -CAROUSEL_FLICK_VELOCITY) next = originIndex - 1
   next = Math.min(originIndex + 1, Math.max(originIndex - 1, next))
-  return next
+  return clampCarouselIndex(next, cards.length)
 }
 
 /**
  * After nearly landing on a neighbor, further input is a new interaction — slide the ±1
- * window so keep-scrolling / flick-flick can walk the ring without waiting for settle.
+ * window so keep-scrolling / flick-flick can walk the arc without waiting for settle.
  * Crossing halfway alone must not open the next page (that would let one flick skip).
  */
 function advanceGestureOriginIfNeeded() {
   if (!carousel) return
-  const { step } = carousel
+  const { step, cards } = carousel
   const origin = carousel.gestureOrigin
   const delta = carousel.offset - origin * step
-  if (delta >= step * 0.92) carousel.gestureOrigin = origin + 1
-  else if (delta <= -step * 0.92) carousel.gestureOrigin = origin - 1
+  if (delta >= step * 0.92) {
+    carousel.gestureOrigin = clampCarouselIndex(origin + 1, cards.length)
+  } else if (delta <= -step * 0.92) {
+    carousel.gestureOrigin = clampCarouselIndex(origin - 1, cards.length)
+  }
 }
 
 function syncCarouselRestFromOffset(velocity = 0) {
@@ -1041,16 +1033,11 @@ function syncCarouselRestFromOffset(velocity = 0) {
     resolveGestureSnapIndex(carousel.offset, carousel.gestureOrigin, velocity) * carousel.step
 }
 
-function settleCarouselSeam() {
+function settleCarouselBounds() {
   if (!carousel) return
-  const span = carouselPeriod()
-  if (span <= 0) return
-  const before = carousel.offset
-  carousel.offset = normalizeCarouselOffset(carousel.offset)
-  carousel.rest = normalizeCarouselOffset(carousel.rest)
-  carousel.gestureOrigin = activeCarouselIndex()
-  // Re-paint when we crossed the seam so poses don't keep an unwrapped focus.
-  if (Math.abs(before - carousel.offset) > 1e-6) paintCarousel(carousel.offset)
+  carousel.offset = clampCarouselOffset(carousel.offset)
+  carousel.rest = clampCarouselOffset(carousel.rest)
+  carousel.gestureOrigin = clampCarouselIndex(activeCarouselIndex())
 }
 
 function ensureCarouselSpring() {
@@ -1078,7 +1065,7 @@ function ensureCarouselSpring() {
       carousel.offset = carousel.rest
       carousel.velocity = 0
       carousel.springFrame = 0
-      settleCarouselSeam()
+      settleCarouselBounds()
       paintCarousel(carousel.offset)
       return
     }
@@ -1094,25 +1081,21 @@ function snapCarousel(index?: number) {
   const total = carousel.cards.length
   const { step } = carousel
   const fromIndex = activeCarouselIndex()
-  let toIndex: number
-  if (typeof index === 'number') {
-    toIndex = wrapCarouselIndex(index, total)
-    carousel.drag = null
-  } else {
-    toIndex = resolveGestureSnapIndex(carousel.offset, carousel.gestureOrigin)
-  }
-  // Keep travel continuous across the seam (n-1 → n ≡ 0, not a long rewind).
-  const delta = shortestCarouselDelta(fromIndex, wrapCarouselIndex(toIndex, total), total)
-  const target = fromIndex * step + delta * step
-  carousel.gestureOrigin = fromIndex + delta
+  const toIndex =
+    typeof index === 'number'
+      ? clampCarouselIndex(index, total)
+      : resolveGestureSnapIndex(carousel.offset, carousel.gestureOrigin)
+  if (typeof index === 'number') carousel.drag = null
+  const target = toIndex * step
+  carousel.gestureOrigin = toIndex
   carousel.rest = target
   carousel.inputUntil = 0
   if (motion()) {
     stopCarouselSpring()
     carousel.velocity = 0
     carousel.offset = target
-    settleCarouselSeam()
-    paintCarousel(carousel.offset, wrapCarouselIndex(toIndex, total))
+    settleCarouselBounds()
+    paintCarousel(carousel.offset, toIndex)
     return
   }
   ensureCarouselSpring()
@@ -1121,7 +1104,7 @@ function snapCarousel(index?: number) {
 function activeCarouselIndex() {
   if (!carousel?.cards.length) return 0
   const { step, cards } = carousel
-  return wrapCarouselIndex(Math.round(carousel.offset / step), cards.length)
+  return clampCarouselIndex(carousel.offset / step, cards.length)
 }
 
 function carouselDragGain() {
@@ -1153,7 +1136,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     // New interaction once the live window lapses — re-arm even mid-spring so flick-flick isn’t blocked.
     if (now >= carousel.inputUntil) {
       // Normalize so origin stays near [0, n) while offset may sit past the seam.
-      settleCarouselSeam()
+      settleCarouselBounds()
       carousel.gestureOrigin = activeCarouselIndex()
     }
     carousel.offset = applyCarouselInput(carousel.offset + delta, carousel.gestureOrigin)
@@ -1172,7 +1155,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     const hit = card && carousel.cards.includes(card) ? card : null
     if (!hit) return
     pauseCarouselAutoplay()
-    settleCarouselSeam()
+    settleCarouselBounds()
     carousel.gestureOrigin = activeCarouselIndex()
     carousel.velocity = 0
     const now = performance.now()
@@ -1333,7 +1316,7 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
     return rect.width > 2 && rect.height > 2
   })).filter((card) => sessionCards.includes(card))
   const activeIndex = prior ? activeCarouselIndex() : 0
-  const fromOffset = prior ? normalizeCarouselOffset(prior.offset) : 0
+  const fromOffset = prior ? clampCarouselOffset(prior.offset) : 0
   const resultRing: RingPose = prior
     ? { cx: prior.cx, cy: prior.cy, radius: prior.radius, size: prior.size }
     : (() => {
@@ -1732,10 +1715,14 @@ export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pil
   removePileCarouselClose()
   const btn = document.createElement('button')
   btn.type = 'button'
-  btn.className = 'ui-button ui-button--secondary folio-carousel-back'
+  btn.className = 'folio-carousel-back'
   btn.setAttribute('aria-label', 'Back')
   btn.innerHTML =
-    '<svg class="folio-carousel-back-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 3.5 6 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    '<svg class="folio-carousel-back-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  // Inline — LightningCSS may drop unprefixed backdrop-filter from the sheet.
+  btn.style.backdropFilter = 'blur(12px) saturate(1.6)'
+  ;(btn.style as CSSStyleDeclaration & { webkitBackdropFilter: string }).webkitBackdropFilter =
+    'blur(12px) saturate(1.6)'
   btn.addEventListener('click', () => {
     if (source === 'chat') {
       window.__folioDismissChat?.()
@@ -1748,7 +1735,8 @@ export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pil
     }
     window.collapseExpandedPile?.()
   })
-  page()?.append(btn)
+  // Body — avoid folio-page stacking / box-sizing fights burying the control.
+  document.body.append(btn)
   pileCarouselClose = btn
   pileCarouselCloseGlass = null
 }

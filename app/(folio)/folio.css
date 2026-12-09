@@ -667,27 +667,47 @@ html.folio-orb-active .folio-orb-headline {
   }
 }
 
-/* Carousel / detail exit — /system secondary icon button, top left. */
-.folio-carousel-back.ui-button {
+/* Carousel / detail exit — dock-matched glass orb, top left. */
+.folio-carousel-back {
+  appearance: none;
   position: fixed;
-  top: calc(24px + env(safe-area-inset-top, 0px));
-  left: calc(24px + env(safe-area-inset-left, 0px));
+  top: calc(28px + env(safe-area-inset-top, 0px));
+  left: calc(28px + env(safe-area-inset-left, 0px));
   right: auto;
-  z-index: 1200;
+  z-index: 2500;
   box-sizing: border-box;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   margin: 0;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: #1a1a1a;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.32),
+    0 4px 12px oklch(0.25 0.04 260 / 0.12);
+  cursor: pointer;
   pointer-events: auto;
 }
 
+.folio-carousel-back:hover {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.folio-carousel-back:active {
+  transform: translateY(1px);
+}
+
 .folio-carousel-back-icon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   display: block;
   flex-shrink: 0;
 }

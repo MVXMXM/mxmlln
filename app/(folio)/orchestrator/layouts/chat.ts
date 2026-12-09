@@ -46,17 +46,9 @@ export function carouselPoses(
   multi = true,
 ) {
   const poses = new Map<string, Pose>()
-  const n = ids.length
   const focus = step !== 0 ? logical / step : 0
   ids.forEach((id, index) => {
-    // Modular distance so last↔first are neighbors when the carousel loops.
-    let d = index - focus
-    if (n > 1) {
-      d = ((d % n) + n) % n
-      if (d > n / 2) d -= n
-    } else {
-      d = 0
-    }
+    const d = index - focus
     const angle = -Math.PI / 2 + d * step
     const align = Math.cos(angle + Math.PI / 2)
     const scale = multi ? 0.9 + 0.1 * Math.max(0, align) : 1
