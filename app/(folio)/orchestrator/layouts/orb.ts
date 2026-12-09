@@ -192,11 +192,11 @@ function slotDirection(
 }
 
 /**
- * Middle bands share meridians; top/bottom (tightest rings) split the remainder
- * evenly and space freely around their latitude — no forced meridian snap.
+ * Every latitude band spaces its cards evenly around the ring (same as the old
+ * polar rows) — no shared-meridian snap, so short/odd rows don’t leave a gap.
  *
- * Catalog order fills column-major (down each meridian, then next) so the
- * orb→carousel ribbon can keep catalog + startIndex without scatter.
+ * Catalog order fills row-major (north → south) so orb→carousel startIndex
+ * still tracks catalog order without scatter.
  */
 export function buildOrbSlots(
   cards: FolioCard[],
@@ -207,36 +207,11 @@ export function buildOrbSlots(
   const n = cards.length
   if (n === 0) return []
 
-  const { rows, cols } = gridShape(n, narrow)
-  const usePoles = rows >= 3 && n >= 3
-  let middleRows = usePoles ? rows - 2 : rows
-  let middleCount = Math.min(n, middleRows * cols)
-  let leftover = n - middleCount
+  const { rows: bandCount } = gridShape(n, narrow)
+  const totalRows = Math.max(1, Math.min(bandCount, n))
+  const base = Math.floor(n / totalRows)
+  const extra = n % totalRows
 
-  // Prefer an even polar split — borrow one from the middle when leftover is odd.
-  if (usePoles && leftover % 2 === 1 && middleCount > 0) {
-    middleCount -= 1
-    leftover += 1
-  }
-  // If the grid filled exactly, peel one middle row into balanced poles.
-  if (usePoles && leftover === 0 && middleRows > 1 && middleCount >= cols + 2) {
-    middleRows -= 1
-    middleCount = middleRows * cols
-    leftover = n - middleCount
-    if (leftover % 2 === 1 && middleCount > 0) {
-      middleCount -= 1
-      leftover += 1
-    }
-  }
-
-  let topCount = usePoles ? Math.ceil(leftover / 2) : 0
-  let bottomCount = usePoles ? Math.floor(leftover / 2) : 0
-  // Keep middle on full meridians after any borrow.
-  middleCount = Math.min(middleCount, middleRows * cols)
-  const used = topCount + middleCount + bottomCount
-  if (used < n) middleCount += n - used
-
-  const totalRows = usePoles ? middleRows + 2 : Math.max(middleRows, 1)
   const latAt = (row: number) => {
     const t = totalRows <= 1 ? 0.5 : row / (totalRows - 1)
     return ((0.5 - t) * 2 * LAT_MAX_DEG * Math.PI) / 180
@@ -246,48 +221,15 @@ export function buildOrbSlots(
   let cursor = 0
   const take = () => cards[cursor++]!
 
-  const placeRing = (count: number, row: number, sharedMeridians: boolean) => {
-    if (count <= 0) return
+  for (let row = 0; row < totalRows; row += 1) {
+    const count = base + (row < extra ? 1 : 0)
+    if (count <= 0) continue
     const lat = latAt(row)
-    const aligned = sharedMeridians && count === cols
+    // Alternate bands by half a slot so meridians don’t read as tidy columns.
+    const phase = row % 2 === 1 ? 0.5 : 0
     for (let i = 0; i < count; i += 1) {
       const card = take()
-      // Full middle rows snap to meridians; polar / short rings space evenly.
-      const lon = aligned
-        ? (i / cols) * Math.PI * 2
-        : ((i + 0.5) / count) * Math.PI * 2
-      slots.push({ id: card.id, ...slotDirection(lat, lon, rand) })
-    }
-  }
-
-  const placeMiddleColumns = () => {
-    let placed = 0
-    const rowBase = usePoles ? 1 : 0
-    for (let col = 0; col < cols && placed < middleCount; col += 1) {
-      const lon = (col / cols) * Math.PI * 2
-      for (let m = 0; m < middleRows && placed < middleCount; m += 1) {
-        const card = take()
-        slots.push({ id: card.id, ...slotDirection(latAt(rowBase + m), lon, rand) })
-        placed += 1
-      }
-    }
-  }
-
-  if (usePoles) {
-    placeRing(topCount, 0, false)
-    placeMiddleColumns()
-    placeRing(bottomCount, totalRows - 1, false)
-  } else {
-    placeMiddleColumns()
-  }
-
-  // Safety — any stragglers from count math land on the equator, evenly spaced.
-  if (cursor < n) {
-    const rest = n - cursor
-    const lat = 0
-    for (let i = 0; i < rest; i += 1) {
-      const card = take()
-      const lon = ((i + 0.5) / rest) * Math.PI * 2
+      const lon = ((i + 0.5 + phase) / count) * Math.PI * 2
       slots.push({ id: card.id, ...slotDirection(lat, lon, rand) })
     }
   }
@@ -381,11 +323,14 @@ export function orbViewCues(
   screenCenters?: Map<string, OrbScreenCenter>,
   /** Narrow/mobile: opacity-only atmosphere — CSS filters thrash Safari GPUs. */
   lite = false,
+  /** 0 = clear cards; 1 = full Prefer atmosphere. */
+  atmosphere = 1,
 ): Map<string, OrbViewCue> {
   const { width, height, radius, base } = metrics
   const hovering = Boolean(hoverId)
   const cues = new Map<string, OrbViewCue>()
   const perspective = Math.max(640, Math.min(width, height) * 1.15)
+  const atmosT = Math.max(0, Math.min(1, atmosphere))
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id
@@ -397,7 +342,7 @@ export function orbViewCues(
     const sx = projected?.sx ?? width / 2 + (world.x * perspective) / denom
     const sy = projected?.sy ?? height / 2 + (world.y * perspective) / denom
     const near = orbViewNearness(world.z, radius)
-    const fog = orbAtmosphereFog(near, sx, sy, width, height)
+    const fog = orbAtmosphereFog(near, sx, sy, width, height) * atmosT
     const atmosphere = 1 - fog * (1 - ATMOS_MIN_OPACITY)
     const atmosBlur = lite ? 0 : Math.pow(fog, 1.15) * ATMOS_BLUR_MAX
     const behind = lite
@@ -443,10 +388,20 @@ export function orbPoses(
   occlusion: OrbOcclusion | null = null,
   screenCenters?: Map<string, OrbScreenCenter>,
   lite = false,
+  atmosphere = 1,
 ): Map<string, Pose> {
   const { radius, base } = metrics
   const poses = new Map<string, Pose>()
-  const cues = orbViewCues(slots, camera, metrics, hoverId, occlusion, screenCenters, lite)
+  const cues = orbViewCues(
+    slots,
+    camera,
+    metrics,
+    hoverId,
+    occlusion,
+    screenCenters,
+    lite,
+    atmosphere,
+  )
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id

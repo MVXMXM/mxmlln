@@ -20,7 +20,16 @@ import {
   mountCardVideo,
   unmountCardVideo,
 } from './actors'
-import { closePileCarousel, openPileCarousel } from './formations'
+import {
+  closePileCarousel,
+  finalizeOrbCarouselReturn,
+  mountFolioBack,
+  openPileCarousel,
+  ORB_CAROUSEL_INTRO_MS,
+  ORB_CAROUSEL_MIX,
+  releaseCarouselForOrbReturn,
+  removePileCarouselClose,
+} from './formations'
 import { cardAspect, primeCardAspects } from './aspect'
 import { ABOUT_CARD_IDS, aboutPoses } from './layouts/about'
 import {
@@ -59,7 +68,22 @@ const ORB_LOGO_AIM_MIX = 0.213
 /** Wait before facing the user again — bridges gaps between nearby cards. */
 const ORB_LOGO_RETURN_DELAY_MS = 280
 /** Orb click: rotate selected card to center + fade logo before carousel. */
-const ORB_CENTER_MS = 520
+const ORB_CENTER_MS = 1040
+/** Hover-off ease; hover-on is ~2× slower (half mix / double fade). */
+const ORB_HOVER_OFF_MIX = 0.35
+const ORB_HOVER_ON_MIX = ORB_HOVER_OFF_MIX / 2
+const ORB_HOVER_OFF_FADE_MS = 300
+const ORB_HOVER_ON_FADE_MS = ORB_HOVER_OFF_FADE_MS * 2
+/** Keep idle spin from stop()ing the hover-off lerp. */
+const ORB_HOVER_EASE_MS = 360
+/** Carousel→orb: atmosphere fade, then logo reveal. */
+const ORB_ATMOS_FADE_MS = 420
+const ORB_LOGO_GROW_MS = 280
+/** Dock orb↔about/piles — same beat order as carousel return, shorter. */
+const ORB_DETAIL_MIX = 0.14
+const ORB_DETAIL_LERP_MS = 700
+const ORB_DETAIL_ATMOS_MS = 320
+const ORB_DETAIL_HOST_MS = 280
 
 const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
@@ -244,6 +268,8 @@ export function Orchestrator() {
     let orbIdleRaf = 0
     let orbCamTarget: OrbCamera = { ...orbCamera }
     let orbHoverId: string | null = null
+    /** performance.now() until idle may spin again after hover clear. */
+    let orbHoverEaseUntil = 0
     let orbEntranceTimer = 0
     let orbIntroLocked = false
     /** True while park→entrance grow is running (cards no longer held at scale 0). */
@@ -251,6 +277,10 @@ export function Orchestrator() {
     /** Blocks re-entry while center→carousel prelude runs. */
     let orbCarouselLock = false
     let orbCenterRaf = 0
+    /** Camera after orb→carousel prelude — restored on reverse morph. */
+    let orbCameraBeforeCarousel: OrbCamera | null = null
+    /** 0 = clear cards; 1 = full Prefer atmosphere (ramped on carousel return). */
+    let orbAtmosphere = 1
 
     const workPane = document.createElement('div')
     workPane.className = 'folio-work-pane'
@@ -302,32 +332,12 @@ export function Orchestrator() {
       overflow: 'visible',
     })
 
-    const title = document.createElement('div')
-    title.className = 'TitleBlock3'
-    Object.assign(title.style, {
-      position: 'relative',
-      display: 'flex',
-      flexDirection: 'column',
-      flexWrap: 'nowrap',
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: '100%',
-      maxWidth: '800px',
-      height: '200px',
-      marginTop: '140px',
-      marginBottom: '40px',
-      opacity: '1',
-      overflow: 'hidden',
-      transition: 'all 0.3s ease',
-    })
-    const titleMarkup = `<div class="Text" style="text-align:center;">
-      <div class="Name" id="Siggy" style="padding:0px;font-size:20px;">Design Portfolio by Maximillian Piras</div>
-      <div class="Title" style="padding:0px;">Amplifying human capabilities with<br class="titleBreak">
-        delightful <div class="ampersand">&amp;</div>
-        instinctual technology.
-      </div>
-    </div>`
-    title.innerHTML = titleMarkup
+    const title = document.createElement('header')
+    title.className = 'folio-detail-header'
+    title.innerHTML = `
+      <div class="folio-detail-header-meta">Maximillian Piras  •  Work</div>
+      <h1>Amplifying human capabilities with delightful &amp; instinctual technology.</h1>
+    `
 
     const orbHeadline = document.createElement('div')
     orbHeadline.className = 'folio-orb-headline'
@@ -475,7 +485,7 @@ export function Orchestrator() {
       justifyContent: 'center',
       alignItems: 'center',
       gap: '64px',
-      margin: '76px 0 200px',
+      margin: '0 0 200px',
       transition: 'all 0.15s ease',
       boxSizing: 'border-box',
     })
@@ -602,6 +612,8 @@ export function Orchestrator() {
         orbHoverId,
         orbHeadlineOcclusion(),
         orbScreenCenters(),
+        false,
+        orbAtmosphere,
       )
       for (const [id, cue] of cues) {
         const actor = actors.get(id)
@@ -654,7 +666,53 @@ export function Orchestrator() {
         orbHoverId,
         orbHeadlineOcclusion(),
         orbScreenCenters(),
+        false,
+        orbAtmosphere,
       )
+    }
+
+    function paintOrbAtmosphere(amount: number) {
+      orbAtmosphere = Math.max(0, Math.min(1, amount))
+      paintOrbView(false)
+      // Opacity/blur live in poses — nudge targets without snapping geometry.
+      const poses = orbLayoutPoses()
+      for (const [id, pose] of poses) {
+        const actor = actors.get(id)
+        if (!actor) continue
+        actor.target = {
+          ...actor.target,
+          opacity: pose.opacity,
+          blur: pose.blur,
+          z: pose.z,
+        }
+        actor.current = {
+          ...actor.current,
+          opacity: pose.opacity,
+          blur: pose.blur,
+          z: pose.z,
+        }
+        actor.el.style.opacity = String(pose.opacity)
+        actor.el.style.zIndex = String(pose.z)
+      }
+    }
+
+    function fadeOrbAtmosphere(from: number, to: number, ms: number) {
+      return new Promise<void>((resolve) => {
+        if (ms <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          paintOrbAtmosphere(to)
+          resolve()
+          return
+        }
+        const t0 = performance.now()
+        const tick = (now: number) => {
+          const t = Math.min(1, (now - t0) / ms)
+          const eased = 1 - (1 - t) * (1 - t)
+          paintOrbAtmosphere(from + (to - from) * eased)
+          if (t < 1) requestAnimationFrame(tick)
+          else resolve()
+        }
+        requestAnimationFrame(tick)
+      })
     }
 
     /** Park holds cards at 0 until entrance grows them in. */
@@ -668,7 +726,10 @@ export function Orchestrator() {
     }
 
     /** Local sphere layout via presenter — enter / resize / hover / settle. */
-    function paintOrbGeometry(snap = false) {
+    function paintOrbGeometry(
+      snap = false,
+      ease?: { mix?: number; fadeMs?: number },
+    ) {
       if (mode !== 'orb') return
       syncOrbWorld()
       if (!orbIntroLocked) syncOrbLogoSpin()
@@ -678,13 +739,17 @@ export function Orchestrator() {
         lerp: !snap,
         cssFade: true,
         externalFilter: true,
-        mix: snap ? undefined : 0.35,
+        mix: snap ? undefined : (ease?.mix ?? ORB_HOVER_OFF_MIX),
+        fadeMs: ease?.fadeMs ?? ORB_HOVER_OFF_FADE_MS,
       })
     }
 
-    function paintOrb(snap = false) {
+    function paintOrb(
+      snap = false,
+      ease?: { mix?: number; fadeMs?: number },
+    ) {
       if (mode !== 'orb') return
-      paintOrbGeometry(snap)
+      paintOrbGeometry(snap, ease)
       paintOrbView(false)
       if (orbHoverId) {
         const hoverEl = actors.get(orbHoverId)?.el
@@ -694,6 +759,13 @@ export function Orchestrator() {
 
     /** Spin/pan: rotate the world; refresh fog/z/shadow without rewriting poses. */
     function spinOrbWorld(opts?: { syncLogo?: boolean }) {
+      // Don't kill an in-flight hover lerp — fog-only until geometry settles.
+      if (presenter.busy()) {
+        syncOrbWorld()
+        if ((opts?.syncLogo ?? true) && !orbIntroLocked) syncOrbLogoSpin()
+        paintOrbView(false)
+        return
+      }
       presenter.stop(true)
       syncOrbWorld()
       if ((opts?.syncLogo ?? true) && !orbIntroLocked) syncOrbLogoSpin()
@@ -710,8 +782,18 @@ export function Orchestrator() {
       if (mode !== 'orb') return
       orbIdleRaf = requestAnimationFrame(tickOrbIdle)
       // Pause while user mix/drag/hover owns the cam — idle must not wipe
-      // orbLogoYaw ahead of syncOrbLogoSpin.
-      if (orbIntroLocked || orbDrag || orbHoverId || orbRaf) return
+      // orbLogoYaw ahead of syncOrbLogoSpin. Also wait out hover-off lerp:
+      // spinOrbWorld → presenter.stop(true) was snapping the off-state.
+      if (
+        orbIntroLocked ||
+        orbDrag ||
+        orbHoverId ||
+        orbRaf ||
+        presenter.busy() ||
+        performance.now() < orbHoverEaseUntil
+      ) {
+        return
+      }
       // Advance target + live cam together so wheel-mix deltas stay intact.
       orbCamTarget = {
         yaw: orbCamTarget.yaw + ORB_IDLE_SPIN,
@@ -855,9 +937,21 @@ export function Orchestrator() {
       hydrateOrbCard(next)
       stage.style.cursor = orbDrag ? 'grabbing' : next ? 'pointer' : 'grab'
       const hoverEl = next ? actors.get(next)?.el : null
-      if (hoverEl) focusGradeFront(hoverEl)
-      else resetGradeFront()
-      paintOrb(false)
+      if (hoverEl) {
+        orbHoverEaseUntil = 0
+        focusGradeFront(hoverEl)
+        paintOrb(false, {
+          mix: ORB_HOVER_ON_MIX,
+          fadeMs: ORB_HOVER_ON_FADE_MS,
+        })
+      } else {
+        orbHoverEaseUntil = performance.now() + ORB_HOVER_EASE_MS
+        resetGradeFront()
+        paintOrb(false, {
+          mix: ORB_HOVER_OFF_MIX,
+          fadeMs: ORB_HOVER_OFF_FADE_MS,
+        })
+      }
       if (!orbIntroLocked) aimOrbLogoAtCard(next)
     }
 
@@ -921,7 +1015,7 @@ export function Orchestrator() {
       document.documentElement.classList.remove('folio-orb-active')
     }
 
-    function paintAbout(snap = false) {
+    function paintAbout(snap = false, mix = ORB_DETAIL_MIX) {
       if (mode !== 'about') return
       const poses = aboutPoses(
         stage,
@@ -931,7 +1025,8 @@ export function Orchestrator() {
         snap,
         lerp: !snap,
         cssFade: true,
-        mix: snap ? undefined : 0.28,
+        mix: snap ? undefined : mix,
+        fadeMs: snap ? undefined : ORB_DETAIL_LERP_MS,
       })
     }
 
@@ -1004,6 +1099,7 @@ export function Orchestrator() {
     }
 
     let pileExitTimer = 0
+    let modeHandoffToken = 0
 
     function paint(snap = false, mix?: number) {
       if (mode !== 'piles') return
@@ -1022,7 +1118,7 @@ export function Orchestrator() {
       }
       chrome.style.maxWidth = '1280px'
       chrome.style.gap = '64px'
-      chrome.style.margin = '76px 0 200px'
+      chrome.style.margin = '0 0 200px'
       chrome.style.justifyContent = 'center'
       applyHoverChrome(state.hoverPile, hitEls, pileEls)
       const poses = pilesPoses(cards, state, rotations, pileOrigins())
@@ -1042,10 +1138,35 @@ export function Orchestrator() {
       })
     }
 
-    function setMode(next: FolioMode) {
-      if (next === mode && next !== 'piles') return
-      const from = mode
-      mode = next
+    function waitMs(ms: number) {
+      return new Promise<void>((resolve) => {
+        window.setTimeout(resolve, ms)
+      })
+    }
+
+    function prefersReducedMotion() {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    }
+
+    function isDetailMode(value: FolioMode): value is 'about' | 'piles' {
+      return value === 'about' || value === 'piles'
+    }
+
+    function fadeElement(el: HTMLElement, to: number, ms: number) {
+      return new Promise<void>((resolve) => {
+        if (ms <= 0 || prefersReducedMotion()) {
+          el.style.transition = 'none'
+          el.style.opacity = String(to)
+          resolve()
+          return
+        }
+        el.style.transition = `opacity ${ms}ms ease`
+        el.style.opacity = String(to)
+        window.setTimeout(resolve, ms)
+      })
+    }
+
+    function syncModeLifecycle(next: FolioMode) {
       document.body.dataset.folioMode = next
       if (next === 'piles') delete document.body.dataset.folioCarouselSource
       const stageMode = toStageMode(next)
@@ -1059,55 +1180,364 @@ export function Orchestrator() {
               : lifecycle.activeIds
       const contract = transitionContract(stageMode, activeIds)
       setLifecycle(contract.toMode, { activeIds })
+    }
 
+    function setDetailHosts(
+      next: FolioMode,
+      opts?: { animateIn?: boolean; pilesOpacity?: string; aboutOpacity?: string },
+    ) {
       const showPiles = next === 'piles'
       const showAbout = next === 'about'
+      const animateIn = opts?.animateIn ?? false
       chrome.style.visibility = showPiles ? '' : 'hidden'
       chrome.style.pointerEvents = showPiles ? '' : 'none'
       title.style.visibility = showPiles ? '' : 'hidden'
-      content.style.display = showPiles ? 'flex' : 'none'
-      content.style.visibility = showPiles ? '' : 'hidden'
-      aboutHost.style.display = showAbout ? 'block' : 'none'
+      if (showPiles) {
+        content.style.display = 'flex'
+        content.style.visibility = ''
+        content.style.transform = 'none'
+        content.style.top = '0px'
+        content.style.opacity = opts?.pilesOpacity ?? (animateIn ? '0' : '1')
+        content.style.transition = animateIn ? 'none' : content.style.transition
+      } else {
+        content.style.display = 'none'
+        content.style.visibility = 'hidden'
+        content.style.opacity = ''
+        content.style.transition = ''
+      }
+      if (showAbout) {
+        aboutHost.style.display = 'block'
+        aboutHost.style.opacity = opts?.aboutOpacity ?? (animateIn ? '0' : '1')
+        aboutHost.style.transition = animateIn ? 'none' : aboutHost.style.transition
+      } else {
+        aboutHost.style.display = 'none'
+        aboutHost.style.opacity = ''
+        aboutHost.style.transition = ''
+      }
       aboutHost.setAttribute('aria-hidden', showAbout ? 'false' : 'true')
       orbHeadline.setAttribute('aria-hidden', next === 'orb' ? 'false' : 'true')
-      // Orb captures pan on the stage; About/piles keep stage inert so chrome stays clickable.
       stage.style.pointerEvents = next === 'orb' ? 'auto' : 'none'
+      if (next === 'piles' || next === 'about') mountFolioBack('detail')
+      else if (next === 'orb') removePileCarouselClose()
+    }
 
-      if (from === 'orb' && next !== 'orb') {
-        orbDrag = null
-        orbHoverId = null
-        if (orbRaf) {
-          cancelAnimationFrame(orbRaf)
-          orbRaf = 0
-        }
-        stopOrbIdle()
-        if (orbEntranceTimer) {
-          window.clearTimeout(orbEntranceTimer)
-          orbEntranceTimer = 0
-        }
-        orbVeil.classList.remove('is-on')
-        orbVeil.style.transition = ''
-        orbVeil.style.opacity = ''
-        orbVeil.style.display = ''
-        orbIntroLocked = false
-        orbEntrancePlaying = false
-        if (orbLogoStop) {
-          clearTimeout(orbLogoStop)
-          orbLogoStop = null
-        }
-        stopOrbLogoAim()
-        orbLogoAnim.pause()
-        dehydrateCards(
-          [...actors.values()]
-            .map((actor) => actor.el)
-            .filter((el) => el.dataset.videoSrc),
-        )
-        stage.style.visibility = ''
-        stage.style.transform = ''
-        orbHeadline.style.visibility = ''
-        orbHeadline.style.transform = ''
-        attachStagePiles()
+    function teardownOrbForDetail() {
+      orbDrag = null
+      orbHoverId = null
+      if (orbRaf) {
+        cancelAnimationFrame(orbRaf)
+        orbRaf = 0
       }
+      stopOrbIdle()
+      if (orbEntranceTimer) {
+        window.clearTimeout(orbEntranceTimer)
+        orbEntranceTimer = 0
+      }
+      orbVeil.classList.remove('is-on')
+      orbVeil.style.transition = ''
+      orbVeil.style.opacity = ''
+      orbVeil.style.display = ''
+      orbIntroLocked = false
+      orbEntrancePlaying = false
+      if (orbLogoStop) {
+        clearTimeout(orbLogoStop)
+        orbLogoStop = null
+      }
+      stopOrbLogoAim()
+      orbLogoAnim.pause()
+      dehydrateCards(
+        [...actors.values()]
+          .map((actor) => actor.el)
+          .filter((el) => el.dataset.videoSrc),
+      )
+      stage.style.visibility = ''
+      stage.style.transform = ''
+      orbHeadline.style.visibility = ''
+      orbHeadline.style.transform = ''
+      attachStagePiles()
+      orbAtmosphere = 1
+    }
+
+    function prepareAboutActors() {
+      if (pileExitTimer) {
+        window.clearTimeout(pileExitTimer)
+        pileExitTimer = 0
+      }
+      state.hoverPile = null
+      applyHoverChrome(null, hitEls, pileEls)
+      resetGradeFront()
+      window.scrollTo(0, 0)
+      for (const actor of actors.values()) {
+        const on = aboutIdSet.has(actor.id)
+        applyCardSurface(actor.el, on ? 'orb' : 'pile')
+        actor.el.style.pointerEvents = on ? 'auto' : 'none'
+        if (on) hydrateCards([actor.el])
+      }
+    }
+
+    function preparePilesActors() {
+      for (const actor of actors.values()) {
+        applyCardSurface(actor.el, 'pile')
+        actor.el.style.pointerEvents = 'none'
+      }
+      if (pileExitTimer) {
+        window.clearTimeout(pileExitTimer)
+        pileExitTimer = 0
+      }
+      window.scrollTo(0, 0)
+    }
+
+    function paintAboutEntrance(fromAbout: boolean) {
+      requestAnimationFrame(() => {
+        if (mode !== 'about') return
+        paintAbout(fromAbout)
+        void primeCardAspects(orbCards).then(() => {
+          if (mode === 'about') repaintForAspects()
+        })
+        if (!fromAbout) {
+          requestAnimationFrame(() => {
+            if (mode === 'about') paintAbout(false)
+          })
+        }
+      })
+    }
+
+    function paintPilesEntrance(fromPiles: boolean) {
+      if (fromPiles) {
+        paint(true)
+        return
+      }
+      paint(false, ORB_DETAIL_MIX)
+      pileExitTimer = window.setTimeout(() => {
+        pileExitTimer = 0
+        if (mode === 'piles') paint(true)
+      }, ORB_DETAIL_LERP_MS)
+    }
+
+    async function leaveOrbToDetail(next: 'about' | 'piles', token: number) {
+      stopOrbIdle()
+      setOrbHover(null)
+      if (orbCenterRaf) {
+        cancelAnimationFrame(orbCenterRaf)
+        orbCenterRaf = 0
+      }
+      stage.style.pointerEvents = 'none'
+      shrinkOrbMark()
+      const reduced = prefersReducedMotion()
+      if (!reduced) {
+        await waitMs(ORB_LOGO_GROW_MS)
+        if (token !== modeHandoffToken || mode !== 'orb') return
+        await fadeOrbAtmosphere(orbAtmosphere, 0, ORB_DETAIL_ATMOS_MS)
+        if (token !== modeHandoffToken || mode !== 'orb') return
+      }
+
+      mode = next
+      syncModeLifecycle(next)
+      teardownOrbForDetail()
+      setDetailHosts(next, { animateIn: !reduced })
+      if (next === 'about') {
+        prepareAboutActors()
+        paintAboutEntrance(false)
+        if (!reduced) await fadeElement(aboutHost, 1, ORB_DETAIL_HOST_MS)
+        else aboutHost.style.opacity = '1'
+      } else {
+        preparePilesActors()
+        paintPilesEntrance(false)
+        if (!reduced) await fadeElement(content, 1, ORB_DETAIL_HOST_MS)
+        else content.style.opacity = '1'
+      }
+      if (token !== modeHandoffToken) return
+      aboutHost.style.transition = ''
+      content.style.transition = ''
+    }
+
+    /**
+     * Flat screen poses → `.folio-orb-world` local space (origin at stage center).
+     * Lets about/piles→orb start the reverse morph from where cards actually sit.
+     */
+    function snapshotPosesForOrbWorld() {
+      const stageRect = stage.getBoundingClientRect()
+      const ox = stageRect.left + stageRect.width / 2
+      const oy = stageRect.top + stageRect.height / 2
+      const poses = new Map<string, Pose>()
+      for (const [id, actor] of actors) {
+        const rect = actor.el.getBoundingClientRect()
+        if (rect.width < 2 || rect.height < 2) continue
+        poses.set(id, {
+          x: rect.left - ox,
+          y: rect.top - oy,
+          width: rect.width,
+          height: rect.height,
+          rotate: actor.current.rotate,
+          rotateX: 0,
+          rotateY: 0,
+          translateZ: 0,
+          scale: 1,
+          opacity: actor.current.opacity > 0.05 ? actor.current.opacity : 1,
+          blur: 0,
+          z: actor.current.z,
+        })
+      }
+      return poses
+    }
+
+    /** Shared carousel/detail → orb card morph: fromPoses → sphere → Prefer → logo. */
+    async function morphCardsIntoOrb(
+      fromPoses: Map<string, Pose>,
+      opts?: { token?: number; chat?: boolean },
+    ) {
+      const token = opts?.token
+      const alive = () =>
+        mode === 'orb' && (token === undefined || token === modeHandoffToken)
+
+      const toPoses = seedOrbIntroPoses(orbLayoutPoses())
+      // Cards absent from the snapshot (hidden in about) fade onto their slots.
+      for (const [id, pose] of toPoses) {
+        if (fromPoses.has(id)) continue
+        fromPoses.set(id, { ...pose, opacity: 0, scale: pose.scale * 0.5 })
+      }
+      if (fromPoses.size) {
+        presenter.setTargets(fromPoses, {
+          snap: true,
+          lerp: false,
+          externalFilter: true,
+        })
+      }
+
+      const reduced = prefersReducedMotion()
+      if (reduced) {
+        presenter.setTargets(toPoses, {
+          snap: true,
+          lerp: false,
+          cssFade: true,
+          externalFilter: true,
+        })
+        paintOrbAtmosphere(0)
+      } else {
+        presenter.setTargets(toPoses, {
+          snap: false,
+          lerp: true,
+          cssFade: true,
+          externalFilter: true,
+          mix: ORB_CAROUSEL_MIX,
+          fadeMs: ORB_CAROUSEL_INTRO_MS,
+        })
+        paintOrbAtmosphere(0)
+        await waitMs(ORB_CAROUSEL_INTRO_MS)
+      }
+      if (!alive()) return
+
+      await fadeOrbAtmosphere(0, 1, reduced ? 0 : ORB_ATMOS_FADE_MS)
+      if (!alive()) return
+
+      orbMark.classList.add('is-in')
+      if (!reduced) await waitMs(ORB_LOGO_GROW_MS)
+      if (!alive()) return
+
+      paintOrb(true)
+      for (const actor of actors.values()) {
+        actor.el.style.pointerEvents = 'auto'
+      }
+      stage.style.pointerEvents = 'auto'
+      stage.style.cursor = 'grab'
+      ensureOrbIdle()
+      finalizeOrbCarouselReturn({ chat: opts?.chat })
+      orbCameraBeforeCarousel = null
+      orbAtmosphere = 1
+    }
+
+    async function enterOrbFromDetail(token: number) {
+      // Snapshot while cards still sit in about/pile layout — same idea as
+      // releaseCarouselForOrbReturn before the sphere lerp.
+      const fromPoses = snapshotPosesForOrbWorld()
+
+      mode = 'orb'
+      syncModeLifecycle('orb')
+      setDetailHosts('orb')
+      if (pileExitTimer) {
+        window.clearTimeout(pileExitTimer)
+        pileExitTimer = 0
+      }
+      state.hoverPile = null
+      orbHoverId = null
+      applyHoverChrome(null, hitEls, pileEls)
+      resetGradeFront()
+      refreshOrbSlots()
+      attachStageOrb()
+      orbCamera = orbCameraHome()
+      orbCamTarget = { ...orbCamera }
+      orbLogoYaw = orbCamera.yaw
+      orbLogoPitch = orbCamera.pitch
+      syncOrbWorld()
+      syncOrbLogoSpin()
+      for (const actor of actors.values()) {
+        applyCardSurface(actor.el, 'orb')
+        actor.el.style.pointerEvents = 'none'
+      }
+      hydrateCardPosters([...actors.values()].map((actor) => actor.el))
+      orbVeil.classList.remove('is-on')
+      orbVeil.style.transition = ''
+      orbVeil.style.opacity = ''
+      orbVeil.style.display = ''
+      orbMark.classList.remove('is-in')
+      orbLogoAnim.goToAndStop(0, true)
+      setOrbIntroLock(false)
+      resetGradeFront()
+      orbAtmosphere = 0
+      stage.style.pointerEvents = 'none'
+
+      await morphCardsIntoOrb(fromPoses, { token })
+    }
+
+    async function crossfadeDetails(next: 'about' | 'piles', token: number) {
+      const reduced = prefersReducedMotion()
+      const leavingAbout = mode === 'about'
+      if (!reduced) {
+        if (leavingAbout) await fadeElement(aboutHost, 0, ORB_DETAIL_HOST_MS)
+        else await fadeElement(content, 0, ORB_DETAIL_HOST_MS)
+        if (token !== modeHandoffToken) return
+      }
+
+      mode = next
+      syncModeLifecycle(next)
+      setDetailHosts(next, { animateIn: !reduced })
+      if (next === 'about') {
+        prepareAboutActors()
+        paintAboutEntrance(false)
+        if (!reduced) await fadeElement(aboutHost, 1, ORB_DETAIL_HOST_MS)
+        else aboutHost.style.opacity = '1'
+      } else {
+        preparePilesActors()
+        paintPilesEntrance(false)
+        if (!reduced) await fadeElement(content, 1, ORB_DETAIL_HOST_MS)
+        else content.style.opacity = '1'
+      }
+      if (token !== modeHandoffToken) return
+      aboutHost.style.transition = ''
+      content.style.transition = ''
+    }
+
+    async function runDetailHandoff(from: FolioMode, next: FolioMode, token: number) {
+      if (orbCarouselLock && token === modeHandoffToken) {
+        // Another morph owns the stage — drop this dock handoff.
+        return
+      }
+      orbCarouselLock = true
+      try {
+        if (from === 'orb' && isDetailMode(next)) await leaveOrbToDetail(next, token)
+        else if (isDetailMode(from) && next === 'orb') await enterOrbFromDetail(token)
+        else if (isDetailMode(from) && isDetailMode(next)) await crossfadeDetails(next, token)
+      } finally {
+        if (token === modeHandoffToken) orbCarouselLock = false
+      }
+    }
+
+    function applyModeImmediate(from: FolioMode, next: FolioMode) {
+      mode = next
+      syncModeLifecycle(next)
+      setDetailHosts(next)
+
+      if (from === 'orb' && next !== 'orb') teardownOrbForDetail()
 
       if (next === 'orb') {
         if (pileExitTimer) {
@@ -1154,56 +1584,36 @@ export function Orchestrator() {
       }
 
       if (next === 'about') {
-        if (pileExitTimer) {
-          window.clearTimeout(pileExitTimer)
-          pileExitTimer = 0
-        }
-        state.hoverPile = null
-        applyHoverChrome(null, hitEls, pileEls)
-        resetGradeFront()
-        attachStagePiles()
-        window.scrollTo(0, 0)
-        for (const actor of actors.values()) {
-          const on = aboutIdSet.has(actor.id)
-          applyCardSurface(actor.el, on ? 'orb' : 'pile')
-          actor.el.style.pointerEvents = on ? 'auto' : 'none'
-          if (on) hydrateCards([actor.el])
-        }
-        // Slots may still be laying out; snap after a frame then settle.
-        requestAnimationFrame(() => {
-          if (mode !== 'about') return
-          paintAbout(from === 'about')
-          void primeCardAspects(orbCards).then(() => {
-            if (mode === 'about') repaintForAspects()
-          })
-          if (from !== 'about') {
-            requestAnimationFrame(() => {
-              if (mode === 'about') paintAbout(false)
-            })
-          }
-        })
+        prepareAboutActors()
+        if (from !== 'orb') attachStagePiles()
+        paintAboutEntrance(from === 'about')
         return
       }
 
       if (next === 'piles') {
-        for (const actor of actors.values()) {
-          applyCardSurface(actor.el, 'pile')
-          actor.el.style.pointerEvents = 'none'
-        }
-        if (pileExitTimer) {
-          window.clearTimeout(pileExitTimer)
-          pileExitTimer = 0
-        }
-        if (from === 'piles') {
-          paint(true)
-        } else {
-          paint(false, 0.55)
-          pileExitTimer = window.setTimeout(() => {
-            pileExitTimer = 0
-            if (mode === 'piles') paint(true)
-          }, 140)
-        }
+        preparePilesActors()
+        paintPilesEntrance(from === 'piles')
       }
+    }
+
+    function setMode(next: FolioMode) {
+      if (next === mode && next !== 'piles') return
+      const from = mode
+      const afterIntro = document.body.classList.contains('folio-in')
+      const detailHandoff =
+        afterIntro &&
+        ((from === 'orb' && isDetailMode(next)) ||
+          (isDetailMode(from) && next === 'orb') ||
+          (isDetailMode(from) && isDetailMode(next) && from !== next))
+
+      if (detailHandoff) {
+        if (orbCarouselLock) return
+        const token = ++modeHandoffToken
+        void runDetailHandoff(from, next, token)
+        return
+      }
+
+      applyModeImmediate(from, next)
     }
 
     function openPile(pile: FolioPileName) {
@@ -1262,8 +1672,8 @@ export function Orchestrator() {
         const t0 = performance.now()
         // px → camera deg. Calibrate X/Y signs independently — yaw can be
         // right while pitch is inverted, and a joint hypot check hides that.
-        const yawGain = 0.055
-        const pitchGain = 0.07
+        const yawGain = 0.0275
+        const pitchGain = 0.035
         const donePx = 3
         let yawSign = -1
         let pitchSign = 1
@@ -1336,6 +1746,7 @@ export function Orchestrator() {
       try {
         await preludeOrbCarousel(card.id)
         if (mode !== 'orb') return
+        orbCameraBeforeCarousel = { ...orbCamera }
         const group = orbCards
           .map((item) => actors.get(item.id)?.el)
           .filter((el): el is HTMLElement => Boolean(el))
@@ -1350,11 +1761,61 @@ export function Orchestrator() {
       }
     }
 
+    /** Inverse of orb→carousel: lerp ring poses back onto the sphere. */
+    async function returnOrbFromCarousel(opts?: { chat?: boolean }) {
+      if (orbCarouselLock) return
+      orbCarouselLock = true
+      stopOrbIdle()
+      try {
+        // Screen→orb-world before teardown so the morph starts on-pixel.
+        const fromPoses = snapshotPosesForOrbWorld()
+        releaseCarouselForOrbReturn()
+
+        mode = 'orb'
+        syncModeLifecycle('orb')
+        setDetailHosts('orb')
+        stage.style.pointerEvents = 'none'
+
+        refreshOrbSlots()
+        attachStageOrb()
+        const cam = orbCameraBeforeCarousel ?? orbCameraHome()
+        orbCamera = { ...cam }
+        orbCamTarget = { ...cam }
+        orbLogoYaw = cam.yaw
+        orbLogoPitch = cam.pitch
+        syncOrbWorld()
+        syncOrbLogoSpin()
+
+        for (const actor of actors.values()) {
+          applyCardSurface(actor.el, 'orb')
+          actor.el.style.pointerEvents = 'none'
+        }
+        hydrateCardPosters([...actors.values()].map((actor) => actor.el))
+        orbVeil.classList.remove('is-on')
+        orbVeil.style.transition = ''
+        orbVeil.style.opacity = ''
+        orbVeil.style.display = ''
+        orbMark.classList.remove('is-in')
+        orbLogoAnim.goToAndStop(0, true)
+        orbIntroLocked = false
+        resetGradeFront()
+        orbAtmosphere = 0
+
+        await morphCardsIntoOrb(fromPoses, { chat: opts?.chat })
+      } finally {
+        orbCarouselLock = false
+      }
+    }
+
     function closePileView() {
       if (mode === 'piles' || mode === 'orb') return
       const source = document.body.dataset.folioCarouselSource
+      if (source === 'orb') {
+        void returnOrbFromCarousel()
+        return
+      }
       void closePileCarousel().then(() => {
-        setMode(source === 'orb' ? 'orb' : 'piles')
+        setMode('piles')
       })
     }
 
@@ -1615,6 +2076,7 @@ export function Orchestrator() {
       presenter.setTargets(targets, {
         snap: options?.snap ?? true,
         lerp: options?.lerp ?? false,
+        mix: options?.mix,
       })
     }
     window.__folioLocalSnapshot = (ids) => presenter.poseSnapshot(ids)
@@ -1628,6 +2090,7 @@ export function Orchestrator() {
       return viewport
     }
     window.collapseExpandedPile = closePileView
+    window.__folioReturnOrbFromCarousel = returnOrbFromCarousel
     window.mountCardVideo = mountCardVideo
     window.unmountCardVideo = unmountCardVideo
     window.hydratePileMedia = (rootEl) => hydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card'))
@@ -1667,6 +2130,7 @@ export function Orchestrator() {
       document.documentElement.classList.remove('folio-orb-active')
       root.replaceChildren()
       delete window.collapseExpandedPile
+      delete window.__folioReturnOrbFromCarousel
       delete window.__folioSetMode
       delete window.__folioRevealOrbMark
       delete window.__folioHandoffOrbMark

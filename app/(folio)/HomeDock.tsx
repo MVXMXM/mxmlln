@@ -270,6 +270,7 @@ async function presentLoadingTurn(frame: HTMLElement, text: string, origin: DOMR
 }
 
 export function HomeDock() {
+  const [dockItem, setDockItem] = useState<DockItem>('orb')
   const turn = useRef<FolioTurn | null>(null)
   const turnId = useRef(0)
   const busy = useRef(false)
@@ -295,6 +296,13 @@ export function HomeDock() {
   const browsing = !!answers
   const waiting = !browsing
   const loading = !answers && !!userMessage
+
+  useEffect(() => {
+    window.__folioSyncDock = (item) => setDockItem(item)
+    return () => {
+      delete window.__folioSyncDock
+    }
+  }, [])
 
   useLayoutEffect(() => {
     if (!waiting || !column.current) return
@@ -437,6 +445,26 @@ export function HomeDock() {
     shellVvOff.current = null
   }
 
+  function dismissChatFromStage() {
+    cancelPendingShell()
+    if (closeTimer.current) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = 0
+    }
+    setChatOpen(false)
+    setChatMounted(false)
+    clearTurn()
+  }
+
+  const dismissChatRef = useRef(dismissChatFromStage)
+  dismissChatRef.current = dismissChatFromStage
+  useEffect(() => {
+    window.__folioDismissChat = () => dismissChatRef.current()
+    return () => {
+      delete window.__folioDismissChat
+    }
+  }, [])
+
   function openChat() {
     if (closeTimer.current) {
       window.clearTimeout(closeTimer.current)
@@ -474,6 +502,7 @@ export function HomeDock() {
   }
 
   function selectItem(item: DockItem) {
+    setDockItem(item)
     if (item === 'chat') {
       openChat()
       return
@@ -661,6 +690,7 @@ export function HomeDock() {
       ) : null}
       <div className="folio-dock">
         <Dock
+          activeItem={dockItem}
           onActiveItemChange={selectItem}
           onSend={send}
           onComposerFocus={onComposerFocus}

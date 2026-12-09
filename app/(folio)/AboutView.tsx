@@ -56,6 +56,10 @@ export function AboutView() {
 
   return createPortal(
     <div className="folio-about">
+      <header className="folio-detail-header">
+        <div className="folio-detail-header-meta">Maximillian Piras{'  •  '}About</div>
+        <h1>From first login to founding designer.</h1>
+      </header>
       <div className="timeline">
         <div className="timelineBlock">
           <div className="timelineRuler">

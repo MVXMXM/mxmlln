@@ -77,6 +77,12 @@
   pointer-events: auto;
 }
 
+/* Suggestion chips only belong on the orb overview. */
+body:not([data-folio-mode='orb']) .mx-dock .dockModeRail,
+.folio-page.is-chat-session .mx-dock .dockModeRail {
+  display: none;
+}
+
 .mx-dock .dockModeButton {
   box-sizing: border-box;
   display: flex;

@@ -29,6 +29,12 @@ declare global {
     mountScrollThumb?: () => void
     disposeScrollThumb?: () => void
     collapseExpandedPile?: () => void
+    /** HomeDock: leave chat result carousel & clear the turn. */
+    __folioDismissChat?: () => void
+    /** HomeDock: mirror folio mode in the dock active item. */
+    __folioSyncDock?: (item: 'about' | 'work' | 'orb' | 'chat') => void
+    /** Runtime: carousel/chat result → orb reverse morph. */
+    __folioReturnOrbFromCarousel?: (opts?: { chat?: boolean }) => void | Promise<void>
     unmountCardVideo?: (card: HTMLElement) => void
     mountCardVideo?: (card: HTMLElement) => void
     dehydratePileMedia?: (root: Element) => void
@@ -59,7 +65,7 @@ declare global {
     __folioUnlockStageOffset?: () => void
     __folioSetLocalPoses?: (
       targets: Map<string, Pose>,
-      options?: { snap?: boolean; lerp?: boolean },
+      options?: { snap?: boolean; lerp?: boolean; mix?: number },
     ) => void
     __folioLocalSnapshot?: (ids?: string[]) => Map<string, Pose>
   }
@@ -213,6 +219,11 @@ export const PILE_ORBIT_HOLD_MS = 450
 export const ORBIT_TRAVEL_MS = 1100
 /** Orb→carousel: ease ring from selected-card anchor to canonical center. */
 const CAROUSEL_RECENTER_MS = 420
+/** Orb path only — 2× the shared pile morph timings. */
+export const ORB_CAROUSEL_INTRO_MS = ORBIT_INTRO_MS * 2
+const ORB_CAROUSEL_RECENTER_MS = CAROUSEL_RECENTER_MS * 2
+/** Presenter mix for orb↔carousel lerp (default 0.18 ≈ half speed). */
+export const ORB_CAROUSEL_MIX = 0.09
 
 const ORBIT_REORBIT_CULL_MS = 160
 const ORBIT_REORBIT_MS = 400
@@ -544,7 +555,7 @@ function cancelCarouselProgress() {
   carouselProgress = null
 }
 
-function removePileCarouselClose() {
+export function removePileCarouselClose() {
   pileCarouselCloseGlass?.()
   pileCarouselCloseGlass = null
   pileCarouselClose?.remove()
@@ -1572,6 +1583,7 @@ export function revealSessionCards(
     }
     if (hide.size) window.__folioSetChatPoses?.(hide, { snap: true, lerp: false })
     options?.onCull?.()
+    mountPileCarouselClose('chat')
     window.__folioUnlockStageOffset?.()
     return
   }
@@ -1692,6 +1704,7 @@ export function revealSessionCards(
     }
     placeOnRingBatch(finalEntries)
     mountCarousel(grid, kept)
+    mountPileCarouselClose('chat')
     window.__folioUnlockStageOffset?.()
   })()
 }
@@ -1713,20 +1726,34 @@ function ensureCarouselHost(): HTMLElement {
   return host
 }
 
-function mountPileCarouselClose(source: 'pile' | 'orb' = 'pile') {
+/** Top-left chevron: carousel/chat exit, or detail (about/piles) → orb. */
+export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pile') {
   removePileCarouselClose()
   const btn = document.createElement('button')
   btn.type = 'button'
-  btn.className = 'folio-all-work'
-  const label = source === 'orb' ? 'overview' : 'all work'
-  btn.setAttribute('aria-label', label)
-  btn.textContent = label
+  btn.className = 'ui-button ui-button--secondary folio-carousel-back'
+  btn.setAttribute('aria-label', 'Back')
+  btn.innerHTML =
+    '<svg class="folio-carousel-back-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 3.5 6 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   btn.addEventListener('click', () => {
+    if (source === 'chat') {
+      window.__folioDismissChat?.()
+      return
+    }
+    if (source === 'detail') {
+      window.__folioSetMode?.('orb')
+      window.__folioSyncDock?.('orb')
+      return
+    }
     window.collapseExpandedPile?.()
   })
   page()?.append(btn)
   pileCarouselClose = btn
-  pileCarouselCloseGlass = attachLiquidGlass(btn)
+  pileCarouselCloseGlass = null
+}
+
+function mountPileCarouselClose(source: 'pile' | 'orb' | 'chat' = 'pile') {
+  mountFolioBack(source)
 }
 
 /** Direct pile/orb → carousel lerp (no orbit bridge). */
@@ -1912,22 +1939,61 @@ export function openPileCarousel(
       return
     }
 
+    const introMs = source === 'orb' ? ORB_CAROUSEL_INTRO_MS : ORBIT_INTRO_MS
+    const recenterMs = source === 'orb' ? ORB_CAROUSEL_RECENTER_MS : CAROUSEL_RECENTER_MS
+    const lerpOpts =
+      source === 'orb'
+        ? { snap: false as const, lerp: true as const, mix: ORB_CAROUSEL_MIX }
+        : { snap: false as const, lerp: true as const }
+
     requestAnimationFrame(() => {
       if (token !== motionToken) return
-      window.__folioSetLocalPoses?.(toAnchored, { snap: false, lerp: true })
+      window.__folioSetLocalPoses?.(toAnchored, lerpOpts)
       window.setTimeout(() => {
         if (token !== motionToken) return
         if (!useAnchor || toFinal === toAnchored) {
           finish()
           return
         }
-        window.__folioSetLocalPoses?.(toFinal, { snap: false, lerp: true })
-        window.setTimeout(finish, CAROUSEL_RECENTER_MS)
-      }, ORBIT_INTRO_MS)
+        window.__folioSetLocalPoses?.(toFinal, lerpOpts)
+        window.setTimeout(finish, recenterMs)
+      }, introMs)
     })
   }
 
   requestAnimationFrame(() => requestAnimationFrame(run))
+}
+
+/**
+ * Stop carousel physics/chrome but leave cards where they are (for orb reverse morph).
+ * Returns a local pose snapshot of the session cards.
+ */
+export function releaseCarouselForOrbReturn(): Map<string, Pose> {
+  ++motionToken
+  const ids = cardIds(sessionCards.length ? sessionCards : carousel?.cards ?? [])
+  const fromPoses = window.__folioLocalSnapshot?.(ids) ?? new Map()
+  removePileCarouselClose()
+  disposeCarousel()
+  stopOrbit()
+  document
+    .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
+    .forEach((el) => {
+      el.classList.remove('is-result', 'is-orbit', 'is-carousel')
+    })
+  chatSessionActive = false
+  return fromPoses
+}
+
+/** Finish orb←carousel after the reverse morph settles. */
+export function finalizeOrbCarouselReturn(opts?: { chat?: boolean }) {
+  sessionCards = []
+  orbitCards = []
+  orbitStartedAt = 0
+  delete document.body.dataset.folioCarouselSource
+  window.__folioUnlockStageOffset?.()
+  if (opts?.chat) {
+    page()?.classList.remove('is-chat-session')
+  }
 }
 
 /** Direct carousel → piles handoff (surface restore; runtime lerps poses). */
@@ -1958,12 +2024,23 @@ export function closePileCarousel(): Promise<void> {
 }
 
 export function exitChatSession() {
+  const active = cardIds(sessionCards.length ? sessionCards : orchestratorCards())
+  const inResult =
+    document.body.dataset.folioMode === 'carousel' ||
+    Boolean(document.querySelector('.folio-masonry.is-result'))
+  // Same reverse morph as orb carousel Back — avoid snapping to overview.
+  if (inResult && window.__folioReturnOrbFromCarousel) {
+    makeTransition('chatExit', active, 'keep', 'event')
+    page()?.classList.remove('is-chat-session')
+    void window.__folioReturnOrbFromCarousel({ chat: true })
+    return
+  }
+
   motionToken += 1
   disposeCarousel()
   stopOrbit()
   removePileCarouselClose()
   const wasPile = document.body.dataset.folioCarouselSource === 'pile'
-  const active = cardIds(sessionCards.length ? sessionCards : orchestratorCards())
   const grid =
     document.querySelector<HTMLElement>('.folio-masonry:not(.folio-carousel-host)') ??
     document.querySelector<HTMLElement>('.folio-masonry') ??
