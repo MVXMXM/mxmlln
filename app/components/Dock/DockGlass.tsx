@@ -1228,7 +1228,7 @@ function mountPageGlass(dock: HTMLElement) {
         ]);
         if (cancelled) return;
         glassworks({
-          target: '.dockDynamicContainer[data-dock-capture="true"]',
+          target: '.dockDynamicContainer[data-dock-capture="true"], .dockGlassHost[data-dock-capture="true"]',
           snapshot: '[data-dock-snapshot]',
           engine: createSnapdomEngine(snapdom),
           ...PAGE_GLASS_OPTS,
@@ -1530,7 +1530,7 @@ function mountCapturedGlass(dock: HTMLElement) {
       ]);
       if (cancelled) return;
       glassworks({
-        target: '.dockDynamicContainer[data-dock-capture="true"]',
+        target: '.dockDynamicContainer[data-dock-capture="true"], .dockGlassHost[data-dock-capture="true"]',
         snapshot: '[data-dock-snapshot]',
         engine: createSnapdomEngine(snapdom),
         resolution: 2,
@@ -1752,7 +1752,7 @@ function mountSvgLens(
   };
 }
 
-export function DockGlass() {
+export function DockGlass({ frost = false }: { frost?: boolean } = {}) {
   const id = useId().replace(/:/g, '');
   const ref = useRef<HTMLSpanElement>(null);
   const mapRef = useRef<SVGFEImageElement>(null);
@@ -1773,7 +1773,7 @@ export function DockGlass() {
       delete dock.dataset.dockNative;
       delete dock.dataset.dockMoving;
       delete dock.dataset.dockCapture;
-      if (mq.matches) {
+      if (frost || mq.matches) {
         dispose = mountFrostGlass(dock);
         return;
       }
@@ -1785,12 +1785,13 @@ export function DockGlass() {
     };
 
     mount();
+    if (frost) return () => dispose?.();
     mq.addEventListener('change', mount);
     return () => {
       mq.removeEventListener('change', mount);
       dispose?.();
     };
-  }, []);
+  }, [frost]);
 
   return (
     <>

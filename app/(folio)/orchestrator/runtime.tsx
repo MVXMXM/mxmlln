@@ -12,7 +12,7 @@ import {
 import { openLightbox } from '../lightbox'
 import {
   applyCardSurface,
-  CARD_SHADOW,
+  cardShadowForSize,
   createCardElement,
   dehydrateCards,
   hydrateCardPosters,
@@ -45,7 +45,13 @@ import {
   type OrbCamera,
   type OrbSlot,
 } from './layouts/orb'
-import { cardsInPile, PILES, pilesPoses, type PileOrigin } from './layouts/piles'
+import {
+  cardsInPile,
+  PILES,
+  pilesPoses,
+  type PileOrigin,
+  type PilePoseOptions,
+} from './layouts/piles'
 import { ORCH } from './metrics'
 import { createPresenter, type ActorNode } from './presenter'
 import type {
@@ -111,12 +117,12 @@ const LABEL_VALUE_REST: Partial<CSSStyleDeclaration> = {
   fontSize: '18px',
   color: '#000000',
   padding: '0px',
-  height: '64px',
+  height: 'auto',
   width: 'auto',
-  flex: '0 0 64px',
+  flex: '0 0 auto',
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'center',
+  justifyContent: 'flex-start',
   overflow: 'visible',
   textTransform: 'lowercase',
   transition: 'all 0.15s ease',
@@ -125,6 +131,9 @@ const LABEL_VALUE_REST: Partial<CSSStyleDeclaration> = {
 function stackHoverEnabled() {
   return window.matchMedia('(min-width: 769px)').matches
 }
+
+/** Ignore quick passovers before committing hover chrome (piles, orb, etc.). */
+const HOVER_INTENT_MS = 200
 
 function mediaUrl(path: string | undefined) {
   if (!path) return ''
@@ -167,6 +176,12 @@ function resetGradeFront() {
   Object.assign(gradeFront.style, GRADE_FRONT_REST)
 }
 
+/** Orb keeps the full bloom; piles use a tighter focus around the thumb. */
+const GRADE_FOCUS_SIZE = 600
+const GRADE_FOCUS_PILE_SIZE = 140
+const GRADE_FOCUS_BLUR = 50
+const GRADE_FOCUS_RADIUS = 400
+
 function focusGradeFront(hit: HTMLElement, opts: { followOnly?: boolean } = {}) {
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
   if (!gradeFront) return
@@ -178,12 +193,17 @@ function focusGradeFront(hit: HTMLElement, opts: { followOnly?: boolean } = {}) 
     gradeFront.style.left = cx
     return
   }
-  gradeFront.style.width = '600px'
-  gradeFront.style.height = '600px'
+  const pileHit = hit.classList.contains('folio-pile-hit')
+  const size = pileHit ? GRADE_FOCUS_PILE_SIZE : GRADE_FOCUS_SIZE
+  const t = size / GRADE_FOCUS_SIZE
+  const blur = GRADE_FOCUS_BLUR * t
+  const radius = GRADE_FOCUS_RADIUS * t
+  gradeFront.style.width = `${size}px`
+  gradeFront.style.height = `${size}px`
   gradeFront.style.top = cy
   gradeFront.style.left = cx
-  gradeFront.style.filter = 'blur(50px)'
-  gradeFront.style.borderRadius = '400px'
+  gradeFront.style.filter = `blur(${blur}px)`
+  gradeFront.style.borderRadius = `${radius}px`
   gradeFront.style.opacity = '1'
   gradeFront.style.transform = 'translate(-50%, -50%)'
   gradeFront.style.transition =
@@ -213,10 +233,10 @@ function applyHoverChrome(
     }
     if (dim) {
       hit.style.opacity = '0.8'
-      hit.style.filter = 'blur(20px)'
+      hit.style.filter = 'blur(8px)'
       hit.style.zIndex = '30'
       value.style.opacity = '0.8'
-      value.style.filter = 'blur(20px)'
+      value.style.filter = 'blur(8px)'
     } else {
       hit.style.opacity = '1'
       hit.style.filter = 'none'
@@ -242,6 +262,29 @@ export function Orchestrator() {
     const actors = new Map<string, ActorNode>()
     const rotations = new Map<string, number>()
     const state: PileLayoutState = { hoverPile: null }
+    let pileHoverIntentTimer = 0
+    let pileHoverIntentPile: FolioPileName | null = null
+
+    function clearPileHoverIntent() {
+      if (pileHoverIntentTimer) {
+        window.clearTimeout(pileHoverIntentTimer)
+        pileHoverIntentTimer = 0
+      }
+      pileHoverIntentPile = null
+    }
+
+    function applyPileHover(pile: FolioPileName | null) {
+      state.hoverPile = pile
+      if (pile) {
+        const hit = hitEls.get(pile)
+        if (hit) focusGradeFront(hit)
+        applyHoverChrome(pile, hitEls, pileEls)
+      } else {
+        resetGradeFront()
+        applyHoverChrome(null, hitEls, pileEls)
+      }
+      paint()
+    }
     let orbSlots: OrbSlot[] = buildOrbSlots(orbCards, {
       narrow: orbNarrowViewport(),
     })
@@ -336,7 +379,7 @@ export function Orchestrator() {
     title.className = 'folio-detail-header'
     title.innerHTML = `
       <div class="folio-detail-header-meta">Maximillian Piras  •  Work</div>
-      <h1>Amplifying human capabilities with delightful &amp; instinctual technology.</h1>
+      <h1>In pursuit of delightful technology.</h1>
     `
 
     const orbHeadline = document.createElement('div')
@@ -477,15 +520,16 @@ export function Orchestrator() {
     chrome.className = 'folio-work-chrome'
     Object.assign(chrome.style, {
       display: 'flex',
-      flexDirection: 'row',
+      flexDirection: 'column',
       height: 'auto',
-      width: '100vw',
-      maxWidth: '1280px',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      alignItems: 'center',
-      gap: '64px',
+      width: '100%',
+      maxWidth: '700px',
+      flexWrap: 'nowrap',
+      justifyContent: 'flex-start',
+      alignItems: 'stretch',
+      gap: '0',
       margin: '0 0 200px',
+      padding: '0 24px',
       transition: 'all 0.15s ease',
       boxSizing: 'border-box',
     })
@@ -619,7 +663,7 @@ export function Orchestrator() {
         const actor = actors.get(id)
         if (!actor) continue
         const { el } = actor
-        const nextShadow = cue.showShadow ? CARD_SHADOW : 'none'
+        const nextShadow = cue.showShadow ? cardShadowForSize(actor.current.width) : 'none'
         const nextFilter = orbCueFilter(
           cue.blur,
           cue.saturate,
@@ -930,7 +974,19 @@ export function Orchestrator() {
       if (mode === 'orb') paintOrb(true)
     }
 
+    let orbHoverIntentTimer = 0
+    let orbHoverIntentId: string | null = null
+
+    function clearOrbHoverIntent() {
+      if (orbHoverIntentTimer) {
+        window.clearTimeout(orbHoverIntentTimer)
+        orbHoverIntentTimer = 0
+      }
+      orbHoverIntentId = null
+    }
+
     function setOrbHover(next: string | null) {
+      if (next == null) clearOrbHoverIntent()
       if (next === orbHoverId) return
       dehydrateOrbCard(orbHoverId)
       orbHoverId = next
@@ -953,6 +1009,38 @@ export function Orchestrator() {
         })
       }
       if (!orbIntroLocked) aimOrbLogoAtCard(next)
+    }
+
+    /**
+     * Cold enter delayed; once a hover is active, neighbor switches are immediate.
+     * Leave / clear stays immediate so passovers still drop cleanly.
+     */
+    function requestOrbHover(next: string | null) {
+      if (next === null) {
+        clearOrbHoverIntent()
+        setOrbHover(null)
+        return
+      }
+      if (next === orbHoverId) {
+        clearOrbHoverIntent()
+        return
+      }
+      // Already hovering — jump to the neighbor without another intent wait.
+      if (orbHoverId) {
+        clearOrbHoverIntent()
+        setOrbHover(next)
+        return
+      }
+      if (next === orbHoverIntentId && orbHoverIntentTimer) return
+      clearOrbHoverIntent()
+      orbHoverIntentId = next
+      orbHoverIntentTimer = window.setTimeout(() => {
+        orbHoverIntentTimer = 0
+        const id = orbHoverIntentId
+        orbHoverIntentId = null
+        if (mode !== 'orb' || !id) return
+        setOrbHover(id)
+      }, HOVER_INTENT_MS)
     }
 
     function tickOrbCam() {
@@ -1101,27 +1189,27 @@ export function Orchestrator() {
     let pileExitTimer = 0
     let modeHandoffToken = 0
 
-    function paint(snap = false, mix?: number) {
+    function paint(snap = false, mix?: number, poseOpts?: PilePoseOptions) {
       if (mode !== 'piles') return
       for (const pile of PILES) {
         const label = pileEls.get(pile)
         const hit = hitEls.get(pile)
         if (!label || !hit) continue
         label.style.display = 'flex'
-        label.style.width = `${ORCH.label}px`
-        label.style.height = `${ORCH.label}px`
-        label.style.minHeight = `${ORCH.label}px`
+        label.style.width = '100%'
+        label.style.height = 'auto'
+        label.style.minHeight = `${ORCH.pile}px`
         label.style.overflow = 'visible'
         hit.style.width = `${ORCH.pile}px`
         hit.style.height = `${ORCH.pile}px`
         hit.style.cursor = 'pointer'
       }
-      chrome.style.maxWidth = '1280px'
-      chrome.style.gap = '64px'
+      chrome.style.maxWidth = '700px'
+      chrome.style.gap = '0'
       chrome.style.margin = '0 0 200px'
-      chrome.style.justifyContent = 'center'
+      chrome.style.justifyContent = 'flex-start'
       applyHoverChrome(state.hoverPile, hitEls, pileEls)
-      const poses = pilesPoses(cards, state, rotations, pileOrigins())
+      const poses = pilesPoses(cards, state, rotations, pileOrigins(), poseOpts)
       for (const [id, actor] of actors) {
         if (poses.has(id)) continue
         poses.set(id, {
@@ -1263,6 +1351,7 @@ export function Orchestrator() {
         window.clearTimeout(pileExitTimer)
         pileExitTimer = 0
       }
+      clearPileHoverIntent()
       state.hoverPile = null
       applyHoverChrome(null, hitEls, pileEls)
       resetGradeFront()
@@ -1307,10 +1396,11 @@ export function Orchestrator() {
         paint(true)
         return
       }
-      paint(false, ORB_DETAIL_MIX)
+      // Tuck the full stack in first, then hide cards past the visible depth.
+      paint(false, ORB_DETAIL_MIX, { revealAll: true })
       pileExitTimer = window.setTimeout(() => {
         pileExitTimer = 0
-        if (mode === 'piles') paint(true)
+        if (mode === 'piles') paint(false)
       }, ORB_DETAIL_LERP_MS)
     }
 
@@ -1618,6 +1708,7 @@ export function Orchestrator() {
 
     function openPile(pile: FolioPileName) {
       if (mode !== 'piles') return
+      clearPileHoverIntent()
       state.hoverPile = null
       applyHoverChrome(null, hitEls, pileEls)
       resetGradeFront()
@@ -1819,24 +1910,34 @@ export function Orchestrator() {
       })
     }
 
-    for (const pile of PILES) {
+    for (const [pileIndex, pile] of PILES.entries()) {
+      if (pileIndex > 0) {
+        const rule = document.createElement('hr')
+        rule.className = 'folio-work-rule'
+        rule.setAttribute('aria-hidden', 'true')
+        chrome.append(rule)
+      }
+
       const label = document.createElement('div')
       label.className = 'folio-pile'
       label.dataset.pile = pile
       Object.assign(label.style, {
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-start',
         position: 'relative',
-        width: `${ORCH.label}px`,
-        height: `${ORCH.label}px`,
-        minHeight: `${ORCH.label}px`,
+        width: '100%',
+        height: 'auto',
+        minHeight: `${ORCH.pile}px`,
         overflow: 'visible',
         margin: '0px',
+        padding: '32px 0',
         flexShrink: '0',
+        gap: '24px',
         cursor: 'pointer',
         transition: 'all 0.25s ease',
+        boxSizing: 'border-box',
       })
 
       const hit = document.createElement('div')
@@ -1886,19 +1987,34 @@ export function Orchestrator() {
         openPile(pile)
       })
 
-      hit.addEventListener('mouseenter', () => {
+      label.addEventListener('mouseenter', (event) => {
         if (mode !== 'piles' || !stackHoverEnabled()) return
-        state.hoverPile = pile
-        focusGradeFront(hit)
-        applyHoverChrome(pile, hitEls, pileEls)
-        paint()
+        const fromPile =
+          event.relatedTarget instanceof Element &&
+          Boolean(event.relatedTarget.closest('.folio-pile'))
+        // Cold enter waits; neighbor hops (or an active hover session) switch now.
+        if (state.hoverPile || fromPile) {
+          clearPileHoverIntent()
+          applyPileHover(pile)
+          return
+        }
+        clearPileHoverIntent()
+        pileHoverIntentPile = pile
+        pileHoverIntentTimer = window.setTimeout(() => {
+          pileHoverIntentTimer = 0
+          if (mode !== 'piles' || pileHoverIntentPile !== pile) return
+          applyPileHover(pile)
+        }, HOVER_INTENT_MS)
       })
-      hit.addEventListener('mouseleave', () => {
+      label.addEventListener('mouseleave', (event) => {
         if (mode !== 'piles' || !stackHoverEnabled()) return
-        state.hoverPile = null
-        resetGradeFront()
-        applyHoverChrome(null, hitEls, pileEls)
-        paint()
+        const toPile =
+          event.relatedTarget instanceof Element &&
+          Boolean(event.relatedTarget.closest('.folio-pile'))
+        clearPileHoverIntent()
+        // Moving to a neighbor — keep the session; enter on that row will retarget.
+        if (toPile) return
+        if (state.hoverPile === pile) applyPileHover(null)
       })
     }
 
@@ -1975,6 +2091,7 @@ export function Orchestrator() {
         if (Math.hypot(dx, dy) > 4) {
           if (!orbDrag.moved) {
             orbDrag.moved = true
+            clearOrbHoverIntent()
             if (orbHoverId) setOrbHover(null)
             presenter.stop(true)
           }
@@ -1993,7 +2110,7 @@ export function Orchestrator() {
       if (orbDrag) return
       const under = document.elementFromPoint(event.clientX, event.clientY)
       const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
-      setOrbHover(cardEl?.dataset.cardId ?? null)
+      requestOrbHover(cardEl?.dataset.cardId ?? null)
     }
     const onOrbPointerUp = (event: PointerEvent) => {
       if (!orbDrag || event.pointerId !== orbDrag.pointerId) return
@@ -2009,11 +2126,11 @@ export function Orchestrator() {
       if (drag.moved) paintOrb(true)
       const under = document.elementFromPoint(event.clientX, event.clientY)
       const cardEl = under instanceof Element ? under.closest<HTMLElement>('.Card') : null
-      setOrbHover(cardEl?.dataset.cardId ?? null)
+      requestOrbHover(cardEl?.dataset.cardId ?? null)
     }
     const onOrbPointerLeave = () => {
       if (mode !== 'orb' || orbDrag) return
-      setOrbHover(null)
+      requestOrbHover(null)
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)

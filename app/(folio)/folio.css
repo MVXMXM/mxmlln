@@ -1000,6 +1000,17 @@ html.folio-orb-active .folio-orb-headline {
   pointer-events: none;
 }
 
+.folio-page .folio-work-chrome .folio-work-rule {
+  box-sizing: border-box;
+  width: 100%;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+
 .folio-page.is-chat-session .folio-work-chrome {
   height: 0 !important;
   margin: 0 !important;

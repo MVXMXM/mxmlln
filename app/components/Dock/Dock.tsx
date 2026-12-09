@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import lottie from 'lottie-web';
-import { Info } from 'lucide-react';
+import { CircleArrowUp, Info } from 'lucide-react';
 import folioVersion from '@/folio-version.json';
 import { DockGlass } from './DockGlass';
 import './dock.css';
@@ -98,20 +98,36 @@ export function Dock({
 }) {
   const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('orb');
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [panelOrigin, setPanelOrigin] = useState<Panel | null>(null);
   const [closing, setClosing] = useState(false);
   const [contactSettled, setContactSettled] = useState(false);
   const [draft, setDraft] = useState('');
+  const [composerFocused, setComposerFocused] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const activeItem = activeItemProp ?? uncontrolledItem;
+  const panelOpen = Boolean(panel) || closing;
+  const showComposerGlass = !panelOpen;
+  const composerExpanded = composerFocused && !panelOpen;
+  const canSend = draft.trim().length > 0;
 
   const closePanel = useCallback(() => {
     setPanel(null);
     setContactSettled(false);
     setClosing(true);
+    const host = clusterRef.current?.querySelector<HTMLElement>('.dockDynamicContainer');
+    if (host) {
+      host.dataset.dockMoving = 'true';
+      window.setTimeout(() => {
+        delete host.dataset.dockMoving;
+      }, 520);
+    }
     if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setClosing(false), 1000);
+    closeTimer.current = setTimeout(() => {
+      setClosing(false);
+      setPanelOrigin(null);
+    }, 560);
   }, []);
 
   useEffect(() => {
@@ -140,13 +156,44 @@ export function Dock({
   }, [panel]);
 
   useEffect(() => {
+    if (!panel) return;
+    const host = clusterRef.current?.querySelector<HTMLElement>('.dockDynamicContainer');
+    if (!host) return;
+    host.dataset.dockMoving = 'true';
+    const id = window.setTimeout(() => {
+      delete host.dataset.dockMoving;
+    }, 360);
+    return () => {
+      window.clearTimeout(id);
+      delete host.dataset.dockMoving;
+    };
+  }, [panel]);
+
+  const composerFocusReady = useRef(false);
+  useEffect(() => {
+    if (!composerFocusReady.current) {
+      composerFocusReady.current = true;
+      return;
+    }
+    const host = clusterRef.current?.querySelector<HTMLElement>('.dockComposerShell');
+    if (!host || panelOpen) return;
+    host.dataset.dockMoving = 'true';
+    const id = window.setTimeout(() => {
+      delete host.dataset.dockMoving;
+    }, 620);
+    return () => {
+      window.clearTimeout(id);
+      delete host.dataset.dockMoving;
+    };
+  }, [composerExpanded, panelOpen]);
+
+  useEffect(() => {
     return () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
     };
   }, []);
 
   function selectMode(item: ModeItem) {
-    // Same mode again → return home (orb). No dedicated home control in this prototype.
     const next: DockItem = activeItem === item ? 'orb' : item;
     setUncontrolledItem(next);
     onActiveItemChange?.(next);
@@ -154,8 +201,10 @@ export function Dock({
 
   function openPanel(next: Panel) {
     if (closeTimer.current) clearTimeout(closeTimer.current);
+    setComposerFocused(false);
     setClosing(false);
     setContactSettled(false);
+    setPanelOrigin(next);
     setPanel(next);
   }
 
@@ -163,32 +212,52 @@ export function Dock({
     <div
       className={contained ? 'mx-dock mx-dock--contained' : 'mx-dock'}
       data-panel={panel ?? undefined}
+      data-origin={panelOrigin ?? undefined}
       data-closing={closing ? 'true' : undefined}
       data-settled={contactSettled ? 'true' : undefined}
       data-composer="true"
+      data-composer-focus={composerExpanded ? 'true' : undefined}
     >
       <div className="dockCluster" ref={clusterRef}>
-        <div className="dockModeRail" role="toolbar" aria-label="Portfolio sections">
+        <div className="dockModeRail" role="toolbar" aria-label="Portfolio sections" aria-hidden={!composerExpanded}>
           {MODE_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="dockModeButton"
-              aria-pressed={activeItem === item.id}
-              data-active={activeItem === item.id ? 'true' : undefined}
-              onClick={() => selectMode(item.id)}
-            >
-              {item.label}
-            </button>
+            <div key={item.id} className="dockModeChip dockGlassHost">
+              {composerExpanded ? <DockGlass /> : null}
+              <button
+                type="button"
+                className="dockModeButton"
+                aria-pressed={activeItem === item.id}
+                data-active={activeItem === item.id ? 'true' : undefined}
+                tabIndex={composerExpanded ? 0 : -1}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => selectMode(item.id)}
+              >
+                {item.label}
+              </button>
+            </div>
           ))}
         </div>
 
-        <div className="dockDynamicContainer">
-          <DockGlass />
-          <div className="dockBar">
-            <button type="button" className="dockBarIcon" onClick={() => openPanel('info')} aria-label="Open info menu">
+        <div className="dockTray" data-expanded={panelOpen ? 'true' : undefined}>
+          <div
+            className="dockOrbButton dockGlassHost"
+            data-orb="info"
+            data-active={panel === 'info' ? 'true' : undefined}
+          >
+            {showComposerGlass ? <DockGlass /> : null}
+            <button
+              type="button"
+              className="dockOrbHit"
+              onClick={() => openPanel('info')}
+              aria-label="Open info menu"
+              aria-expanded={panel === 'info'}
+            >
               <Info className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
             </button>
+          </div>
+
+          <div className="dockComposerShell dockGlassHost">
+            {showComposerGlass ? <DockGlass /> : null}
             <form
               className="dockComposer"
               onSubmit={(event) => {
@@ -204,12 +273,16 @@ export function Dock({
                 ref={inputRef}
                 className="dockComposerField"
                 value={draft}
-                placeholder="Ask me about design..."
+                placeholder="Ask me about design"
                 aria-label="Message"
                 autoComplete="off"
                 spellCheck={false}
                 enterKeyHint="send"
-                onFocus={() => onComposerFocus?.()}
+                onFocus={() => {
+                  setComposerFocused(true);
+                  onComposerFocus?.();
+                }}
+                onBlur={() => setComposerFocused(false)}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
@@ -217,17 +290,39 @@ export function Dock({
                   event.currentTarget.form?.requestSubmit();
                 }}
               />
+              <button
+                type="submit"
+                className="dockComposerSend"
+                disabled={!canSend}
+                tabIndex={composerExpanded ? 0 : -1}
+                aria-hidden={!composerExpanded}
+                aria-label="Send message"
+              >
+                <CircleArrowUp className="dockComposerSendIcon" size={26} strokeWidth={1.75} aria-hidden />
+              </button>
             </form>
+          </div>
+
+          <div
+            className="dockOrbButton dockGlassHost"
+            data-orb="contact"
+            data-active={panel === 'contact' ? 'true' : undefined}
+          >
+            {showComposerGlass ? <DockGlass /> : null}
             <button
               type="button"
-              className="dockBarIcon"
+              className="dockOrbHit"
               onClick={() => openPanel('contact')}
               aria-label="Open contact menu"
+              aria-expanded={panel === 'contact'}
             >
               <img className="openDockContactView" src="/assets/ContactSML.png" alt="" />
             </button>
           </div>
+        </div>
 
+        <div className="dockDynamicContainer" aria-hidden={!panelOpen}>
+          {panelOpen ? <DockGlass /> : null}
           <div className="infoViewContent">
             <div className="viewHeader">
               <span className="viewHeaderText">MaxOS v{folioVersion.version}</span>

@@ -66,9 +66,34 @@ export type CardSurfaceMetrics = {
 
 const ORBIT_THUMB_RADIUS = 16
 
-/** Prefer-style dual lift: warm contact edge + soft far blur. */
-export const CARD_SHADOW =
-  '0 1px 2px rgba(20, 18, 15, 0.06), 0 18px 44px -14px rgba(20, 18, 15, 0.22)'
+/** Prefer dual-lift authored against this long-edge (legacy pile card). */
+const SHADOW_REF = 300
+
+/** Prefer-style dual lift: warm contact edge + soft far blur, scaled to card size. */
+export function cardShadowForSize(size: number) {
+  const t = Math.max(size, 1) / SHADOW_REF
+  const nearY = Math.max(0.5, 1 * t)
+  const nearBlur = Math.max(1, 2 * t)
+  const farY = Math.max(2, 18 * t)
+  const farBlur = Math.max(4, 44 * t)
+  const farSpread = Math.min(-1, -14 * t)
+  return `0 ${nearY}px ${nearBlur}px rgba(20, 18, 15, 0.06), 0 ${farY}px ${farBlur}px ${farSpread}px rgba(20, 18, 15, 0.22)`
+}
+
+/** Full-size Prefer recipe (orb/carousel when size is unknown). */
+export const CARD_SHADOW = cardShadowForSize(SHADOW_REF)
+
+function shadowSizeForSurface(
+  card: HTMLElement,
+  surface: CardSurface,
+  metrics?: CardSurfaceMetrics,
+) {
+  if (metrics?.size) return metrics.size
+  if (surface === 'pile') return ORCH.card
+  const width = parseFloat(card.style.width)
+  if (Number.isFinite(width) && width > 0) return width
+  return SHADOW_REF
+}
 
 /** Sole owner of border / radius / shadow / pointer chrome. Presenter owns pose. */
 export function applyCardSurface(
@@ -82,8 +107,7 @@ export function applyCardSurface(
   card.style.display = 'block'
   card.style.contentVisibility = 'visible'
   card.style.transformOrigin = 'center center'
-  card.style.border = 'none'
-  card.style.boxShadow = CARD_SHADOW
+  card.style.boxShadow = cardShadowForSize(shadowSizeForSurface(card, surface, metrics))
 
   const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
   if (inner) {
@@ -93,7 +117,8 @@ export function applyCardSurface(
   }
 
   if (surface === 'pile') {
-    card.style.borderRadius = `${ORCH.radius}px`
+    card.style.border = `${ORCH.pileBorder}px solid #ffffff`
+    card.style.borderRadius = `${ORCH.pileRadius}px`
     card.style.pointerEvents = 'none'
     card.style.cursor = ''
     applyCardPoster(card, card.dataset.videoSrc, { variant: 'preview' })
@@ -101,6 +126,7 @@ export function applyCardSurface(
   }
 
   if (surface === 'orb') {
+    card.style.border = `${ORCH.border}px solid #ffffff`
     card.style.borderRadius = `${ORCH.radius}px`
     card.style.pointerEvents = 'auto'
     card.style.cursor = 'pointer'
@@ -109,6 +135,7 @@ export function applyCardSurface(
   }
 
   if (surface === 'carousel') {
+    card.style.border = `${ORCH.border}px solid #ffffff`
     card.style.borderRadius = `${ORCH.radius}px`
     card.style.pointerEvents = 'auto'
     card.style.cursor = 'pointer'
@@ -120,6 +147,7 @@ export function applyCardSurface(
   const sizeWide = metrics?.sizeWide ?? size
   const t = size / Math.max(sizeWide, 1)
   const radius = Math.max(2, ORBIT_THUMB_RADIUS * t)
+  card.style.border = 'none'
   card.style.borderRadius = `${radius}px`
   card.style.pointerEvents = 'none'
   card.style.cursor = ''

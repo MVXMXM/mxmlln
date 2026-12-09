@@ -5,6 +5,14 @@ import type { FolioPileName, Pose, PileLayoutState } from '../types'
 
 export const PILES: FolioPileName[] = [...FOLIO_HOME_PILES]
 
+/** Visible cards in a collapsed pile; deeper cards tuck then hide. */
+export const VISIBLE_PILE_DEPTH = 3
+
+export type PilePoseOptions = {
+  /** Show every card (entrance tuck) before the depth cap hides the rest. */
+  revealAll?: boolean
+}
+
 export function cardsInPile(cards: FolioCard[], pile: FolioPileName) {
   return cards.filter((card) => card.pile === pile)
 }
@@ -24,13 +32,14 @@ export function pileCollapsedPoses(
   rotations: Map<string, number>,
   hovering: boolean,
   dimmed = false,
+  opts?: PilePoseOptions,
 ): Map<string, Pose> {
   const poses = new Map<string, Pose>()
+  const revealAll = Boolean(opts?.revealAll)
   group.forEach((card, index) => {
     const rotate = ensureRotation(rotations, card.id)
-    let scale = 1
-    if (index > 2) scale = 1 - ((index - 2) / Math.min(Math.max(group.length - 2, 1), 97)) * 0.25
-    const fan = hovering && index < 3 ? (index - 1) * ORCH.fanSpread : 0
+    const visible = revealAll || index < VISIBLE_PILE_DEPTH
+    const fan = hovering && index < VISIBLE_PILE_DEPTH ? (index - 1) * ORCH.fanSpread : 0
     const box = boxForLongEdge(ORCH.card, cardAspect(card.id))
     const cx = (ORCH.pile - box.width) / 2
     const cy = (ORCH.pile - box.height) / 2
@@ -39,11 +48,16 @@ export function pileCollapsedPoses(
       y: cy,
       width: box.width,
       height: box.height,
-      rotate: hovering && index < 3 ? rotate * 0.35 + (index - 1) * 8 : rotate,
-      scale,
-      opacity: dimmed ? 0.8 : 1,
-      blur: dimmed ? 20 : 0,
-      z: Math.min(group.length, 6) - index + (hovering ? 20 : 0),
+      rotate:
+        hovering && index < VISIBLE_PILE_DEPTH
+          ? rotate * 0.35 + (index - 1) * 8
+          : rotate,
+      scale: 1,
+      opacity: !visible ? 0 : dimmed ? 0.8 : 1,
+      blur: dimmed && visible ? 8 : 0,
+      z: visible
+        ? Math.min(group.length, VISIBLE_PILE_DEPTH) - index + (hovering ? 20 : 0)
+        : 0,
     })
   })
   return poses
@@ -57,6 +71,7 @@ export function pilesPoses(
   state: PileLayoutState,
   rotations: Map<string, number>,
   origins: Map<FolioPileName, PileOrigin>,
+  opts?: PilePoseOptions,
 ): Map<string, Pose> {
   const poses = new Map<string, Pose>()
   for (const pile of PILES) {
@@ -64,7 +79,7 @@ export function pilesPoses(
     const origin = origins.get(pile) ?? { left: 0, top: 0 }
     const hovering = state.hoverPile === pile
     const dimmed = Boolean(state.hoverPile) && !hovering
-    const local = pileCollapsedPoses(group, rotations, hovering, dimmed)
+    const local = pileCollapsedPoses(group, rotations, hovering, dimmed, opts)
     for (const [id, pose] of local) {
       poses.set(id, {
         ...pose,

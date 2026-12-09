@@ -1,6 +1,6 @@
 import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
-import { applyCardSurface, CARD_SHADOW } from './actors'
+import { applyCardSurface, cardShadowForSize } from './actors'
 import type {
   FolioStageMode,
   Pose,
@@ -837,9 +837,9 @@ function carouselMetrics(count: number) {
   return { size, radius, step, cx: focusX, cy: focusY + radius, focusX, focusY }
 }
 
-function styleCarouselCard(card: HTMLElement, _size: number) {
+function styleCarouselCard(card: HTMLElement, size: number) {
   hydrateCard(card)
-  applyCardSurface(card, 'carousel')
+  applyCardSurface(card, 'carousel', { size })
 }
 
 function carouselPeriod() {
@@ -966,9 +966,10 @@ function applyOrbitSurfaceProgress(
   // t=0 orbit thumb → t=1 carousel/pile chrome
   const orbitT = size / Math.max(sizeWide, 1)
   const radius = lerp(Math.max(2, 16 * orbitT), ORCH.radius, t)
-  card.style.border = 'none'
+  const border = lerp(0, ORCH.border, t)
+  card.style.border = border > 0.5 ? `${border}px solid #ffffff` : 'none'
   card.style.borderRadius = `${radius}px`
-  card.style.boxShadow = CARD_SHADOW
+  card.style.boxShadow = cardShadowForSize(size)
 }
 
 function paintCarousel(logical: number, stepperIndex?: number) {
