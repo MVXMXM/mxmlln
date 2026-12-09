@@ -150,6 +150,10 @@ html.folio-orb-active .folio-orb-headline {
   }
 }
 
+.folio-page {
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
 .folio-page.is-chat-session {
   overflow: hidden;
   overscroll-behavior: none;
@@ -218,22 +222,150 @@ html.folio-orb-active .folio-orb-headline {
 }
 
 .folio-about {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   width: 100%;
-  margin: 0 0 200px;
+  max-width: 700px;
+  margin: 0 auto 200px;
+  padding: 0 24px;
 }
 
-.folio-page .folio-about .timeline {
-  background-color: transparent;
-  border-radius: 0;
+.folio-about > .folio-detail-header {
+  max-width: none;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
   padding: 0;
 }
 
-/* The app reset drops the browser's auto margins, which held this rule under the icons. */
-.folio-page .folio-about hr {
-  margin: 0.5em auto;
+.folio-page .folio-about .timeline {
+  --timeline-node: 40px;
+  --timeline-stroke: 1.75px;
+  box-sizing: border-box;
+  background-color: transparent;
+  border-radius: 0;
+  padding: 0;
+  max-width: none;
+  width: 100%;
+}
+
+.folio-page .folio-about .timelineBlock {
+  /* Stretch so the rail segment fills the block under each icon. */
+  gap: 32px;
+}
+
+.folio-page .folio-about .timelineRuler {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  width: var(--timeline-node);
+  min-width: var(--timeline-node);
+}
+
+.folio-page .folio-about .timeline-rail-segment {
+  flex: 1 1 auto;
+  width: var(--timeline-stroke);
+  min-height: 12px;
+  margin: 0;
+  background: var(--border);
+}
+
+.folio-page .folio-about .timelineIcon {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--timeline-node);
+  height: var(--timeline-node);
+  min-width: var(--timeline-node);
+  min-height: var(--timeline-node);
+  margin: 0;
+  padding: 0;
+  color: var(--subtle);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  overflow: visible;
+}
+
+.folio-page .folio-about .timelineIcon-glyph {
+  display: block;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+.folio-page .folio-about .timelineContent {
+  width: calc(100% - var(--timeline-node) - 32px);
+}
+
+.folio-page .folio-about .timelineCopy {
+  margin-top: 0;
+}
+
+/* Timeline copy — Body specimen from /system (Inter / slate-700). */
+.folio-about .folio-about-era {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: var(--timeline-node);
+  font-family: var(--font-mono);
+  font-feature-settings: 'zero' 1;
+  font-variant-numeric: slashed-zero;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--subtle);
+  margin: 0 0 8px;
+}
+
+.folio-about .timelineCopy h2 {
+  font-family: var(--font-sans);
+  font-size: var(--text-h2);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: var(--leading-h2);
+  text-wrap: balance;
+  margin: 0 0 16px;
+  color: #1a1a1a;
+}
+
+.folio-about .timelineCopy p {
+  margin: 0 0 24px;
+  text-align: left;
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+  color: var(--slate-700);
+}
+
+.folio-about .timelineCopy p:last-child {
+  margin-bottom: 0;
+}
+
+.folio-about .timelineCopy a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 0.2s;
+}
+
+.folio-about .timelineCopy a:hover {
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .folio-about .timelineCopy h2 {
+    font-size: var(--text-h2-sm);
+  }
 }
 
 /* Empty anchors — width like legacy timeline photos; height from media aspect. */
