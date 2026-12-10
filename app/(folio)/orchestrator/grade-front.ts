@@ -16,11 +16,14 @@ export const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   transition: 'all 0.5s ease',
 }
 
-/** Orb keeps the full bloom; piles use a tighter focus around the thumb. */
+/** Orb keeps the full bloom; pile rows get a soft rectangle over the whole row. */
 const GRADE_FOCUS_SIZE = 600
-const GRADE_FOCUS_PILE_SIZE = 140
 const GRADE_FOCUS_BLUR = 50
 const GRADE_FOCUS_RADIUS = 400
+const GRADE_FOCUS_ROW_PAD_X = 28
+const GRADE_FOCUS_ROW_PAD_Y = 8
+const GRADE_FOCUS_ROW_RADIUS = 28
+const GRADE_FOCUS_ROW_BLUR = 40
 
 export function resetGradeFront() {
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
@@ -42,17 +45,24 @@ export function focusGradeFront(hit: HTMLElement, opts: { followOnly?: boolean }
     gradeFront.style.left = cx
     return
   }
-  const pileHit = hit.classList.contains('folio-pile-hit')
-  const size = pileHit ? GRADE_FOCUS_PILE_SIZE : GRADE_FOCUS_SIZE
-  const t = size / GRADE_FOCUS_SIZE
-  const blur = GRADE_FOCUS_BLUR * t
-  const radius = GRADE_FOCUS_RADIUS * t
-  gradeFront.style.width = `${size}px`
-  gradeFront.style.height = `${size}px`
-  gradeFront.style.top = cy
-  gradeFront.style.left = cx
-  gradeFront.style.filter = `blur(${blur}px)`
-  gradeFront.style.borderRadius = `${radius}px`
+
+  const pileRow = hit.classList.contains('folio-pile')
+  if (pileRow) {
+    gradeFront.style.width = `${Math.max(1, rect.width + GRADE_FOCUS_ROW_PAD_X * 2)}px`
+    gradeFront.style.height = `${Math.max(1, rect.height + GRADE_FOCUS_ROW_PAD_Y * 2)}px`
+    gradeFront.style.top = cy
+    gradeFront.style.left = cx
+    gradeFront.style.filter = `blur(${GRADE_FOCUS_ROW_BLUR}px)`
+    gradeFront.style.borderRadius = `${GRADE_FOCUS_ROW_RADIUS}px`
+  } else {
+    gradeFront.style.width = `${GRADE_FOCUS_SIZE}px`
+    gradeFront.style.height = `${GRADE_FOCUS_SIZE}px`
+    gradeFront.style.top = cy
+    gradeFront.style.left = cx
+    gradeFront.style.filter = `blur(${GRADE_FOCUS_BLUR}px)`
+    gradeFront.style.borderRadius = `${GRADE_FOCUS_RADIUS}px`
+  }
+
   gradeFront.style.opacity = '1'
   gradeFront.style.transform = 'translate(-50%, -50%)'
   gradeFront.style.transition =

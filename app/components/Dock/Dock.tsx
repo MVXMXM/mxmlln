@@ -113,6 +113,8 @@ export function Dock({
   const showComposerGlass = !panelOpen;
   const composerExpanded = composerFocused && !panelOpen;
   const canSend = draft.trim().length > 0;
+  // Skip the chip that would open the view you're already on.
+  const modeSuggestions = MODE_ITEMS.filter((item) => item.id !== activeItem);
 
   const closePanel = useCallback(() => {
     setPanel(null);
@@ -223,8 +225,13 @@ export function Dock({
       data-composer-focus={composerExpanded ? 'true' : undefined}
     >
       <div className="dockCluster" ref={clusterRef}>
-        <div className="dockModeRail" role="toolbar" aria-label="Portfolio sections" aria-hidden={!composerExpanded}>
-          {MODE_ITEMS.map((item) => (
+        <div
+          className="dockModeRail"
+          role="toolbar"
+          aria-label="Portfolio sections"
+          aria-hidden={!composerExpanded || modeSuggestions.length === 0}
+        >
+          {modeSuggestions.map((item) => (
             <div key={item.id} className="dockModeChip dockGlassHost">
               {composerExpanded ? <DockGlass /> : null}
               <button

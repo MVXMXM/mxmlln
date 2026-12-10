@@ -3,13 +3,13 @@ body:has(.folio-page) {
   display: block;
   align-items: stretch;
   max-width: none;
-  background-color: oklch(0.86 0.04 260);
+  background-color: oklch(0.86 0.027 260);
   background-image: linear-gradient(
     10deg,
-    oklch(0.86 0.063 220),
-    oklch(0.82 0.059 275),
-    oklch(0.84 0.048 345),
-    oklch(0.93 0.034 285)
+    oklch(0.86 0.042 220),
+    oklch(0.82 0.04 275),
+    oklch(0.84 0.032 345),
+    oklch(0.93 0.023 285)
   );
   background-size: 400% 400%;
 }
@@ -17,7 +17,7 @@ body:has(.folio-page) {
 @media (max-width: 768px) {
   html:has(.folio-page),
   body:has(.folio-page) {
-    background-color: oklch(0.93 0.034 285);
+    background-color: oklch(0.93 0.023 285);
   }
 }
 
@@ -79,10 +79,10 @@ html.folio-orb-active .folio-orb-world .Card {
   overflow: hidden;
   background: linear-gradient(
     10deg,
-    oklch(0.86 0.063 220),
-    oklch(0.82 0.059 275),
-    oklch(0.84 0.048 345),
-    oklch(0.93 0.034 285)
+    oklch(0.86 0.042 220),
+    oklch(0.82 0.04 275),
+    oklch(0.84 0.032 345),
+    oklch(0.93 0.023 285)
   );
   background-size: 400% 400%;
   animation: gradient 5s ease infinite;
@@ -266,10 +266,11 @@ html.folio-orb-active .folio-orb-headline {
 
 .folio-page .folio-about .timeline-rail-segment {
   flex: 1 1 auto;
-  width: var(--timeline-stroke);
+  width: 0;
   min-height: 12px;
   margin: 0;
-  background: var(--border);
+  border: 0;
+  border-left: 1px solid var(--hairline);
 }
 
 .folio-page .folio-about .timelineIcon {
@@ -305,20 +306,17 @@ html.folio-orb-active .folio-orb-headline {
   margin-top: 0;
 }
 
-/* Timeline copy — Body specimen from /system (Inter / slate-700). */
 .folio-about .folio-about-era {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   min-height: var(--timeline-node);
-  font-family: var(--font-mono);
-  font-feature-settings: 'zero' 1;
-  font-variant-numeric: slashed-zero;
-  font-size: var(--text-caption);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-transform: uppercase;
+  font-family: var(--font-handwritten);
+  font-weight: 500;
+  font-size: var(--text-scrawl);
+  letter-spacing: 0;
+  line-height: var(--leading-scrawl);
+  text-transform: none;
   color: var(--subtle);
   margin: 0 0 8px;
 }
@@ -670,8 +668,25 @@ body > .IntroLoader svg {
   letter-spacing: 0;
   line-height: var(--leading-h1);
   text-wrap: balance;
-  margin: 8px 0 0;
+  margin: 8px 0 12px;
   color: #1a1a1a;
+}
+
+/* Beat StyleMatters `p` (center / weight 500 / margin:auto) — Body specimen (Inter). */
+.folio-detail-header .folio-detail-header-lede {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+  color: var(--slate-700);
 }
 
 @media (max-width: 768px) {
@@ -735,6 +750,15 @@ body > .IntroLoader svg {
   color: inherit;
   background: transparent;
   cursor: pointer;
+  transition: none;
+}
+
+/* Kill StyleMatters `button:hover { background: #D9F0FB }` — same as .mx-dock buttons. */
+.folio-carousel-back-hit:hover,
+.folio-carousel-back-hit:focus,
+.folio-carousel-back-hit:active {
+  background: transparent;
+  font-size: inherit;
 }
 
 .folio-carousel-back-hit:active {
@@ -950,8 +974,7 @@ body:has(.folio-page) .lightbox {
   transition: background-color 0.2s ease;
 }
 
-.folio-carousel-pill:hover::before,
-.folio-carousel-back:hover::before {
+.folio-carousel-pill:hover::before {
   background-color: rgba(255, 255, 255, 0.72);
 }
 
@@ -1071,6 +1094,19 @@ body:has(.folio-page) .lightbox {
 .folio-page.is-chat-session .TitleBlock3 {
   animation: folio-header-out 0.55s ease forwards;
   pointer-events: none;
+}
+
+.folio-pile-count {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: var(--font-handwritten);
+  font-weight: 500;
+  font-size: var(--text-scrawl);
+  letter-spacing: 0;
+  line-height: var(--leading-scrawl);
+  color: var(--subtle);
+  pointer-events: none;
+  transition: opacity 0.3s ease, filter 0.3s ease;
 }
 
 .folio-page .folio-work-chrome .folio-work-rule {

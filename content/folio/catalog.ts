@@ -1,4 +1,4 @@
-export type FolioPile = 'animating' | 'branding' | 'speaking' | 'writing' | 'about'
+export type FolioPile = 'animation' | 'illustration' | 'painting' | 'branding' | 'speaking' | 'writing' | 'about'
 
 export type FolioCardAction = 'link' | 'zoom' | 'play' | 'read'
 
@@ -28,7 +28,7 @@ export type FolioCard = {
 export const FOLIO_CARDS: FolioCard[] = [
   {
     id: "tokyoiter-cover-animation",
-    pile: "animating",
+    pile: "animation",
     title: "Cover animation",
     badge: "Tokyoiter",
     media: { kind: 'video', src: "/assets/img/Ramen.webm", poster: "/assets/img/Ramen.poster.webp" },
@@ -40,7 +40,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "milan-records-ryuichi-sakamoto-music-video",
-    pile: "animating",
+    pile: "animation",
     title: "Ryuichi Sakamoto music video",
     badge: "Milan Records",
     media: { kind: 'video', src: "/assets/AndataFill.webm", poster: "/assets/AndataFill.poster.webp" },
@@ -52,7 +52,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "consequence-ft-royce-da-5-9-cover",
-    pile: "animating",
+    pile: "animation",
     title: "Consequence ft. Royce Da 5'9\" cover",
     badge: "Consequence",
     media: { kind: 'video', src: "/assets/img/ConsABN.webm", poster: "/assets/img/ConsABN.poster.webp" },
@@ -63,7 +63,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "saud-ft-king-los-visualizer",
-    pile: "animating",
+    pile: "animation",
     title: "SAÜD ft. King Los visualizer",
     badge: "Saüd",
     media: { kind: 'video', src: "/assets/img/Saud.webm", poster: "/assets/img/Saud.poster.webp" },
@@ -75,7 +75,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "giphy-various-gif-commissions",
-    pile: "animating",
+    pile: "animation",
     title: "Various GIF commissions",
     badge: "Giphy",
     media: { kind: 'video', src: "/assets/img/Bangkok.webm", poster: "/assets/img/Bangkok.poster.webp" },
@@ -87,7 +87,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "ace-hotel-artist-in-residence-commission",
-    pile: "animating",
+    pile: "animation",
     title: "Artist-in-residence commission",
     badge: "Ace Hotel",
     media: { kind: 'video', src: "/assets/img/Ace.webm", poster: "/assets/img/Ace.poster.webp" },
@@ -99,7 +99,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "8tracks-playlists-by-people-campaign",
-    pile: "animating",
+    pile: "animation",
     title: "\"Playlists by People\" campaign",
     badge: "8tracks",
     media: { kind: 'video', src: "/assets/img/HomeAnimation8tracks.webm", poster: "/assets/img/HomeAnimation8tracks.poster.webp" },
@@ -110,7 +110,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "8tracks-still-listening-graphic",
-    pile: "animating",
+    pile: "animation",
     title: "\"Still listening?\" graphic",
     badge: "8tracks",
     media: { kind: 'video', src: "/assets/img/StillListening.webm", poster: "/assets/img/StillListening.poster.webp" },
@@ -462,7 +462,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "phone-zone",
-    pile: "animating",
+    pile: "animation",
     title: "Phone Zone",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/PhoneZone.webm", poster: "/assets/img/PhoneZone.poster.webp" },
@@ -473,7 +473,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "red-pilroy",
-    pile: "animating",
+    pile: "illustration",
     title: "Red Pilroy",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/12.jpg" },
@@ -484,7 +484,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "girl",
-    pile: "animating",
+    pile: "illustration",
     title: "Girl",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Girl2.jpg" },
@@ -495,7 +495,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "penny-in-the-park",
-    pile: "animating",
+    pile: "animation",
     title: "Penny in the park",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/Penny.webm", poster: "/assets/img/Penny.poster.webp" },
@@ -506,7 +506,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "8tracks-featured-djs",
-    pile: "animating",
+    pile: "illustration",
     title: "8tracks DJs",
     badge: "8tracks",
     media: { kind: 'image', src: "/assets/img/8tracks_FeaturedDJs.jpg" },
@@ -517,29 +517,29 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "i-am-who-i-am",
-    pile: "animating",
+    pile: "painting",
     title: "I Am Who I Am",
-    badge: "Illustration",
+    badge: "Painting",
     media: { kind: 'image', src: "/assets/img/Guy2.jpg" },
     action: "zoom",
     header: "I Am Who I Am",
-    description: "An I Am Who I Am portrait illustration.",
+    description: "An I Am Who I Am portrait painting.",
     urls: ["./assets/img/Guy2.jpg", "/assets/img/Guy2.jpg"],
   },
   {
     id: "wall-collab-bryan-walton",
-    pile: "animating",
+    pile: "painting",
     title: "Wall collab with Bryan Walton",
-    badge: "Illustration",
+    badge: "Painting",
     media: { kind: 'image', src: "/assets/img/Genie.jpg" },
     action: "zoom",
     header: "Wall collab with Bryan Walton",
-    description: "A wall collaboration illustration with Bryan Walton.",
+    description: "A wall collaboration painting with Bryan Walton.",
     urls: ["./assets/img/Genie.jpg", "/assets/img/Genie.jpg"],
   },
   {
     id: "pride",
-    pile: "animating",
+    pile: "animation",
     title: "Pride",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/Pride.webm", poster: "/assets/img/Pride.poster.webp" },
@@ -550,7 +550,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "consequence-ask-somebody-cover",
-    pile: "animating",
+    pile: "illustration",
     title: "Ask Somebody cover art",
     badge: "Consequence",
     media: { kind: 'image', src: "/assets/img/Cons_v3C.jpg" },
@@ -561,7 +561,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "doggo",
-    pile: "animating",
+    pile: "illustration",
     title: "Doggo",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Dog.jpg" },
@@ -572,7 +572,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "taipei",
-    pile: "animating",
+    pile: "illustration",
     title: "Taipei",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Taipei.jpeg" },
@@ -583,7 +583,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "dawgz",
-    pile: "animating",
+    pile: "animation",
     title: "Dawgz",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/Dogs2.webm", poster: "/assets/img/Dogs2.poster.webp" },
@@ -594,7 +594,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "lady-v",
-    pile: "animating",
+    pile: "illustration",
     title: "Lady",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/V.jpg" },
@@ -605,7 +605,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "tuttle",
-    pile: "animating",
+    pile: "illustration",
     title: "Tuttle",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Tuttle2.jpeg" },
@@ -616,7 +616,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "rocket",
-    pile: "animating",
+    pile: "illustration",
     title: "Rocket",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Rocket1.jpeg" },
@@ -627,7 +627,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "consequence-say-my-name-cover",
-    pile: "animating",
+    pile: "animation",
     title: "Say My Name cover art",
     badge: "Consequence",
     media: { kind: 'video', src: "/assets/img/ConsSMN_v3.webm", poster: "/assets/img/ConsSMN_v3.poster.webp" },
@@ -638,7 +638,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "sf-css",
-    pile: "animating",
+    pile: "animation",
     title: "SF.css",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/SF.webm", poster: "/assets/img/SF.poster.webp" },
@@ -649,18 +649,18 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "austin",
-    pile: "animating",
+    pile: "painting",
     title: "Austin",
-    badge: "Illustration",
+    badge: "Painting",
     media: { kind: 'image', src: "/assets/img/IAm.jpeg" },
     action: "zoom",
     header: "Austin",
-    description: "An Austin illustration.",
+    description: "An Austin painting.",
     urls: ["./assets/img/IAm.jpeg", "/assets/img/IAm.jpeg"],
   },
   {
     id: "new-york-winter",
-    pile: "animating",
+    pile: "illustration",
     title: "New York Winter",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/NY.jpeg" },
@@ -671,18 +671,18 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "sleeper",
-    pile: "animating",
+    pile: "painting",
     title: "Sleeper",
-    badge: "Illustration",
+    badge: "Painting",
     media: { kind: 'image', src: "/assets/img/Sleep.jpeg" },
     action: "zoom",
     header: "Sleeper",
-    description: "A sleeper illustration.",
+    description: "A sleeper painting.",
     urls: ["./assets/img/Sleep.jpeg", "/assets/img/Sleep.jpeg"],
   },
   {
     id: "playlist-kids",
-    pile: "animating",
+    pile: "illustration",
     title: "Playlist Kids",
     badge: "8tracks",
     media: { kind: 'image', src: "/assets/img/PlaylistKids2.jpg" },
@@ -693,7 +693,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "hot-dog",
-    pile: "animating",
+    pile: "animation",
     title: "Hot Dog",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/HotDog.webm", poster: "/assets/img/HotDog.poster.webp" },
@@ -704,7 +704,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "taipei-101",
-    pile: "animating",
+    pile: "illustration",
     title: "Taipei 101",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/101.jpeg" },
@@ -715,7 +715,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "chewbacca",
-    pile: "animating",
+    pile: "illustration",
     title: "Chewbacca",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Chewbacca.jpeg" },
@@ -726,7 +726,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "vino",
-    pile: "animating",
+    pile: "illustration",
     title: "Vino",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Vino2.jpeg" },
@@ -737,7 +737,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "scale",
-    pile: "animating",
+    pile: "illustration",
     title: "Scale",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/Condom.jpeg" },
@@ -748,18 +748,18 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "sneak",
-    pile: "animating",
+    pile: "painting",
     title: "Sneak",
-    badge: "Illustration",
+    badge: "Painting",
     media: { kind: 'image', src: "/assets/img/Sneak.jpeg" },
     action: "zoom",
     header: "Sneak",
-    description: "A Sneak illustration.",
+    description: "A Sneak painting.",
     urls: ["./assets/img/Sneak.jpeg", "/assets/img/Sneak.jpeg"],
   },
   {
     id: "tamtam-blue-cover",
-    pile: "animating",
+    pile: "animation",
     title: "TamTam Blue cover art",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/TamTam_BlueV2.webm", poster: "/assets/img/TamTam_BlueV2.poster.webp" },
@@ -770,7 +770,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "butterfly",
-    pile: "animating",
+    pile: "animation",
     title: "Butterfly",
     badge: "Illustration",
     media: { kind: 'video', src: "/assets/img/Butterfly.webm", poster: "/assets/img/Butterfly.poster.webp" },
@@ -781,7 +781,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "consequence-spaceship-iii-cover",
-    pile: "animating",
+    pile: "illustration",
     title: "Spaceship III cover art",
     badge: "Consequence",
     media: { kind: 'image', src: "/assets/img/ConsSiii_v3.jpg" },
@@ -792,7 +792,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "lady-l4",
-    pile: "animating",
+    pile: "illustration",
     title: "Lady (L4)",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/L4.jpeg" },
@@ -803,7 +803,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "cry-fi",
-    pile: "animating",
+    pile: "illustration",
     title: "Cry-Fi",
     badge: "Illustration",
     media: { kind: 'image', src: "/assets/img/CryFi.jpeg" },
@@ -814,7 +814,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "lost-cat-apartment",
-    pile: "animating",
+    pile: "illustration",
     title: "Lost Cat's Apartment",
     badge: "Lost Cat",
     media: { kind: 'image', src: "/assets/img/LostCatApt.jpeg" },
@@ -825,7 +825,7 @@ export const FOLIO_CARDS: FolioCard[] = [
   },
   {
     id: "8tracks-gang-sign",
-    pile: "animating",
+    pile: "illustration",
     title: "8tracks Gang Sign",
     badge: "8tracks",
     media: { kind: 'image', src: "/assets/img/8GangSign.jpeg" },
@@ -1005,7 +1005,9 @@ export const FOLIO_CARDS: FolioCard[] = [
 export const FOLIO_CARD_COUNT = FOLIO_CARDS.length
 
 const pileCounts: Record<FolioPile, number> = {
-  animating: 0,
+  animation: 0,
+  illustration: 0,
+  painting: 0,
   branding: 0,
   speaking: 0,
   writing: 0,
@@ -1034,16 +1036,19 @@ for (const card of FOLIO_CARDS) {
   }
 }
 
-/** Homepage face: work piles + Other (`about`) for cards that only live on About. */
-export const FOLIO_HOME_PILES = ['animating', 'branding', 'speaking', 'writing', 'about'] as const
-export type FolioHomePile = (typeof FOLIO_HOME_PILES)[number]
+/** Work face piles (About albums own the `about` cards separately). */
+export const FOLIO_WORK_PILES = ['animation', 'branding', 'illustration', 'painting', 'speaking', 'writing'] as const
+export type FolioWorkPile = (typeof FOLIO_WORK_PILES)[number]
+export const FOLIO_HOME_PILES = FOLIO_WORK_PILES
+export type FolioHomePile = FolioWorkPile
 
-export const FOLIO_PILE_LABELS: Record<FolioHomePile, string> = {
-  animating: 'animating',
+export const FOLIO_PILE_LABELS: Record<FolioWorkPile, string> = {
+  animation: 'animation',
   branding: 'branding',
+  illustration: 'illustration',
+  painting: 'paintings',
   speaking: 'speaking',
   writing: 'writing',
-  about: 'other',
 }
 
 /** Timeline album membership — sole source for About card placement. */
@@ -1077,7 +1082,7 @@ export function folioAboutSlotsForEra(eraId: string) {
   return FOLIO_ABOUT_SLOTS.filter((slot) => slot.eraId === eraId)
 }
 
-export function folioPileCards(piles: readonly FolioHomePile[] = FOLIO_HOME_PILES) {
+export function folioPileCards(piles: readonly FolioWorkPile[] = FOLIO_WORK_PILES) {
   const allow = new Set<FolioPile>(piles)
   return FOLIO_CARDS.filter((card) => allow.has(card.pile))
 }

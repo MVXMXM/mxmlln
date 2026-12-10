@@ -57,7 +57,7 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
 const ERAS: Era[] = [
   {
     id: 'first-steps',
-    era: '1989-Y2K',
+    era: '1989 - 2000',
     title: 'First steps to first login',
     Icon: Baby,
     iconLabel: 'Early years',
@@ -72,7 +72,7 @@ const ERAS: Era[] = [
   },
   {
     id: 'bfa',
-    era: '2007-2011',
+    era: '2007 - 2011',
     title: 'Graphic Design BFA',
     Icon: GraduationCap,
     iconLabel: 'School',
@@ -87,7 +87,7 @@ const ERAS: Era[] = [
   },
   {
     id: 'agency',
-    era: '2012-2014',
+    era: '2012 - 2014',
     title: 'Agency life',
     Icon: Wifi,
     iconLabel: 'Agency',
@@ -102,7 +102,7 @@ const ERAS: Era[] = [
   },
   {
     id: '8tracks',
-    era: '2014-2018',
+    era: '2014 - 2018',
     title: 'UIUX @ 8tracks',
     Icon: Disc3,
     iconLabel: '8tracks',
@@ -117,7 +117,7 @@ const ERAS: Era[] = [
   },
   {
     id: 'lost-cat',
-    era: '2015-2018',
+    era: '2015 - 2018',
     title: 'Founder @ Lost Cat™',
     Icon: Cat,
     iconLabel: 'Lost Cat',
@@ -133,7 +133,7 @@ const ERAS: Era[] = [
   },
   {
     id: 'freelance',
-    era: '2017-2018',
+    era: '2017 - 2018',
     title: 'Freelance animator',
     Icon: Pencil,
     iconLabel: 'Animation',
@@ -152,7 +152,7 @@ const ERAS: Era[] = [
   },
   {
     id: 'headliner',
-    era: '2018-2024',
+    era: '2018 - 2024',
     title: 'Design Lead @ Headliner',
     Icon: Mic,
     iconLabel: 'Headliner',
@@ -168,7 +168,7 @@ const ERAS: Era[] = [
   },
   {
     id: 'yutori',
-    era: '2025-2026',
+    era: '2025 - 2027',
     title: 'Founding Designer @ Yutori',
     Icon: Waypoints,
     iconLabel: 'Yutori',
@@ -220,7 +220,7 @@ export function AboutView() {
     <div className="folio-about">
       <header className="folio-detail-header">
         <div className="folio-detail-header-meta">Maximillian Piras</div>
-        <h1>A brief history of my time.</h1>
+        <h1>A brief history of my time</h1>
       </header>
       <div className="timeline">
         {ERAS.map((era, index) => {

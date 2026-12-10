@@ -1,9 +1,9 @@
-import { FOLIO_HOME_PILES, type FolioCard } from '@/content/folio/catalog'
+import { FOLIO_WORK_PILES, type FolioCard, type FolioPile } from '@/content/folio/catalog'
 import { boxForLongEdge, cardAspect } from '../aspect'
 import { ORCH } from '../metrics'
 import type { FolioPileName, Pose, PileLayoutState } from '../types'
 
-export const PILES: FolioPileName[] = [...FOLIO_HOME_PILES]
+export const PILES: FolioPileName[] = [...FOLIO_WORK_PILES]
 
 /** Visible cards in a collapsed pile; deeper cards tuck then hide. */
 export const VISIBLE_PILE_DEPTH = 3
@@ -13,7 +13,7 @@ export type PilePoseOptions = {
   revealAll?: boolean
 }
 
-export function cardsInPile(cards: FolioCard[], pile: FolioPileName) {
+export function cardsInPile(cards: FolioCard[], pile: FolioPile) {
   return cards.filter((card) => card.pile === pile)
 }
 

@@ -104,8 +104,9 @@
     visibility 0s linear 0s;
 }
 
-/* Suggestion chips only belong on the orb overview. */
-body:not([data-folio-mode='orb']) .mx-dock .dockModeRail,
+/* Hide suggestion chips during chat / carousel / orbit sessions. */
+body[data-folio-mode='carousel'] .mx-dock .dockModeRail,
+body[data-folio-mode='orbit'] .mx-dock .dockModeRail,
 .folio-page.is-chat-session .mx-dock .dockModeRail {
   display: none;
 }

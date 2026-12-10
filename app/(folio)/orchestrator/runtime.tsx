@@ -166,6 +166,7 @@ function applyHoverChrome(
     const hit = hitEls.get(pile)
     const label = pileEls.get(pile)
     const value = label?.querySelector<HTMLElement>('.folio-pile-label')
+    const count = label?.querySelector<HTMLElement>('.folio-pile-count')
     if (!hit || !label || !value) continue
     const isActive = active === pile
     const dim = Boolean(active) && !isActive
@@ -176,6 +177,10 @@ function applyHoverChrome(
       hit.style.filter = 'none'
       hit.style.zIndex = '100'
       Object.assign(value.style, LABEL_VALUE_REST)
+      if (count) {
+        count.style.opacity = ''
+        count.style.filter = ''
+      }
       continue
     }
     if (dim) {
@@ -184,9 +189,17 @@ function applyHoverChrome(
       hit.style.zIndex = '30'
       value.style.opacity = '0.8'
       value.style.filter = 'blur(8px)'
+      if (count) {
+        count.style.opacity = '0.8'
+        count.style.filter = 'blur(8px)'
+      }
     } else {
       hit.style.opacity = '1'
       hit.style.filter = 'none'
+      if (count) {
+        count.style.opacity = ''
+        count.style.filter = ''
+      }
       hit.style.zIndex = '800'
       value.style.opacity = '1'
       value.style.filter = 'none'
@@ -223,8 +236,8 @@ export function Orchestrator() {
     function applyPileHover(pile: FolioPileName | null) {
       state.hoverPile = pile
       if (pile) {
-        const hit = hitEls.get(pile)
-        if (hit) focusGradeFront(hit)
+        const row = pileEls.get(pile)
+        if (row) focusGradeFront(row)
         applyHoverChrome(pile, hitEls, pileEls)
       } else {
         resetGradeFront()
@@ -323,8 +336,8 @@ export function Orchestrator() {
     const title = document.createElement('header')
     title.className = 'folio-detail-header'
     title.innerHTML = `
-      <div class="folio-detail-header-meta">Maximillian Piras  •  Work</div>
-      <h1>In pursuit of delightful technology.</h1>
+      <div class="folio-detail-header-meta">Maximillian Piras</div>
+      <h1>I design technology to amplify human capabilities</h1>
     `
 
     const orbHeadline = document.createElement('div')
@@ -1969,13 +1982,18 @@ export function Orchestrator() {
       })
     }
 
-    for (const [pileIndex, pile] of PILES.entries()) {
-      if (pileIndex > 0) {
+    let pileRowIndex = 0
+    for (const pile of PILES) {
+      const group = cardsInPile(cards, pile)
+      if (!group.length) continue
+
+      if (pileRowIndex > 0) {
         const rule = document.createElement('hr')
         rule.className = 'folio-work-rule'
         rule.setAttribute('aria-hidden', 'true')
         chrome.append(rule)
       }
+      pileRowIndex += 1
 
       const label = document.createElement('div')
       label.className = 'folio-pile'
@@ -2017,7 +2035,11 @@ export function Orchestrator() {
       value.textContent = FOLIO_PILE_LABELS[pile]
       Object.assign(value.style, LABEL_VALUE_REST)
 
-      const group = cardsInPile(cards, pile)
+      const count = document.createElement('div')
+      count.className = 'folio-pile-count'
+      count.textContent = String(group.length)
+      count.setAttribute('aria-label', `${group.length} items`)
+
       for (const card of group) {
         const el = createCardElement(card)
         el.style.pointerEvents = 'none'
@@ -2036,7 +2058,7 @@ export function Orchestrator() {
         presenter.apply(new Map([[card.id, pose]]))
       }
 
-      label.append(hit, value)
+      label.append(hit, value, count)
       chrome.append(label)
       pileEls.set(pile, label)
       hitEls.set(pile, hit)
