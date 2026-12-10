@@ -684,53 +684,73 @@ body > .IntroLoader svg {
   }
 }
 
-/* Carousel / detail exit — dock-matched glass orb, top left.
+/* Carousel / detail exit — same 64px liquid-glass orb as dock info/@.
    Own compositor layer so WebKit preserve-3d orb cards can't paint over it. */
 .folio-carousel-back {
-  appearance: none;
   position: fixed;
   top: calc(28px + env(safe-area-inset-top, 0px));
   left: calc(28px + env(safe-area-inset-left, 0px));
   right: auto;
-  z-index: 2147483647;
+  /* Below .lightbox (max); still above dock/chrome & WebKit 3D cards. */
+  z-index: 2147483646;
   box-sizing: border-box;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   margin: 0;
   padding: 0;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   border: 0;
   border-radius: 999px;
   color: #1a1a1a;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(12px) saturate(1.6);
-  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  background: transparent;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: auto;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backdrop-filter: blur(8px) saturate(1.6);
+  -webkit-backdrop-filter: blur(8px) saturate(1.6);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
     inset 0 0 0 1px rgba(255, 255, 255, 0.32),
     0 4px 12px oklch(0.25 0.04 260 / 0.12);
+}
+
+.folio-carousel-back-hit {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
   cursor: pointer;
-  pointer-events: auto;
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-  isolation: isolate;
 }
 
-.folio-carousel-back:hover {
-  background: rgba(255, 255, 255, 0.88);
-}
-
-.folio-carousel-back:active {
-  transform: translateZ(0) translateY(1px);
+.folio-carousel-back-hit:active {
+  transform: translateY(1px);
 }
 
 .folio-carousel-back-icon {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   display: block;
   flex-shrink: 0;
+}
+
+/* Above Back (max−1); StyleMatters 10050 loses to the chevron’s stacking. */
+body:has(.folio-page) .lightbox {
+  z-index: 2147483647;
 }
 
 /* Mirror app/system/system.css button primitives for the folio shell. */
@@ -856,33 +876,39 @@ body > .IntroLoader svg {
     0 4px 12px oklch(0.25 0.04 260 / 0.12);
 }
 
-.folio-carousel-pill[data-dock-glass='live'] {
+.folio-carousel-pill[data-dock-glass='live'],
+.folio-carousel-back[data-dock-glass='live'] {
   backdrop-filter: saturate(1.6);
   -webkit-backdrop-filter: saturate(1.6);
 }
 
-.folio-carousel-pill[data-dock-glass='frost'] {
+.folio-carousel-pill[data-dock-glass='frost'],
+.folio-carousel-back[data-dock-glass='frost'] {
   backdrop-filter: blur(12px) saturate(1.6);
   -webkit-backdrop-filter: blur(12px) saturate(1.6);
 }
 
-.folio-carousel-pill[data-dock-native='true'] {
+.folio-carousel-pill[data-dock-native='true'],
+.folio-carousel-back[data-dock-native='true'] {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-.folio-carousel-pill[data-dock-native='true']::before {
+.folio-carousel-pill[data-dock-native='true']::before,
+.folio-carousel-back[data-dock-native='true']::before {
   opacity: 0;
 }
 
-.folio-carousel-pill .dockGlassDefs {
+.folio-carousel-pill .dockGlassDefs,
+.folio-carousel-back .dockGlassDefs {
   position: absolute;
   width: 0;
   height: 0;
   pointer-events: none;
 }
 
-.folio-carousel-pill .dockGlassBackdrop {
+.folio-carousel-pill .dockGlassBackdrop,
+.folio-carousel-back .dockGlassBackdrop {
   display: none;
   position: absolute;
   inset: 0;
@@ -891,11 +917,13 @@ body > .IntroLoader svg {
   pointer-events: none;
 }
 
-.folio-carousel-pill[data-dock-native='true'] .dockGlassBackdrop {
+.folio-carousel-pill[data-dock-native='true'] .dockGlassBackdrop,
+.folio-carousel-back[data-dock-native='true'] .dockGlassBackdrop {
   display: block;
 }
 
-.folio-carousel-pill .dockGlassTint {
+.folio-carousel-pill .dockGlassTint,
+.folio-carousel-back .dockGlassTint {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -905,11 +933,13 @@ body > .IntroLoader svg {
   pointer-events: none;
 }
 
-.folio-carousel-pill[data-dock-capture] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs) {
+.folio-carousel-pill[data-dock-capture] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs),
+.folio-carousel-back[data-dock-capture] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs) {
   pointer-events: auto;
 }
 
-.folio-carousel-pill::before {
+.folio-carousel-pill::before,
+.folio-carousel-back::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -920,11 +950,13 @@ body > .IntroLoader svg {
   transition: background-color 0.2s ease;
 }
 
-.folio-carousel-pill:hover::before {
+.folio-carousel-pill:hover::before,
+.folio-carousel-back:hover::before {
   background-color: rgba(255, 255, 255, 0.72);
 }
 
-.folio-carousel-pill::after {
+.folio-carousel-pill::after,
+.folio-carousel-back::after {
   position: absolute;
   inset: 0;
   z-index: 2;

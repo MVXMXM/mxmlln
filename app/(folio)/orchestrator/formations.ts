@@ -78,6 +78,7 @@ let orbitFrame = 0
 let orbitSpin = 0
 let orbitStartedAt = 0
 let folioBack: HTMLElement | null = null
+let folioBackGlassDispose: (() => void) | null = null
 
 let orbitTighten = 0
 let orbitTightenTarget = 0
@@ -516,6 +517,8 @@ function cancelCarouselProgress() {
 }
 
 export function removeFolioBack() {
+  folioBackGlassDispose?.()
+  folioBackGlassDispose = null
   folioBack?.remove()
   folioBack = null
 }
@@ -1685,21 +1688,20 @@ function ensureCarouselHost(): HTMLElement {
 /** Top-left chevron: carousel/chat exit, or detail (about/piles) → orb. */
 export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pile') {
   removeFolioBack()
+  const host = document.createElement('div')
+  host.className = 'folio-carousel-back'
+  host.dataset.folioBack = source
+  // Inline — beat dock/intro stacking; below lightbox; own layer vs 3D orb cards.
+  host.style.zIndex = '2147483646'
+  host.style.transform = 'translateZ(0)'
+  host.style.isolation = 'isolate'
+
   const btn = document.createElement('button')
   btn.type = 'button'
-  btn.className = 'folio-carousel-back'
-  btn.dataset.folioBack = source
+  btn.className = 'folio-carousel-back-hit'
   btn.setAttribute('aria-label', 'Back')
   btn.innerHTML =
     '<svg class="folio-carousel-back-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-  // Inline — beat dock/intro stacking; own layer so 3D orb cards can't cover it.
-  btn.style.zIndex = '2147483647'
-  btn.style.transform = 'translateZ(0)'
-  btn.style.isolation = 'isolate'
-  btn.style.background = 'rgba(255, 255, 255, 0.88)'
-  btn.style.backdropFilter = 'blur(12px) saturate(1.6)'
-  ;(btn.style as CSSStyleDeclaration & { webkitBackdropFilter: string }).webkitBackdropFilter =
-    'blur(12px) saturate(1.6)'
   btn.addEventListener('click', () => {
     if (source === 'chat') {
       window.__folioDismissChat?.()
@@ -1712,9 +1714,11 @@ export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pil
     }
     window.collapseExpandedPile?.()
   })
+  host.append(btn)
   // Body — avoid folio-page stacking / box-sizing fights burying the control.
-  document.body.append(btn)
-  folioBack = btn
+  document.body.append(host)
+  folioBack = host
+  folioBackGlassDispose = attachLiquidGlass(host)
 }
 
 /** Direct pile/orb → carousel lerp (no orbit bridge). */
