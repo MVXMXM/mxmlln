@@ -5,7 +5,6 @@ import lottie from 'lottie-web'
 import {
   FOLIO_CARDS,
   FOLIO_PILE_LABELS,
-  folioAboutCardIds,
   folioPileCards,
   type FolioCard,
 } from '@/content/folio/catalog'
@@ -57,15 +56,7 @@ import {
 } from './layouts/piles'
 import { ORCH } from './metrics'
 import { createPresenter, type ActorNode } from './presenter'
-import type {
-  FolioMode,
-  FolioPileName,
-  FolioStageMode,
-  PileLayoutState,
-  Pose,
-  StageLifecycleState,
-  TransitionContract,
-} from './types'
+import type { FolioMode, FolioPileName, PileLayoutState, Pose } from './types'
 
 const ORB_LOGO_PATH = '/assets/LogoSpin2026.json'
 const ORB_LOGO_PAUSE_MS = 120
@@ -216,7 +207,6 @@ export function Orchestrator() {
     const root = rootEl
 
     const cards = folioPileCards()
-    const pileIds = new Set(cards.map((card) => card.id))
     const orbCards = FOLIO_CARDS
     const byId = new Map(orbCards.map((card) => [card.id, card]))
     const actors = new Map<string, ActorNode>()
@@ -250,11 +240,6 @@ export function Orchestrator() {
     })
     let orbCamera: OrbCamera = orbCameraHome()
     let mode: FolioMode = 'piles'
-    let lifecycle: StageLifecycleState = {
-      mode: 'piles',
-      transitionToken: 0,
-      activeIds: cards.map((card) => card.id),
-    }
     const presenter = createPresenter(actors)
     const pileEls = new Map<FolioPileName, HTMLElement>()
     const hitEls = new Map<FolioPileName, HTMLElement>()
@@ -501,12 +486,6 @@ export function Orchestrator() {
     })
 
     const aboutIdSet = new Set(ABOUT_CARD_IDS)
-
-    function toStageMode(next: FolioMode): FolioStageMode {
-      if (next === 'orbit') return 'orbitLoading'
-      if (next === 'carousel') return 'carouselResult'
-      return next
-    }
 
     function orbViewMetrics() {
       const { radius, base } = orbMetrics(window.innerWidth, window.innerHeight)
@@ -1144,41 +1123,6 @@ export function Orchestrator() {
       else if (mode === 'piles') paint(false)
     }
 
-    function setLifecycle(
-      nextMode: FolioStageMode,
-      updates: Partial<Pick<StageLifecycleState, 'activeIds'>> = {},
-    ) {
-      lifecycle = {
-        ...lifecycle,
-        mode: nextMode,
-        transitionToken: lifecycle.transitionToken + 1,
-        ...updates,
-      }
-    }
-
-    function transitionContract(
-      toMode: FolioStageMode,
-      nextActiveIds: string[],
-      policy: TransitionContract['nonParticipantPolicy'] = 'hide',
-      completionRule: TransitionContract['completionRule'] = 'settled',
-    ): TransitionContract {
-      const previous = new Set(lifecycle.activeIds)
-      const next = new Set(nextActiveIds)
-      const participantIds = [...new Set([...lifecycle.activeIds, ...nextActiveIds])]
-      const enteringIds = nextActiveIds.filter((id) => !previous.has(id))
-      const leavingIds = lifecycle.activeIds.filter((id) => !next.has(id))
-      return {
-        fromMode: lifecycle.mode,
-        toMode,
-        participantIds,
-        enteringIds,
-        leavingIds,
-        nonParticipantPolicy: policy,
-        completionRule,
-        cancelRule: 'token',
-      }
-    }
-
     let lockedStageOffset: { left: number; top: number } | null = null
 
     function stageOffset() {
@@ -1268,20 +1212,9 @@ export function Orchestrator() {
       })
     }
 
-    function syncModeLifecycle(next: FolioMode) {
+    function markMode(next: FolioMode) {
       document.body.dataset.folioMode = next
       if (next === 'piles') delete document.body.dataset.folioCarouselSource
-      const stageMode = toStageMode(next)
-      const activeIds =
-        next === 'piles'
-          ? cards.map((card) => card.id)
-          : next === 'orb'
-            ? orbSlots.map((slot) => slot.id)
-            : next === 'about'
-              ? folioAboutCardIds()
-              : lifecycle.activeIds
-      const contract = transitionContract(stageMode, activeIds)
-      setLifecycle(contract.toMode, { activeIds })
     }
 
     function setDetailHosts(
@@ -1508,7 +1441,7 @@ export function Orchestrator() {
       }
 
       mode = next
-      syncModeLifecycle(next)
+      markMode(next)
       teardownOrbForDetail()
       // Flat stage first, then drop non-participants so orb AABBs can't cover Back.
       if (next === 'about') {
@@ -1677,7 +1610,7 @@ export function Orchestrator() {
       const fromPoses = snapshotPosesForOrbWorld()
 
       mode = 'orb'
-      syncModeLifecycle('orb')
+      markMode('orb')
       setDetailHosts('orb')
       if (pileExitTimer) {
         window.clearTimeout(pileExitTimer)
@@ -1722,7 +1655,7 @@ export function Orchestrator() {
       }
 
       mode = next
-      syncModeLifecycle(next)
+      markMode(next)
       setDetailHosts(next, { animateIn: !reduced })
       if (next === 'about') {
         prepareAboutActors()
@@ -1755,7 +1688,7 @@ export function Orchestrator() {
 
     function applyModeImmediate(from: FolioMode, next: FolioMode) {
       mode = next
-      syncModeLifecycle(next)
+      markMode(next)
       setDetailHosts(next)
 
       if (from === 'orb' && next !== 'orb') teardownOrbForDetail()
@@ -1994,7 +1927,7 @@ export function Orchestrator() {
         releaseCarouselForOrbReturn()
 
         mode = 'orb'
-        syncModeLifecycle('orb')
+        markMode('orb')
         setDetailHosts('orb')
         stage.style.pointerEvents = 'none'
 

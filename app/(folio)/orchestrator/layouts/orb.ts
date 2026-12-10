@@ -173,7 +173,7 @@ function gridShape(n: number, narrow: boolean): { rows: number; cols: number } {
   }
   let cols = Math.round(Math.sqrt(n * 1.35))
   cols = clamp(cols, 8, 14)
-  let rows = Math.max(4, Math.ceil(n / cols))
+  const rows = Math.max(4, Math.ceil(n / cols))
   // Nudge toward an exact rectangle when possible.
   for (let c = cols - 2; c <= cols + 2; c += 1) {
     if (c < 6) continue

@@ -2,12 +2,7 @@ import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
 import { applyCardSurface, cardShadowForSize } from './actors'
 import './bridge'
-import type {
-  FolioStageMode,
-  Pose,
-  StageLifecycleState,
-  TransitionContract,
-} from './types'
+import type { Pose } from './types'
 import {
   bindFolioVisualViewport,
   folioViewport,
@@ -36,12 +31,6 @@ function refreshPileMedia() {
   if (stage) window.dehydratePileMedia?.(stage)
 }
 
-function wait(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms))
-}
-
-type SavedStyle = { el: HTMLElement; style: string | null }
-
 function orchestratorCards() {
   return [...document.querySelectorAll<HTMLElement>('.Card[data-card-id]')]
 }
@@ -58,22 +47,10 @@ function page() {
   return document.querySelector('.folio-page')
 }
 
-function savedStyles(nodes: HTMLElement[]): SavedStyle[] {
-  return nodes.map((el) => ({ el, style: el.getAttribute('style') }))
-}
-
-function restoreStyles(saved: SavedStyle[]) {
-  for (const { el, style } of saved) {
-    if (style == null) el.removeAttribute('style')
-    else el.setAttribute('style', style)
-  }
-}
-
 let motionToken = 0
 let chatSessionActive = false
 let sessionCards: HTMLElement[] = []
 let orbitCards: HTMLElement[] = []
-let lifecycle: StageLifecycleState = { mode: 'piles', transitionToken: 0, activeIds: [] }
 let orbitFrame = 0
 let orbitSpin = 0
 let orbitStartedAt = 0
@@ -177,7 +154,6 @@ export const ORB_CAROUSEL_MIX = 0.09
 
 const ORBIT_REORBIT_CULL_MS = 160
 const ORBIT_REORBIT_MS = 400
-const ORBIT_REORBIT_FOCUS_MS = 280
 const ORBIT_LOADING_LIMIT = 30
 
 function selectOrbitCards(cards: HTMLElement[], limit = ORBIT_LOADING_LIMIT) {
@@ -198,39 +174,6 @@ function cardIds(cards: HTMLElement[]) {
   return cards
     .map((card) => card.dataset.cardId)
     .filter((id): id is string => Boolean(id))
-}
-
-function setLifecycle(mode: FolioStageMode, activeIds: string[]) {
-  lifecycle = {
-    mode,
-    activeIds,
-    transitionToken: lifecycle.transitionToken + 1,
-  }
-}
-
-function makeTransition(
-  toMode: FolioStageMode,
-  nextActiveIds: string[],
-  nonParticipantPolicy: TransitionContract['nonParticipantPolicy'] = 'hide',
-  completionRule: TransitionContract['completionRule'] = 'duration',
-): TransitionContract {
-  const previous = new Set(lifecycle.activeIds)
-  const next = new Set(nextActiveIds)
-  const participantIds = [...new Set([...lifecycle.activeIds, ...nextActiveIds])]
-  const enteringIds = nextActiveIds.filter((id) => !previous.has(id))
-  const leavingIds = lifecycle.activeIds.filter((id) => !next.has(id))
-  const contract: TransitionContract = {
-    fromMode: lifecycle.mode,
-    toMode,
-    participantIds,
-    enteringIds,
-    leavingIds,
-    nonParticipantPolicy,
-    completionRule,
-    cancelRule: 'token',
-  }
-  setLifecycle(contract.toMode, nextActiveIds)
-  return contract
 }
 
 function orbitStartAngles(cards: HTMLElement[], orbit: HTMLElement[], spin: number) {
@@ -403,9 +346,6 @@ export function enterChatSession(grid: HTMLElement) {
   // Orchestrator actors only — never scrape anonymous .Card nodes.
   const cards = orchestratorCards()
   sessionCards = cards
-  if (!lifecycle.activeIds.length) {
-    setLifecycle('piles', cardIds(sessionCards))
-  }
   document.body.dataset.folioMode = 'orbit'
   window.__folioSetMode?.('orbit')
   for (const card of sessionCards) dehydrateCard(card)
@@ -470,7 +410,6 @@ export function beginFolioSession(grid: HTMLElement) {
   const visible = sessionCards.filter((card) => onScreen.has(card))
   orbitCards = selectOrbitCards(visible.length ? visible : sessionCards)
   const orbitActive = cardIds(orbitCards)
-  makeTransition('orbitLoading', orbitActive, 'hide', 'duration')
   const orbitSet = new Set(orbitCards)
   const allSnapshots = window.__folioPoseSnapshot?.() ?? new Map()
   const hidePoses = new Map<string, Pose>()
@@ -1089,7 +1028,6 @@ function snapCarousel(index?: number) {
   if (!carousel || !carousel.cards.length) return
   const total = carousel.cards.length
   const { step } = carousel
-  const fromIndex = activeCarouselIndex()
   const toIndex =
     typeof index === 'number'
       ? clampCarouselIndex(index, total)
@@ -1479,8 +1417,6 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
     grid.classList.remove('is-result')
     grid.classList.add('is-orbit')
     orbitCards = selectOrbitCards(sessionCards)
-    const orbitActive = cardIds(orbitCards)
-    makeTransition('orbitLoading', orbitActive, 'hide', 'duration')
     const orbitSet = new Set(orbitCards)
     for (const card of sessionCards) {
       if (!orbitSet.has(card)) {
@@ -1543,8 +1479,6 @@ export function revealSessionCards(
   stopOrbit()
   window.__folioLockStageOffset?.()
   const keep = new Set(chosen.filter((card) => sessionCards.includes(card)))
-  const carouselActive = cardIds([...keep])
-  makeTransition('carouselResult', carouselActive, 'hide', 'duration')
   const orbitCount = Math.max(orbitCards.length, 1)
   const startMetrics = orbitMetrics(orbitCount)
   const startRing: RingPose = {
@@ -1780,8 +1714,6 @@ export function openPileCarousel(
 
     const keep = new Set(cards)
     const ids = cardIds(cards)
-    makeTransition('carouselResult', ids, 'hide', 'event')
-
     // Stage-local poses — avoids viewport↔stage conversion drift after scroll.
     const stageEl = document.querySelector<HTMLElement>('.folio-card-stage')
     const sr = stageEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
@@ -1904,6 +1836,7 @@ export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   removeFolioBack()
   disposeCarousel()
   stopOrbit()
+  refreshPileMedia()
   document
     .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
     .forEach((el) => {
@@ -1954,7 +1887,6 @@ export function closePileCarousel(): Promise<void> {
 
 export function exitChatSession(opts?: { restoreStage?: boolean }) {
   const restoreStage = opts?.restoreStage ?? true
-  const active = cardIds(sessionCards.length ? sessionCards : orchestratorCards())
   const marked = document.body.dataset.folioMode
   const detailMode = marked === 'about' || marked === 'piles'
   const keepStage = !restoreStage || detailMode
@@ -1962,7 +1894,6 @@ export function exitChatSession(opts?: { restoreStage?: boolean }) {
     marked === 'carousel' || Boolean(document.querySelector('.folio-masonry.is-result'))
   // Same reverse morph as orb carousel Back — avoid snapping to overview.
   if (inResult && window.__folioReturnOrbFromCarousel && restoreStage) {
-    makeTransition('chatExit', active, 'keep', 'event')
     page()?.classList.remove('is-chat-session')
     void window.__folioReturnOrbFromCarousel({ chat: true })
     return
@@ -1993,8 +1924,6 @@ export function exitChatSession(opts?: { restoreStage?: boolean }) {
       window.__folioSetMode?.(restore)
     }
   }
-  makeTransition('chatExit', active, 'keep', 'event')
-  if (!keepStage) makeTransition('piles', active, 'keep', 'event')
   page()?.classList.remove('is-chat-session')
   if (wasPile && !keepStage) window.collapseExpandedPile?.()
 }
