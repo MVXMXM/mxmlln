@@ -450,6 +450,9 @@ export function beginFolioSession(grid: HTMLElement) {
   const token = ++motionToken
   syncFolioVisualViewport()
   window.__folioLockStageOffset?.()
+  // Before enterChatSession un-hides the mobile orb's off-face cards: those keep
+  // stale orb-local poses, so they can't be the orbit's fly-in origins.
+  const onScreen = new Set(orchestratorCards().filter((card) => card.getClientRects().length > 0))
   enterChatSession(grid)
   grid.classList.remove('is-result')
   grid.classList.add('is-orbit')
@@ -464,7 +467,8 @@ export function beginFolioSession(grid: HTMLElement) {
     card.style.display = 'block'
     card.style.opacity = '1'
   }
-  orbitCards = selectOrbitCards(sessionCards)
+  const visible = sessionCards.filter((card) => onScreen.has(card))
+  orbitCards = selectOrbitCards(visible.length ? visible : sessionCards)
   const orbitActive = cardIds(orbitCards)
   makeTransition('orbitLoading', orbitActive, 'hide', 'duration')
   const orbitSet = new Set(orbitCards)

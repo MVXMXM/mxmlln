@@ -29,6 +29,9 @@ const CONTACT_ROWS = [
   ],
 ];
 
+/** Sig2026 holds the signature between face morphs (~frames 45–90). */
+const SIG_HOLD_FRAME = 66;
+
 function CloseMark() {
   return (
     <svg className="closeButtonIcon" viewBox="0 0 16 16" aria-hidden="true">
@@ -48,11 +51,14 @@ function LottieMark({
   fallback,
   className,
   label,
+  holdFrame,
 }: {
   path: string;
   fallback: string;
   className: string;
   label: string;
+  /** Freeze on this frame instead of looping. */
+  holdFrame?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -60,20 +66,24 @@ function LottieMark({
   useEffect(() => {
     const container = ref.current;
     if (!container) return;
+    const hold = holdFrame != null;
     const anim = lottie.loadAnimation({
       container,
       path,
       renderer: 'svg',
-      loop: true,
-      autoplay: true,
+      loop: !hold,
+      autoplay: !hold,
     });
-    const onReady = () => setReady(true);
+    const onReady = () => {
+      if (hold) anim.goToAndStop(holdFrame, true);
+      setReady(true);
+    };
     anim.addEventListener('DOMLoaded', onReady);
     return () => {
       anim.removeEventListener('DOMLoaded', onReady);
       anim.destroy();
     };
-  }, [path]);
+  }, [path, holdFrame]);
 
   return (
     <div className={className}>
@@ -359,9 +369,10 @@ export function Dock({
             <div className="infoLogo">
               <LottieMark
                 path="/assets/Sig2026.json"
-                fallback="/assets/LogoMark.fallback.png"
+                fallback="/assets/Sig2026.fallback.png"
                 className="lottieMark lottieMark--sig"
                 label="MXMLLN logo"
+                holdFrame={SIG_HOLD_FRAME}
               />
             </div>
             <div className="dockInfoActions">

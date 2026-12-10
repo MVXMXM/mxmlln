@@ -1805,6 +1805,8 @@ export function Orchestrator() {
     }
 
     function setMode(next: FolioMode) {
+      // Chat-exit restores re-run applyCardSurface (display:block) on every card.
+      if (next === 'orb' && mode === 'orb') syncOrbFaceVisibility()
       if (next === mode && next !== 'piles') return
       const from = mode
       const afterIntro = document.body.classList.contains('folio-in')

@@ -965,6 +965,31 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   height: 360px;
 }
 
+/* Two rows of three 136px icons outgrow the panel — reflow to 2 cols × 3 rows. */
+@media (max-width: 480px) {
+  .mx-dock .contactViewContent {
+    display: grid;
+    grid-template-columns: repeat(2, 136px);
+    justify-content: center;
+    align-content: center;
+    row-gap: 16px;
+    padding-top: 48px;
+    box-sizing: border-box;
+  }
+
+  .mx-dock .contactRow {
+    display: contents;
+  }
+
+  .mx-dock .contactViewIconContainer {
+    height: 100px;
+  }
+
+  .mx-dock[data-panel='contact'] .dockDynamicContainer {
+    height: 440px;
+  }
+}
+
 .mx-dock[data-panel='contact'] .contactViewContent {
   visibility: visible;
   opacity: 1;
