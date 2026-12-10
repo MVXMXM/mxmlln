@@ -1,4 +1,8 @@
-import type { FolioCard } from '@/content/folio/catalog'
+import {
+  FOLIO_WORK_PILES,
+  type FolioCard,
+  type FolioWorkPile,
+} from '@/content/folio/catalog'
 import { boxForLongEdge, cardAspect } from '../aspect'
 import type { Pose } from '../types'
 
@@ -41,6 +45,13 @@ const LAT_MAX_DEG = 64
 const JITTER_LAT_DEG = 0.6
 /** Narrow viewports — same breakpoint as Orb lite filters. */
 export const ORB_NARROW_MAX_WIDTH = 768
+/** Mobile face budget — full catalog still exists for piles/about/carousel. */
+export const ORB_NARROW_CARD_BUDGET = 30
+/**
+ * Narrow opal radii (unit sphere → ellipsoid). Taller than wide, flatter in depth
+ * so a thinner card set still fills a portrait viewport.
+ */
+const OPAL_SCALE = { x: 0.78, y: 1.14, z: 0.68 } as const
 /** Prefer-style atmosphere: wash/blur/desat in a tight band behind the logo. */
 const ATMOS_MIN_OPACITY = 0.18
 const ATMOS_BLUR_MAX = 10
@@ -155,9 +166,9 @@ export function orbNarrowViewport(
 /** Prefer a factor pair so every band shares the same meridians. */
 function gridShape(n: number, narrow: boolean): { rows: number; cols: number } {
   if (narrow) {
-    // Short stack vs desktop (8) — denser meridians, capped Y band.
-    const rows = 7
-    const cols = Math.max(10, Math.ceil(n / rows))
+    // Opal face — fewer bands than the dense desktop sphere.
+    const rows = n <= 24 ? 5 : 6
+    const cols = Math.max(5, Math.ceil(n / rows))
     return { rows, cols }
   }
   let cols = Math.round(Math.sqrt(n * 1.35))
@@ -172,6 +183,91 @@ function gridShape(n: number, narrow: boolean): { rows: number; cols: number } {
     }
   }
   return { rows, cols }
+}
+
+function pickEven<T>(items: T[], count: number): T[] {
+  if (count <= 0) return []
+  if (count >= items.length) return items.slice()
+  if (count === 1) return [items[Math.floor(items.length / 2)]!]
+  const out: T[] = []
+  for (let i = 0; i < count; i += 1) {
+    const index = Math.round((i * (items.length - 1)) / (count - 1))
+    out.push(items[index]!)
+  }
+  return out
+}
+
+/**
+ * Narrow: stratified sample across work piles (catalog order preserved).
+ * Desktop: full catalog. About-only cards stay off the mobile face.
+ */
+export function selectOrbCards(
+  cards: FolioCard[],
+  options?: { narrow?: boolean; budget?: number },
+): FolioCard[] {
+  const narrow = options?.narrow ?? false
+  const budget = options?.budget ?? ORB_NARROW_CARD_BUDGET
+  if (!narrow || cards.length <= budget) return cards
+
+  const workPileSet = new Set<string>(FOLIO_WORK_PILES)
+  const byPile = new Map<FolioWorkPile, FolioCard[]>()
+  for (const pile of FOLIO_WORK_PILES) byPile.set(pile, [])
+  for (const card of cards) {
+    if (!workPileSet.has(card.pile)) continue
+    byPile.get(card.pile as FolioWorkPile)?.push(card)
+  }
+
+  const groups = FOLIO_WORK_PILES.map((pile) => byPile.get(pile) ?? []).filter(
+    (group) => group.length > 0,
+  )
+  const pool = groups.reduce((sum, group) => sum + group.length, 0)
+  if (!pool) return cards.slice(0, budget)
+
+  const quotas = groups.map((group) =>
+    Math.max(1, Math.round((group.length / pool) * budget)),
+  )
+  let quotaSum = quotas.reduce((sum, n) => sum + n, 0)
+  while (quotaSum > budget) {
+    let richest = 0
+    for (let i = 1; i < quotas.length; i += 1) {
+      if (quotas[i]! > quotas[richest]!) richest = i
+    }
+    if (quotas[richest]! <= 1) break
+    quotas[richest]! -= 1
+    quotaSum -= 1
+  }
+  while (quotaSum < budget) {
+    let neediest = 0
+    let room = -1
+    for (let i = 0; i < groups.length; i += 1) {
+      const left = groups[i]!.length - quotas[i]!
+      if (left > room) {
+        room = left
+        neediest = i
+      }
+    }
+    if (room <= 0) break
+    quotas[neediest]! += 1
+    quotaSum += 1
+  }
+
+  const picked = new Set<string>()
+  groups.forEach((group, i) => {
+    for (const card of pickEven(group, Math.min(quotas[i]!, group.length))) {
+      picked.add(card.id)
+    }
+  })
+
+  const ordered = cards.filter((card) => picked.has(card.id))
+  if (ordered.length >= budget) return ordered.slice(0, budget)
+
+  for (const card of cards) {
+    if (ordered.length >= budget) break
+    if (picked.has(card.id) || !workPileSet.has(card.pile)) continue
+    ordered.push(card)
+    picked.add(card.id)
+  }
+  return ordered
 }
 
 function slotDirection(
@@ -204,22 +300,25 @@ export function buildOrbSlots(
 ): OrbSlot[] {
   const narrow = options?.narrow ?? false
   const rand = randStream(0x51ed)
-  const n = cards.length
+  const face = selectOrbCards(cards, { narrow })
+  const n = face.length
   if (n === 0) return []
 
   const { rows: bandCount } = gridShape(n, narrow)
   const totalRows = Math.max(1, Math.min(bandCount, n))
   const base = Math.floor(n / totalRows)
   const extra = n % totalRows
+  // Narrow opal: keep bands away from empty poles.
+  const latMax = narrow ? LAT_MAX_DEG * 0.82 : LAT_MAX_DEG
 
   const latAt = (row: number) => {
     const t = totalRows <= 1 ? 0.5 : row / (totalRows - 1)
-    return ((0.5 - t) * 2 * LAT_MAX_DEG * Math.PI) / 180
+    return ((0.5 - t) * 2 * latMax * Math.PI) / 180
   }
 
   const slots: OrbSlot[] = []
   let cursor = 0
-  const take = () => cards[cursor++]!
+  const take = () => face[cursor++]!
 
   for (let row = 0; row < totalRows; row += 1) {
     const count = base + (row < extra ? 1 : 0)
@@ -235,6 +334,10 @@ export function buildOrbSlots(
   }
 
   return slots
+}
+
+function orbAxisScale(narrow: boolean) {
+  return narrow ? OPAL_SCALE : { x: 1, y: 1, z: 1 }
 }
 
 /** Card long-edge as a fraction of sphere radius — keeps relative scale across viewports. */
@@ -325,18 +428,26 @@ export function orbViewCues(
   lite = false,
   /** 0 = clear cards; 1 = full Prefer atmosphere. */
   atmosphere = 1,
+  /** Narrow: place slots on an opal (ellipsoid) instead of a sphere. */
+  narrow = false,
 ): Map<string, OrbViewCue> {
   const { width, height, radius, base } = metrics
   const hovering = Boolean(hoverId)
   const cues = new Map<string, OrbViewCue>()
   const perspective = Math.max(640, Math.min(width, height) * 1.15)
   const atmosT = Math.max(0, Math.min(1, atmosphere))
+  const axis = orbAxisScale(narrow)
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id
     const box = orbSlotBox(slot, base, isHover)
     const r = radius - (isHover ? HOVER_LIFT : 0)
-    const world = orbRotatePoint(slot.ux * r, slot.uy * r, slot.uz * r, camera)
+    const world = orbRotatePoint(
+      slot.ux * r * axis.x,
+      slot.uy * r * axis.y,
+      slot.uz * r * axis.z,
+      camera,
+    )
     const denom = Math.max(perspective - world.z, 40)
     const projected = screenCenters?.get(slot.id)
     const sx = projected?.sx ?? width / 2 + (world.x * perspective) / denom
@@ -389,9 +500,11 @@ export function orbPoses(
   screenCenters?: Map<string, OrbScreenCenter>,
   lite = false,
   atmosphere = 1,
+  narrow = false,
 ): Map<string, Pose> {
   const { radius, base } = metrics
   const poses = new Map<string, Pose>()
+  const axis = orbAxisScale(narrow)
   const cues = orbViewCues(
     slots,
     camera,
@@ -401,15 +514,16 @@ export function orbPoses(
     screenCenters,
     lite,
     atmosphere,
+    narrow,
   )
 
   for (const slot of slots) {
     const isHover = hoverId === slot.id
     const box = orbSlotBox(slot, base, isHover)
     const r = radius - (isHover ? HOVER_LIFT : 0)
-    const cx = slot.ux * r
-    const cy = slot.uy * r
-    const cz = slot.uz * r
+    const cx = slot.ux * r * axis.x
+    const cy = slot.uy * r * axis.y
+    const cz = slot.uz * r * axis.z
     const len = Math.hypot(cx, cy, cz) || 1
     const nx = -cx / len
     const ny = -cy / len

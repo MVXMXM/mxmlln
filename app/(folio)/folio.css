@@ -141,8 +141,10 @@ html.folio-orb-active .folio-orb-headline {
 }
 
 @media (max-width: 768px) {
-  /* ~25% smaller; IntroLoader matches so mobile handoff stays 1:1. */
+  /* ~25% smaller; IntroLoader matches so mobile handoff stays 1:1.
+     Loader is pinned to body for Safari compositing — include that path. */
   .folio-page .IntroLoader,
+  body > .IntroLoader,
   .folio-orb-mark {
     width: 225px;
     height: 225px;

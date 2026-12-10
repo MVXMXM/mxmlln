@@ -526,18 +526,33 @@ export function Orchestrator() {
     }
 
     function refreshOrbSlots() {
-      orbSlots = buildOrbSlots(orbCards, {
-        narrow: orbNarrowViewport(window.innerWidth),
-      })
+      const narrow = orbNarrowViewport(window.innerWidth)
+      orbSlots = buildOrbSlots(orbCards, { narrow })
+      syncOrbFaceVisibility()
+    }
+
+    /** Mobile face is a budgeted subset — park the rest so they don’t paint.
+     *  Call after applyCardSurface — that helper forces display:block. */
+    function syncOrbFaceVisibility() {
+      const keep = new Set(orbSlots.map((slot) => slot.id))
+      for (const [id, actor] of actors) {
+        const onFace = keep.has(id)
+        actor.el.style.display = onFace ? '' : 'none'
+        if (!onFace) actor.el.style.pointerEvents = 'none'
+      }
+    }
+
+    function orbFaceIds() {
+      return new Set(orbSlots.map((slot) => slot.id))
     }
 
     function mountOrbActors() {
       orbWorld.style.display = 'block'
       orbWorld.style.pointerEvents = 'auto'
       for (const actor of actors.values()) {
-        actor.el.style.display = ''
         if (actor.el.parentElement !== orbWorld) orbWorld.append(actor.el)
       }
+      syncOrbFaceVisibility()
     }
 
     function unmountOrbActors() {
@@ -552,6 +567,7 @@ export function Orchestrator() {
       orbEntrancePlaying = false
       for (const actor of actors.values()) {
         actor.el.style.display = ''
+        actor.el.style.pointerEvents = ''
         if (actor.el.parentElement !== stage) stage.append(actor.el)
       }
     }
@@ -604,6 +620,7 @@ export function Orchestrator() {
     function paintOrbView(live = false) {
       if (mode !== 'orb') return
       const metrics = orbViewMetrics()
+      const narrow = orbNarrowViewport(window.innerWidth)
       const cues = orbViewCues(
         orbSlots,
         orbCamera,
@@ -613,6 +630,7 @@ export function Orchestrator() {
         orbScreenCenters(),
         false,
         orbAtmosphere,
+        narrow,
       )
       for (const [id, cue] of cues) {
         const actor = actors.get(id)
@@ -658,6 +676,7 @@ export function Orchestrator() {
     }
 
     function orbLayoutPoses() {
+      const narrow = orbNarrowViewport(window.innerWidth)
       return orbPoses(
         orbSlots,
         orbCamera,
@@ -667,6 +686,7 @@ export function Orchestrator() {
         orbScreenCenters(),
         false,
         orbAtmosphere,
+        narrow,
       )
     }
 
@@ -1255,7 +1275,7 @@ export function Orchestrator() {
         next === 'piles'
           ? cards.map((card) => card.id)
           : next === 'orb'
-            ? orbCards.map((card) => card.id)
+            ? orbSlots.map((slot) => slot.id)
             : next === 'about'
               ? folioAboutCardIds()
               : lifecycle.activeIds
@@ -1565,19 +1585,39 @@ export function Orchestrator() {
       const alive = () =>
         mode === 'orb' && (token === undefined || token === modeHandoffToken)
 
+      const face = orbFaceIds()
       const toPoses = seedOrbIntroPoses(orbLayoutPoses())
+
+      // Carousel/about/piles may include cards outside the mobile face — fade them
+      // out instead of letting them linger at ring/detail poses on the orb.
+      const cullPoses = new Map<string, Pose>()
+      for (const [id, pose] of fromPoses) {
+        if (face.has(id)) continue
+        cullPoses.set(id, {
+          ...pose,
+          opacity: 0,
+          scale: Math.max(0.01, pose.scale * 0.5),
+          blur: 0,
+        })
+        fromPoses.delete(id)
+      }
+
       // Cards absent from the snapshot (hidden in about) fade onto their slots.
       for (const [id, pose] of toPoses) {
         if (fromPoses.has(id)) continue
         fromPoses.set(id, { ...pose, opacity: 0, scale: pose.scale * 0.5 })
       }
-      if (fromPoses.size) {
-        presenter.setTargets(fromPoses, {
-          snap: true,
-          lerp: false,
-          externalFilter: true,
-        })
+      if (fromPoses.size || cullPoses.size) {
+        presenter.setTargets(
+          new Map([...cullPoses, ...fromPoses]),
+          {
+            snap: true,
+            lerp: false,
+            externalFilter: true,
+          },
+        )
       }
+      syncOrbFaceVisibility()
 
       const reduced = prefersReducedMotion()
       if (reduced) {
@@ -1610,8 +1650,10 @@ export function Orchestrator() {
       if (!alive()) return
 
       paintOrb(true)
-      for (const actor of actors.values()) {
-        actor.el.style.pointerEvents = 'auto'
+      syncOrbFaceVisibility()
+      for (const id of face) {
+        const actor = actors.get(id)
+        if (actor) actor.el.style.pointerEvents = 'auto'
       }
       stage.style.pointerEvents = 'auto'
       stage.style.cursor = 'grab'
@@ -1649,6 +1691,7 @@ export function Orchestrator() {
         applyCardSurface(actor.el, 'orb')
         actor.el.style.pointerEvents = 'none'
       }
+      syncOrbFaceVisibility()
       hydrateCardPosters([...actors.values()].map((actor) => actor.el))
       orbVeil.clear()
       orbMark.classList.remove('is-in')
@@ -1734,6 +1777,7 @@ export function Orchestrator() {
         for (const actor of actors.values()) {
           applyCardSurface(actor.el, 'orb')
         }
+        syncOrbFaceVisibility()
         hydrateCardPosters([...actors.values()].map((actor) => actor.el))
         if (awaitingIntro) {
           parkOrbIntro()
@@ -1912,8 +1956,10 @@ export function Orchestrator() {
         await preludeOrbCarousel(card.id)
         if (mode !== 'orb') return
         orbCameraBeforeCarousel = { ...orbCamera }
-        // Same keep-set as pile→carousel: discipline neighbors only; others fade out.
+        // Discipline neighbors on the mobile face only — off-budget cards stay culled.
+        const face = orbFaceIds()
         const group = cardsInPile(orbCards, card.pile)
+          .filter((item) => face.has(item.id))
           .map((item) => actors.get(item.id)?.el)
           .filter((el): el is HTMLElement => Boolean(el))
         if (!group.length) return
@@ -1956,6 +2002,7 @@ export function Orchestrator() {
           applyCardSurface(actor.el, 'orb')
           actor.el.style.pointerEvents = 'none'
         }
+        syncOrbFaceVisibility()
         hydrateCardPosters([...actors.values()].map((actor) => actor.el))
         orbVeil.clear()
         orbMark.classList.remove('is-in')

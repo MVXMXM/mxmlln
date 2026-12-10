@@ -104,10 +104,10 @@
     visibility 0s linear 0s;
 }
 
-/* Hide suggestion chips during chat / carousel / orbit sessions. */
+/* Hide suggestion chips in carousel / orbit — not the mobile keyboard shell
+   (is-chat-session alone), or focus never gets a chance to show Work/About. */
 body[data-folio-mode='carousel'] .mx-dock .dockModeRail,
-body[data-folio-mode='orbit'] .mx-dock .dockModeRail,
-.folio-page.is-chat-session .mx-dock .dockModeRail {
+body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   display: none;
 }
 
