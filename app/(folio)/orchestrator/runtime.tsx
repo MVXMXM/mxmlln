@@ -533,8 +533,9 @@ export function Orchestrator() {
 
     /** Mobile face is a budgeted subset — park the rest so they don’t paint.
      *  Call after applyCardSurface — that helper forces display:block. */
-    function syncOrbFaceVisibility() {
+    function syncOrbFaceVisibility(alsoShow?: Set<string>) {
       const keep = new Set(orbSlots.map((slot) => slot.id))
+      for (const id of alsoShow ?? []) keep.add(id)
       for (const [id, actor] of actors) {
         const onFace = keep.has(id)
         actor.el.style.display = onFace ? '' : 'none'
@@ -1556,6 +1557,8 @@ export function Orchestrator() {
       const oy = stageRect.top + stageRect.height / 2
       const poses = new Map<string, Pose>()
       for (const [id, actor] of actors) {
+        // Hidden cards keep stale boxes — let the morph fade them onto their slots instead.
+        if (actor.current.opacity <= 0.05) continue
         const rect = actor.el.getBoundingClientRect()
         if (rect.width < 2 || rect.height < 2) continue
         poses.set(id, {
@@ -1568,7 +1571,7 @@ export function Orchestrator() {
           rotateY: 0,
           translateZ: 0,
           scale: 1,
-          opacity: actor.current.opacity > 0.05 ? actor.current.opacity : 1,
+          opacity: actor.current.opacity,
           blur: 0,
           z: actor.current.z,
         })
@@ -1588,36 +1591,39 @@ export function Orchestrator() {
       const face = orbFaceIds()
       const toPoses = seedOrbIntroPoses(orbLayoutPoses())
 
-      // Carousel/about/piles may include cards outside the mobile face — fade them
-      // out instead of letting them linger at ring/detail poses on the orb.
-      const cullPoses = new Map<string, Pose>()
+      // Visible cards outside the mobile face (e.g. chat answers) fade out in place
+      // alongside the morph — snapping them off cuts the card you were looking at.
+      const leaving = new Map<string, Pose>()
       for (const [id, pose] of fromPoses) {
         if (face.has(id)) continue
-        cullPoses.set(id, {
+        leaving.set(id, pose)
+        fromPoses.delete(id)
+      }
+      const leavingIds = new Set(leaving.keys())
+      for (const [id, pose] of leaving) {
+        toPoses.set(id, {
           ...pose,
           opacity: 0,
-          scale: Math.max(0.01, pose.scale * 0.5),
+          scale: Math.max(0.01, pose.scale * 0.6),
           blur: 0,
         })
-        fromPoses.delete(id)
+        const el = actors.get(id)?.el
+        if (el) el.style.pointerEvents = 'none'
       }
 
       // Cards absent from the snapshot (hidden in about) fade onto their slots.
       for (const [id, pose] of toPoses) {
-        if (fromPoses.has(id)) continue
+        if (fromPoses.has(id) || leaving.has(id)) continue
         fromPoses.set(id, { ...pose, opacity: 0, scale: pose.scale * 0.5 })
       }
-      if (fromPoses.size || cullPoses.size) {
-        presenter.setTargets(
-          new Map([...cullPoses, ...fromPoses]),
-          {
-            snap: true,
-            lerp: false,
-            externalFilter: true,
-          },
-        )
+      if (fromPoses.size || leaving.size) {
+        presenter.setTargets(new Map([...leaving, ...fromPoses]), {
+          snap: true,
+          lerp: false,
+          externalFilter: true,
+        })
       }
-      syncOrbFaceVisibility()
+      syncOrbFaceVisibility(leavingIds)
 
       const reduced = prefersReducedMotion()
       if (reduced) {
@@ -1627,6 +1633,7 @@ export function Orchestrator() {
           cssFade: true,
           externalFilter: true,
         })
+        syncOrbFaceVisibility()
         paintOrbAtmosphere(0)
       } else {
         presenter.setTargets(toPoses, {
@@ -1639,6 +1646,7 @@ export function Orchestrator() {
         })
         paintOrbAtmosphere(0)
         await waitMs(ORB_CAROUSEL_INTRO_MS)
+        if (mode === 'orb') syncOrbFaceVisibility()
       }
       if (!alive()) return
 
