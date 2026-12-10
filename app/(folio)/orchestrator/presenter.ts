@@ -91,12 +91,13 @@ export function createPresenter(actors: Map<string, ActorNode>) {
   let externalFilter = false
   let mixT = 0.18
   let fadeMs = DEFAULT_FADE_MS
+  const moving = new Set<ActorNode>()
 
   function tick() {
     raf = 0
     let busy = false
     const t = mixT
-    for (const actor of actors.values()) {
+    for (const actor of moving) {
       const next = mixPose(actor.current, actor.target, t, cssFade)
       const dx = Math.abs(next.x - actor.target.x)
       const dy = Math.abs(next.y - actor.target.y)
@@ -105,17 +106,20 @@ export function createPresenter(actors: Map<string, ActorNode>) {
       const dr = Math.abs(next.rotate - actor.target.rotate)
       const drx = Math.abs((next.rotateX ?? 0) - (actor.target.rotateX ?? 0))
       const dry = Math.abs((next.rotateY ?? 0) - (actor.target.rotateY ?? 0))
+      let settled: boolean
       if (cssFade) {
-        if (dx + dy + dz + ds + dr + drx + dry > 0.4) busy = true
-        else Object.assign(next, actor.target)
+        settled = dx + dy + dz + ds + dr + drx + dry <= 0.4
       } else {
         const db = externalFilter
           ? 0
           : Math.abs((next.blur ?? 0) - (actor.target.blur ?? 0))
         const dop = Math.abs(next.opacity - actor.target.opacity)
-        if (dx + dy + dz + ds + dr + drx + dry + db * 2 + dop * 40 > 0.4) busy = true
-        else Object.assign(next, actor.target)
+        settled = dx + dy + dz + ds + dr + drx + dry + db * 2 + dop * 40 <= 0.4
       }
+      if (settled) {
+        Object.assign(next, actor.target)
+        moving.delete(actor)
+      } else busy = true
       actor.current = next
       applyPose(actor.el, next, cssFade, externalFilter)
     }
@@ -127,16 +131,15 @@ export function createPresenter(actors: Map<string, ActorNode>) {
   }
 
   return {
+    /** Place instantly without disturbing an in-flight lerp. */
     apply(targets: Map<string, Pose>) {
-      cssFade = false
-      externalFilter = false
-      fadeMs = DEFAULT_FADE_MS
       for (const [id, pose] of targets) {
         const actor = actors.get(id)
         if (!actor) continue
         actor.target = pose
         actor.current = { ...pose }
         applyPose(actor.el, pose, false, false)
+        moving.delete(actor)
       }
     },
     setTargets(targets: Map<string, Pose>, options: SetTargetOptions = {}) {
@@ -162,7 +165,8 @@ export function createPresenter(actors: Map<string, ActorNode>) {
           actor.current = { ...pose }
           applyPose(actor.el, pose, cssFade, externalFilter)
           if (cssFade) applyFade(actor.el, pose, externalFilter, fadeMs)
-        }
+          moving.delete(actor)
+        } else moving.add(actor)
       }
       if (snap || !lerpOn) {
         // Kill any in-flight lerp so it can’t overwrite the snap next frame.
@@ -181,11 +185,12 @@ export function createPresenter(actors: Map<string, ActorNode>) {
       raf = 0
       running = false
       if (!applyTargets) return
-      for (const actor of actors.values()) {
+      for (const actor of moving) {
         actor.current = { ...actor.target }
         applyPose(actor.el, actor.target, cssFade, externalFilter)
         if (cssFade) applyFade(actor.el, actor.target, externalFilter, fadeMs)
       }
+      moving.clear()
     },
     busy() {
       return running
@@ -203,6 +208,7 @@ export function createPresenter(actors: Map<string, ActorNode>) {
       if (raf) cancelAnimationFrame(raf)
       raf = 0
       running = false
+      moving.clear()
     },
   }
 }

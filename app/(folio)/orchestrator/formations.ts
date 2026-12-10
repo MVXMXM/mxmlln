@@ -31,12 +31,13 @@ function refreshPileMedia() {
   if (stage) window.dehydratePileMedia?.(stage)
 }
 
+/** Cards attached for the current view — the rest of the catalog is detached. */
 function orchestratorCards() {
-  return [...document.querySelectorAll<HTMLElement>('.Card[data-card-id]')]
+  return window.__folioCastCards?.() ?? []
 }
 
 function cardElement(id: string) {
-  return document.querySelector<HTMLElement>(`.Card[data-card-id="${CSS.escape(id)}"]`)
+  return window.__folioCastCard?.(id) ?? null
 }
 
 function motion() {
@@ -343,9 +344,7 @@ export function enterChatSession(grid: HTMLElement) {
   markChatSession()
   if (chatSessionActive) return
   chatSessionActive = true
-  // Orchestrator actors only — never scrape anonymous .Card nodes.
-  const cards = orchestratorCards()
-  sessionCards = cards
+  sessionCards = window.__folioChatCards?.() ?? []
   document.body.dataset.folioMode = 'orbit'
   window.__folioSetMode?.('orbit')
   for (const card of sessionCards) dehydrateCard(card)
@@ -390,9 +389,6 @@ export function beginFolioSession(grid: HTMLElement) {
   const token = ++motionToken
   syncFolioVisualViewport()
   window.__folioLockStageOffset?.()
-  // Before enterChatSession un-hides the mobile orb's off-face cards: those keep
-  // stale orb-local poses, so they can't be the orbit's fly-in origins.
-  const onScreen = new Set(orchestratorCards().filter((card) => card.getClientRects().length > 0))
   enterChatSession(grid)
   grid.classList.remove('is-result')
   grid.classList.add('is-orbit')
@@ -407,8 +403,7 @@ export function beginFolioSession(grid: HTMLElement) {
     card.style.display = 'block'
     card.style.opacity = '1'
   }
-  const visible = sessionCards.filter((card) => onScreen.has(card))
-  orbitCards = selectOrbitCards(visible.length ? visible : sessionCards)
+  orbitCards = selectOrbitCards(sessionCards)
   const orbitActive = cardIds(orbitCards)
   const orbitSet = new Set(orbitCards)
   const allSnapshots = window.__folioPoseSnapshot?.() ?? new Map()
@@ -1478,7 +1473,9 @@ export function revealSessionCards(
   disposeCarousel()
   stopOrbit()
   window.__folioLockStageOffset?.()
-  const keep = new Set(chosen.filter((card) => sessionCards.includes(card)))
+  const extras = chosen.filter((card) => !sessionCards.includes(card))
+  if (extras.length) sessionCards = [...sessionCards, ...extras]
+  const keep = new Set(chosen)
   const orbitCount = Math.max(orbitCards.length, 1)
   const startMetrics = orbitMetrics(orbitCount)
   const startRing: RingPose = {

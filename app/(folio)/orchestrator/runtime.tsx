@@ -207,6 +207,7 @@ export function Orchestrator() {
     const root = rootEl
 
     const cards = folioPileCards()
+    const pileIds = cards.map((card) => card.id)
     const orbCards = FOLIO_CARDS
     const byId = new Map(orbCards.map((card) => [card.id, card]))
     const actors = new Map<string, ActorNode>()
@@ -504,22 +505,101 @@ export function Orchestrator() {
       orbWorld.style.transform = `rotateX(${orbCamera.pitch}deg) rotateY(${orbCamera.yaw}deg)`
     }
 
-    function refreshOrbSlots() {
-      const narrow = orbNarrowViewport(window.innerWidth)
-      orbSlots = buildOrbSlots(orbCards, { narrow })
-      syncOrbFaceVisibility()
+    /**
+     * Cards the current view uses are the only ones in the document; the rest stay
+     * detached so they cost no style, layout, paint, or image fetches.
+     * Leaving cards can linger (still attached) while they fade out.
+     */
+    const cast = new Set<string>()
+    const lingering = new Map<string, number>()
+
+    function castActors() {
+      const list: ActorNode[] = []
+      for (const id of cast) {
+        const actor = actors.get(id)
+        if (actor) list.push(actor)
+      }
+      return list
     }
 
-    /** Mobile face is a budgeted subset — park the rest so they don’t paint.
-     *  Call after applyCardSurface — that helper forces display:block. */
-    function syncOrbFaceVisibility(alsoShow?: Set<string>) {
-      const keep = new Set(orbSlots.map((slot) => slot.id))
-      for (const id of alsoShow ?? []) keep.add(id)
-      for (const [id, actor] of actors) {
-        const onFace = keep.has(id)
-        actor.el.style.display = onFace ? '' : 'none'
-        if (!onFace) actor.el.style.pointerEvents = 'none'
+    function attachedActors() {
+      const list = castActors()
+      for (const id of lingering.keys()) {
+        const actor = actors.get(id)
+        if (actor) list.push(actor)
       }
+      return list
+    }
+
+    function detachActor(actor: ActorNode) {
+      if (actor.el.dataset.videoSrc) unmountCardVideo(actor.el)
+      actor.el.remove()
+    }
+
+    /** Returns newly attached actors — parked transparent until a layout poses them. */
+    function setCast(ids: Iterable<string>, opts?: { lingerMs?: number }) {
+      const next = new Set(ids)
+      const home = orbWorld.style.display === 'block' ? orbWorld : stage
+      const added: ActorNode[] = []
+      const park = new Map<string, Pose>()
+      for (const id of next) {
+        const pending = lingering.get(id)
+        if (pending !== undefined) {
+          window.clearTimeout(pending)
+          lingering.delete(id)
+          cast.add(id)
+          continue
+        }
+        if (cast.has(id)) continue
+        const actor = actors.get(id)
+        if (!actor) continue
+        cast.add(id)
+        actor.el.style.pointerEvents = 'none'
+        home.append(actor.el)
+        park.set(id, {
+          ...actor.current,
+          rotateX: 0,
+          rotateY: 0,
+          translateZ: 0,
+          opacity: 0,
+          blur: 0,
+        })
+        added.push(actor)
+      }
+      if (park.size) presenter.apply(park)
+      for (const id of [...cast]) {
+        if (next.has(id)) continue
+        cast.delete(id)
+        const actor = actors.get(id)
+        if (!actor) continue
+        actor.el.style.pointerEvents = 'none'
+        if (!opts?.lingerMs) {
+          detachActor(actor)
+          continue
+        }
+        lingering.set(
+          id,
+          window.setTimeout(() => {
+            lingering.delete(id)
+            detachActor(actor)
+          }, opts.lingerMs),
+        )
+      }
+      return added
+    }
+
+    function castCard(id: string) {
+      if (!cast.has(id)) setCast([...cast, id])
+      return actors.get(id)?.el ?? null
+    }
+
+    function refreshOrbSlots(lingerMs = 0) {
+      const narrow = orbNarrowViewport(window.innerWidth)
+      orbSlots = buildOrbSlots(orbCards, { narrow })
+      const added = setCast(orbFaceIds(), { lingerMs })
+      if (mode !== 'orb') return
+      for (const actor of added) applyCardSurface(actor.el, 'orb')
+      hydrateCardPosters(added.map((actor) => actor.el))
     }
 
     function orbFaceIds() {
@@ -529,10 +609,9 @@ export function Orchestrator() {
     function mountOrbActors() {
       orbWorld.style.display = 'block'
       orbWorld.style.pointerEvents = 'auto'
-      for (const actor of actors.values()) {
+      for (const actor of attachedActors()) {
         if (actor.el.parentElement !== orbWorld) orbWorld.append(actor.el)
       }
-      syncOrbFaceVisibility()
     }
 
     function unmountOrbActors() {
@@ -545,8 +624,7 @@ export function Orchestrator() {
       orbMark.classList.remove('is-in')
       orbIntroLocked = false
       orbEntrancePlaying = false
-      for (const actor of actors.values()) {
-        actor.el.style.display = ''
+      for (const actor of attachedActors()) {
         actor.el.style.pointerEvents = ''
         if (actor.el.parentElement !== stage) stage.append(actor.el)
       }
@@ -1059,31 +1137,12 @@ export function Orchestrator() {
       document.documentElement.classList.remove('folio-orb-active')
     }
 
-    /** Drop orb leftovers instantly — cssFade left them covering the Back control. */
-    function hideCardsExcept(keep: Set<string>) {
-      const poses = new Map<string, Pose>()
-      for (const [id, actor] of actors) {
-        if (keep.has(id)) continue
-        poses.set(id, {
-          ...actor.current,
-          rotateX: 0,
-          rotateY: 0,
-          translateZ: 0,
-          opacity: 0,
-          blur: 0,
-          z: 0,
-        })
-        actor.el.style.pointerEvents = 'none'
-      }
-      if (!poses.size) return
-      presenter.setTargets(poses, { snap: true, lerp: false })
-    }
-
     function paintAbout(snap = false, mix = ORB_DETAIL_MIX) {
       if (mode !== 'about') return
       const measured = aboutPoses(stage)
       const poses = new Map<string, Pose>()
-      for (const [id, actor] of actors) {
+      for (const actor of attachedActors()) {
+        const { id } = actor
         const slot = measured.get(id)
         if (slot) {
           poses.set(id, slot)
@@ -1168,9 +1227,9 @@ export function Orchestrator() {
       chrome.style.justifyContent = 'flex-start'
       applyHoverChrome(state.hoverPile, hitEls, pileEls)
       const poses = pilesPoses(cards, state, rotations, pileOrigins(), poseOpts)
-      for (const [id, actor] of actors) {
-        if (poses.has(id)) continue
-        poses.set(id, {
+      for (const actor of attachedActors()) {
+        if (poses.has(actor.id)) continue
+        poses.set(actor.id, {
           ...actor.current,
           opacity: 0,
           blur: 0,
@@ -1273,16 +1332,16 @@ export function Orchestrator() {
           z: number
         }
       >()
-      for (const [id, actor] of actors) {
+      for (const actor of attachedActors()) {
         const rect = actor.el.getBoundingClientRect()
         if (rect.width < 2 || rect.height < 2) continue
-        boxes.set(id, {
+        boxes.set(actor.id, {
           left: rect.left,
           top: rect.top,
           width: rect.width,
           height: rect.height,
           rotate: actor.current.rotate,
-          opacity: actor.current.opacity > 0.05 ? actor.current.opacity : 1,
+          opacity: actor.current.opacity,
           z: actor.current.z,
         })
       }
@@ -1346,7 +1405,7 @@ export function Orchestrator() {
       stopOrbLogoAim()
       orbLogoAnim.pause()
       dehydrateCards(
-        [...actors.values()]
+        attachedActors()
           .map((actor) => actor.el)
           .filter((el) => el.dataset.videoSrc),
       )
@@ -1378,7 +1437,8 @@ export function Orchestrator() {
       applyHoverChrome(null, hitEls, pileEls)
       resetGradeFront()
       window.scrollTo(0, 0)
-      for (const actor of actors.values()) {
+      setCast(aboutIdSet, { lingerMs: ORB_DETAIL_LERP_MS })
+      for (const actor of attachedActors()) {
         const on = aboutIdSet.has(actor.id)
         applyCardSurface(actor.el, on ? 'orb' : 'pile')
         actor.el.style.pointerEvents = on ? 'auto' : 'none'
@@ -1387,7 +1447,8 @@ export function Orchestrator() {
     }
 
     function preparePilesActors() {
-      for (const actor of actors.values()) {
+      setCast(pileIds, { lingerMs: ORB_DETAIL_LERP_MS })
+      for (const actor of attachedActors()) {
         applyCardSurface(actor.el, 'pile')
         actor.el.style.pointerEvents = 'none'
       }
@@ -1445,7 +1506,7 @@ export function Orchestrator() {
       teardownOrbForDetail()
       // Flat stage first, then drop non-participants so orb AABBs can't cover Back.
       if (next === 'about') {
-        hideCardsExcept(aboutIdSet)
+        setCast(aboutIdSet)
         // Park about cards transparent at their flat poses — fade/lerp in after Back mounts
         // so sphere AABBs don't sit on the chevron during the flight.
         const seed = new Map<string, Pose>()
@@ -1489,12 +1550,12 @@ export function Orchestrator() {
       const ox = stageRect.left + stageRect.width / 2
       const oy = stageRect.top + stageRect.height / 2
       const poses = new Map<string, Pose>()
-      for (const [id, actor] of actors) {
+      for (const actor of attachedActors()) {
         // Hidden cards keep stale boxes — let the morph fade them onto their slots instead.
         if (actor.current.opacity <= 0.05) continue
         const rect = actor.el.getBoundingClientRect()
         if (rect.width < 2 || rect.height < 2) continue
-        poses.set(id, {
+        poses.set(actor.id, {
           x: rect.left - ox,
           y: rect.top - oy,
           width: rect.width,
@@ -1532,7 +1593,6 @@ export function Orchestrator() {
         leaving.set(id, pose)
         fromPoses.delete(id)
       }
-      const leavingIds = new Set(leaving.keys())
       for (const [id, pose] of leaving) {
         toPoses.set(id, {
           ...pose,
@@ -1556,7 +1616,6 @@ export function Orchestrator() {
           externalFilter: true,
         })
       }
-      syncOrbFaceVisibility(leavingIds)
 
       const reduced = prefersReducedMotion()
       if (reduced) {
@@ -1566,7 +1625,7 @@ export function Orchestrator() {
           cssFade: true,
           externalFilter: true,
         })
-        syncOrbFaceVisibility()
+        setCast(face)
         paintOrbAtmosphere(0)
       } else {
         presenter.setTargets(toPoses, {
@@ -1579,7 +1638,6 @@ export function Orchestrator() {
         })
         paintOrbAtmosphere(0)
         await waitMs(ORB_CAROUSEL_INTRO_MS)
-        if (mode === 'orb') syncOrbFaceVisibility()
       }
       if (!alive()) return
 
@@ -1591,7 +1649,6 @@ export function Orchestrator() {
       if (!alive()) return
 
       paintOrb(true)
-      syncOrbFaceVisibility()
       for (const id of face) {
         const actor = actors.get(id)
         if (actor) actor.el.style.pointerEvents = 'auto'
@@ -1604,11 +1661,20 @@ export function Orchestrator() {
       orbAtmosphere = 1
     }
 
-    async function enterOrbFromDetail(token: number) {
-      // Snapshot while cards still sit in about/pile layout — same idea as
-      // releaseCarouselForOrbReturn before the sphere lerp.
-      const fromPoses = snapshotPosesForOrbWorld()
-
+    /**
+     * Every way into the orb. With `fromPoses` (orb-world space, captured before the
+     * previous view tore down) cards morph onto the sphere; without, they snap.
+     */
+    async function enterOrb(
+      from: FolioMode,
+      entry: {
+        fromPoses?: Map<string, Pose>
+        camera?: OrbCamera
+        token?: number
+        chat?: boolean
+      } = {},
+    ) {
+      const { fromPoses } = entry
       mode = 'orb'
       markMode('orb')
       setDetailHosts('orb')
@@ -1619,30 +1685,50 @@ export function Orchestrator() {
       state.hoverPile = null
       orbHoverId = null
       applyHoverChrome(null, hitEls, pileEls)
-      resetGradeFront()
-      refreshOrbSlots()
+      const awaitingIntro =
+        !fromPoses && from !== 'orb' && !document.body.classList.contains('folio-in')
+      // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
+      if (!awaitingIntro) resetGradeFront()
+      // Cover before folio-orb-active reveals the stage (avoids a one-frame flash).
+      if (awaitingIntro) orbVeil.arm()
+      refreshOrbSlots(fromPoses ? ORB_CAROUSEL_INTRO_MS : 0)
       attachStageOrb()
-      orbCamera = orbCameraHome()
-      orbCamTarget = { ...orbCamera }
-      orbLogoYaw = orbCamera.yaw
-      orbLogoPitch = orbCamera.pitch
+      if (from !== 'orb') {
+        const cam = entry.camera ?? orbCameraHome()
+        orbCamera = { ...cam }
+        orbCamTarget = { ...cam }
+        orbLogoYaw = cam.yaw
+        orbLogoPitch = cam.pitch
+      }
+      const faceActors = castActors()
+      for (const actor of faceActors) {
+        applyCardSurface(actor.el, 'orb')
+        if (fromPoses) actor.el.style.pointerEvents = 'none'
+      }
+      hydrateCardPosters(faceActors.map((actor) => actor.el))
+
+      if (!fromPoses) {
+        if (awaitingIntro) {
+          parkOrbIntro()
+          return
+        }
+        orbVeil.clear()
+        orbMark.classList.add('is-in')
+        orbLogoAnim.goToAndStop(0, true)
+        setOrbIntroLock(false)
+        paintOrb(from !== 'orb')
+        return
+      }
+
       syncOrbWorld()
       syncOrbLogoSpin()
-      for (const actor of actors.values()) {
-        applyCardSurface(actor.el, 'orb')
-        actor.el.style.pointerEvents = 'none'
-      }
-      syncOrbFaceVisibility()
-      hydrateCardPosters([...actors.values()].map((actor) => actor.el))
       orbVeil.clear()
       orbMark.classList.remove('is-in')
       orbLogoAnim.goToAndStop(0, true)
-      setOrbIntroLock(false)
-      resetGradeFront()
+      orbIntroLocked = false
       orbAtmosphere = 0
       stage.style.pointerEvents = 'none'
-
-      await morphCardsIntoOrb(fromPoses, { token })
+      await morphCardsIntoOrb(fromPoses, { token: entry.token, chat: entry.chat })
     }
 
     async function crossfadeDetails(next: 'about' | 'piles', token: number) {
@@ -1679,7 +1765,9 @@ export function Orchestrator() {
       orbCarouselLock = true
       try {
         if (from === 'orb' && isDetailMode(next)) await leaveOrbToDetail(next, token)
-        else if (isDetailMode(from) && next === 'orb') await enterOrbFromDetail(token)
+        else if (isDetailMode(from) && next === 'orb') {
+          await enterOrb(from, { fromPoses: snapshotPosesForOrbWorld(), token })
+        }
         else if (isDetailMode(from) && isDetailMode(next)) await crossfadeDetails(next, token)
       } finally {
         if (token === modeHandoffToken) orbCarouselLock = false
@@ -1687,50 +1775,16 @@ export function Orchestrator() {
     }
 
     function applyModeImmediate(from: FolioMode, next: FolioMode) {
+      if (next === 'orb') {
+        void enterOrb(from)
+        return
+      }
+
       mode = next
       markMode(next)
       setDetailHosts(next)
 
-      if (from === 'orb' && next !== 'orb') teardownOrbForDetail()
-
-      if (next === 'orb') {
-        if (pileExitTimer) {
-          window.clearTimeout(pileExitTimer)
-          pileExitTimer = 0
-        }
-        state.hoverPile = null
-        orbHoverId = null
-        applyHoverChrome(null, hitEls, pileEls)
-        const awaitingIntro =
-          from !== 'orb' && !document.body.classList.contains('folio-in')
-        // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
-        if (!awaitingIntro) resetGradeFront()
-        // Cover before folio-orb-active reveals the stage (avoids a one-frame flash).
-        if (awaitingIntro) orbVeil.arm()
-        refreshOrbSlots()
-        attachStageOrb()
-        if (from !== 'orb') {
-          orbCamera = orbCameraHome()
-          orbCamTarget = { ...orbCamera }
-          orbLogoYaw = orbCamera.yaw
-          orbLogoPitch = orbCamera.pitch
-        }
-        for (const actor of actors.values()) {
-          applyCardSurface(actor.el, 'orb')
-        }
-        syncOrbFaceVisibility()
-        hydrateCardPosters([...actors.values()].map((actor) => actor.el))
-        if (awaitingIntro) {
-          parkOrbIntro()
-        } else {
-          orbVeil.clear()
-          orbMark.classList.add('is-in')
-          orbLogoAnim.goToAndStop(0, true)
-          setOrbIntroLock(false)
-          paintOrb(from !== 'orb')
-        }
-        return
-      }
+      if (from === 'orb') teardownOrbForDetail()
 
       if (next === 'about') {
         prepareAboutActors()
@@ -1746,8 +1800,6 @@ export function Orchestrator() {
     }
 
     function setMode(next: FolioMode) {
-      // Chat-exit restores re-run applyCardSurface (display:block) on every card.
-      if (next === 'orb' && mode === 'orb') syncOrbFaceVisibility()
       if (next === mode && next !== 'piles') return
       const from = mode
       const afterIntro = document.body.classList.contains('folio-in')
@@ -1925,36 +1977,11 @@ export function Orchestrator() {
         // Screen→orb-world before teardown so the morph starts on-pixel.
         const fromPoses = snapshotPosesForOrbWorld()
         releaseCarouselForOrbReturn()
-
-        mode = 'orb'
-        markMode('orb')
-        setDetailHosts('orb')
-        stage.style.pointerEvents = 'none'
-
-        refreshOrbSlots()
-        attachStageOrb()
-        const cam = orbCameraBeforeCarousel ?? orbCameraHome()
-        orbCamera = { ...cam }
-        orbCamTarget = { ...cam }
-        orbLogoYaw = cam.yaw
-        orbLogoPitch = cam.pitch
-        syncOrbWorld()
-        syncOrbLogoSpin()
-
-        for (const actor of actors.values()) {
-          applyCardSurface(actor.el, 'orb')
-          actor.el.style.pointerEvents = 'none'
-        }
-        syncOrbFaceVisibility()
-        hydrateCardPosters([...actors.values()].map((actor) => actor.el))
-        orbVeil.clear()
-        orbMark.classList.remove('is-in')
-        orbLogoAnim.goToAndStop(0, true)
-        orbIntroLocked = false
-        resetGradeFront()
-        orbAtmosphere = 0
-
-        await morphCardsIntoOrb(fromPoses, { chat: opts?.chat })
+        await enterOrb(mode, {
+          fromPoses,
+          camera: orbCameraBeforeCarousel ?? undefined,
+          chat: opts?.chat,
+        })
       } finally {
         orbCarouselLock = false
       }
@@ -2033,7 +2060,6 @@ export function Orchestrator() {
       for (const card of group) {
         const el = createCardElement(card)
         el.style.pointerEvents = 'none'
-        stage.append(el)
         const pose = {
           x: 0,
           y: 0,
@@ -2093,7 +2119,6 @@ export function Orchestrator() {
       if (actors.has(card.id)) continue
       const el = createCardElement(card)
       el.style.pointerEvents = 'none'
-      stage.append(el)
       const pose = {
         x: 0,
         y: 0,
@@ -2276,6 +2301,13 @@ export function Orchestrator() {
         return viewport
       },
       __folioReturnOrbFromCarousel: returnOrbFromCarousel,
+      __folioCastCard: castCard,
+      __folioCastCards: () => castActors().map((actor) => actor.el),
+      __folioChatCards: () => {
+        // Orb chats orbit what's on the face; other views draw from the whole catalog.
+        if (mode !== 'orb') setCast(actors.keys())
+        return castActors().map((actor) => actor.el)
+      },
       __folioReady: true,
     })
     window.collapseExpandedPile = closePileView
@@ -2296,6 +2328,7 @@ export function Orchestrator() {
 
     return () => {
       cancelled = true
+      for (const timer of lingering.values()) window.clearTimeout(timer)
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
       if (orbRaf) cancelAnimationFrame(orbRaf)
       stopOrbIdle()

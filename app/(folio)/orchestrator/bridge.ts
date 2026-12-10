@@ -41,6 +41,11 @@ export type FolioBridge = {
   __folioUnlockStageOffset?: () => void
   __folioSetLocalPoses?: (targets: Map<string, Pose>, options?: FolioPoseOptions) => void
   __folioLocalSnapshot?: (ids?: string[]) => Map<string, Pose>
+  /** Attach a card to the stage (cards outside the current view are detached). */
+  __folioCastCard?: (id: string) => HTMLElement | null
+  __folioCastCards?: () => HTMLElement[]
+  /** Cards a chat session may orbit — attaches the full catalog outside the orb. */
+  __folioChatCards?: () => HTMLElement[]
 }
 
 declare global {
@@ -70,6 +75,9 @@ const BRIDGE_KEYS = [
   '__folioSetLocalPoses',
   '__folioLocalSnapshot',
   '__folioReturnOrbFromCarousel',
+  '__folioCastCard',
+  '__folioCastCards',
+  '__folioChatCards',
 ] as const satisfies readonly (keyof FolioBridge)[]
 
 export function installFolioBridge(partial: Partial<FolioBridge>) {
