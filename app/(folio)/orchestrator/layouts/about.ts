@@ -47,4 +47,23 @@ export function aboutPoses(stageEl: HTMLElement): Map<string, Pose> {
   return poses
 }
 
+/** Wait until about slot anchors have real layout (post display:none → block). */
+export function whenAboutSlotsReady(
+  stageEl: HTMLElement,
+  expected = FOLIO_ABOUT_SLOTS.length,
+  attempts = 8,
+): Promise<Map<string, Pose>> {
+  return new Promise((resolve) => {
+    const tick = (left: number) => {
+      const poses = aboutPoses(stageEl)
+      if (poses.size >= expected || left <= 0) {
+        resolve(poses)
+        return
+      }
+      requestAnimationFrame(() => tick(left - 1))
+    }
+    requestAnimationFrame(() => tick(attempts))
+  })
+}
+
 export const ABOUT_CARD_IDS = FOLIO_ABOUT_SLOTS.map((s) => s.cardId)

@@ -1,6 +1,7 @@
 import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
 import { applyCardSurface, cardShadowForSize } from './actors'
+import './bridge'
 import type {
   FolioStageMode,
   Pose,
@@ -21,55 +22,6 @@ export {
   folioViewport,
   syncFolioVisualViewport,
 } from '../folio-viewport'
-
-declare global {
-  interface Window {
-    __folioReady?: boolean
-    __folioBootStarted?: boolean
-    mountScrollThumb?: () => void
-    disposeScrollThumb?: () => void
-    collapseExpandedPile?: () => void
-    /** HomeDock: leave chat result carousel & clear the turn. */
-    __folioDismissChat?: () => void
-    /** HomeDock: mirror folio mode in the dock active item. */
-    __folioSyncDock?: (item: 'about' | 'work' | 'orb' | 'chat') => void
-    /** Runtime: carousel/chat result → orb reverse morph. */
-    __folioReturnOrbFromCarousel?: (opts?: { chat?: boolean }) => void | Promise<void>
-    unmountCardVideo?: (card: HTMLElement) => void
-    mountCardVideo?: (card: HTMLElement) => void
-    dehydratePileMedia?: (root: Element) => void
-    hydratePileMedia?: (root: Element, options?: { frontOnly?: boolean }) => void
-    __folioSetMode?: (mode: 'piles' | 'orb' | 'about' | 'orbit' | 'carousel') => void
-    __folioRevealOrbMark?: () => void
-    __folioHandoffOrbMark?: (onCovered?: () => void | Promise<void>) => Promise<void>
-    __folioPlayOrbEntrance?: (durationMs?: number) => void
-    __folioSettleOrbIntro?: () => void
-    __folioIntroLottie?: {
-      play: () => void
-      pause: () => void
-      destroy: () => void
-      setDirection: (direction: 1 | -1) => void
-      goToAndStop: (value: number, isFrame?: boolean) => void
-      addEventListener: (event: string, handler: () => void) => void
-      removeEventListener: (event: string, handler: () => void) => void
-      loop: boolean
-      currentFrame: number
-      totalFrames: number
-    }
-    __folioSetChatPoses?: (
-      targets: Map<string, Pose>,
-      options?: { snap?: boolean; lerp?: boolean },
-    ) => void
-    __folioPoseSnapshot?: (ids?: string[]) => Map<string, Pose>
-    __folioLockStageOffset?: () => void
-    __folioUnlockStageOffset?: () => void
-    __folioSetLocalPoses?: (
-      targets: Map<string, Pose>,
-      options?: { snap?: boolean; lerp?: boolean; mix?: number },
-    ) => void
-    __folioLocalSnapshot?: (ids?: string[]) => Map<string, Pose>
-  }
-}
 
 function dehydrateCard(card: HTMLElement) {
   window.unmountCardVideo?.(card)
@@ -125,8 +77,7 @@ let lifecycle: StageLifecycleState = { mode: 'piles', transitionToken: 0, active
 let orbitFrame = 0
 let orbitSpin = 0
 let orbitStartedAt = 0
-let pileCarouselClose: HTMLElement | null = null
-let pileCarouselCloseGlass: (() => void) | null = null
+let folioBack: HTMLElement | null = null
 
 let orbitTighten = 0
 let orbitTightenTarget = 0
@@ -217,12 +168,9 @@ export const ORBIT_HOLD_MS = 2000
 /** Shorter hold for pile browse — chat keeps ORBIT_HOLD_MS. */
 export const PILE_ORBIT_HOLD_MS = 450
 export const ORBIT_TRAVEL_MS = 1100
-/** Orb→carousel: ease ring from selected-card anchor to canonical center. */
-const CAROUSEL_RECENTER_MS = 420
-/** Orb path only — 2× the shared pile morph timings. */
+/** Carousel→orb reverse morph (forward orb/pile→carousel shares ORBIT_INTRO_MS). */
 export const ORB_CAROUSEL_INTRO_MS = ORBIT_INTRO_MS * 2
-const ORB_CAROUSEL_RECENTER_MS = CAROUSEL_RECENTER_MS * 2
-/** Presenter mix for orb↔carousel lerp (default 0.18 ≈ half speed). */
+/** Presenter mix for carousel→orb (forward uses presenter default 0.18). */
 export const ORB_CAROUSEL_MIX = 0.09
 
 const ORBIT_REORBIT_CULL_MS = 160
@@ -436,6 +384,12 @@ export function enterChatSessionMobile() {
   markChatSession()
 }
 
+/** Drop mobile shell chrome when composer blurs before a real chat session starts. */
+export function leaveChatSessionMobile() {
+  if (chatSessionActive) return
+  page()?.classList.remove('is-chat-session')
+}
+
 export function enterChatSession(grid: HTMLElement) {
   markChatSession()
   if (chatSessionActive) return
@@ -561,25 +515,23 @@ function cancelCarouselProgress() {
   carouselProgress = null
 }
 
-export function removePileCarouselClose() {
-  pileCarouselCloseGlass?.()
-  pileCarouselCloseGlass = null
-  pileCarouselClose?.remove()
-  pileCarouselClose = null
+export function removeFolioBack() {
+  folioBack?.remove()
+  folioBack = null
 }
 
 function detailBackActive() {
   const mode = document.body.dataset.folioMode
   return (
     (mode === 'about' || mode === 'piles') &&
-    pileCarouselClose?.dataset.folioBack === 'detail'
+    folioBack?.dataset.folioBack === 'detail'
   )
 }
 
 /** Chat/carousel teardown must not steal the about/piles Back control. */
 function removeChatOrCarouselBack() {
   if (detailBackActive()) return
-  removePileCarouselClose()
+  removeFolioBack()
 }
 
 function disposeCarousel() {
@@ -1587,7 +1539,7 @@ export function revealSessionCards(
     }
     if (hide.size) window.__folioSetChatPoses?.(hide, { snap: true, lerp: false })
     options?.onCull?.()
-    mountPileCarouselClose('chat')
+    mountFolioBack('chat')
     window.__folioUnlockStageOffset?.()
     return
   }
@@ -1708,7 +1660,7 @@ export function revealSessionCards(
     }
     placeOnRingBatch(finalEntries)
     mountCarousel(grid, kept)
-    mountPileCarouselClose('chat')
+    mountFolioBack('chat')
     window.__folioUnlockStageOffset?.()
   })()
 }
@@ -1732,7 +1684,7 @@ function ensureCarouselHost(): HTMLElement {
 
 /** Top-left chevron: carousel/chat exit, or detail (about/piles) → orb. */
 export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pile') {
-  removePileCarouselClose()
+  removeFolioBack()
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'folio-carousel-back'
@@ -1762,12 +1714,7 @@ export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pil
   })
   // Body — avoid folio-page stacking / box-sizing fights burying the control.
   document.body.append(btn)
-  pileCarouselClose = btn
-  pileCarouselCloseGlass = null
-}
-
-function mountPileCarouselClose(source: 'pile' | 'orb' | 'chat' = 'pile') {
-  mountFolioBack(source)
+  folioBack = btn
 }
 
 /** Direct pile/orb → carousel lerp (no orbit bridge). */
@@ -1807,7 +1754,6 @@ export function openPileCarousel(
             .filter((entry): entry is readonly [string, { x: number; y: number }] => Boolean(entry)),
         )
       : null
-  const focusScreen = focusId ? screenCenters?.get(focusId) : null
 
   const run = () => {
     if (token !== motionToken) return
@@ -1883,40 +1829,17 @@ export function openPileCarousel(
 
     const metrics = carouselMetrics(cards.length)
     const startOffset = startIndex * metrics.step
-    // Focus card sits at (cx, cy - radius) on the ring — pin that to the selection.
-    const useAnchor = Boolean(source === 'orb' && focusScreen)
-    const finalRing: RingPose = {
+    const ring: RingPose = {
       cx: metrics.cx - sr.left,
       cy: metrics.cy - sr.top,
       radius: metrics.radius,
       size: metrics.size,
     }
-    const anchoredRing: RingPose = useAnchor && focusScreen
-      ? {
-          cx: focusScreen.x - sr.left,
-          cy: focusScreen.y - sr.top + metrics.radius,
-          radius: metrics.radius,
-          size: metrics.size,
-        }
-      : finalRing
 
     for (const card of cards) applyCardSurface(card, 'carousel')
-    const toAnchored = carouselPoses(
-      ids,
-      startOffset,
-      anchoredRing,
-      metrics.step,
-      cards.length > 1,
-    )
+    const toPoses = carouselPoses(ids, startOffset, ring, metrics.step, cards.length > 1)
     if (focusId) {
-      const hero = toAnchored.get(focusId)
-      if (hero) hero.z = 60
-    }
-    const toFinal = useAnchor
-      ? carouselPoses(ids, startOffset, finalRing, metrics.step, cards.length > 1)
-      : toAnchored
-    if (focusId && toFinal !== toAnchored) {
-      const hero = toFinal.get(focusId)
+      const hero = toPoses.get(focusId)
       if (hero) hero.z = 60
     }
 
@@ -1929,11 +1852,11 @@ export function openPileCarousel(
     }
 
     if (fromPoses.size) window.__folioSetLocalPoses?.(fromPoses, { snap: true, lerp: false })
-    else window.__folioSetLocalPoses?.(toAnchored, { snap: true, lerp: false })
+    else window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
 
     const finish = () => {
       if (token !== motionToken) return
-      window.__folioSetLocalPoses?.(toFinal, { snap: true, lerp: false })
+      window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
       // Seed carousel state with viewport metrics; first paint converts via live stage offset.
       mountCarousel(host, cards, startIndex)
       if (carousel) {
@@ -1944,34 +1867,19 @@ export function openPileCarousel(
         carousel.step = metrics.step
         paintCarousel(startOffset, startIndex)
       }
-      mountPileCarouselClose(source)
+      mountFolioBack(source)
     }
 
     if (motion() || !fromPoses.size) {
-      window.__folioSetLocalPoses?.(toFinal, { snap: true, lerp: false })
+      window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
       finish()
       return
     }
 
-    const introMs = source === 'orb' ? ORB_CAROUSEL_INTRO_MS : ORBIT_INTRO_MS
-    const recenterMs = source === 'orb' ? ORB_CAROUSEL_RECENTER_MS : CAROUSEL_RECENTER_MS
-    const lerpOpts =
-      source === 'orb'
-        ? { snap: false as const, lerp: true as const, mix: ORB_CAROUSEL_MIX }
-        : { snap: false as const, lerp: true as const }
-
     requestAnimationFrame(() => {
       if (token !== motionToken) return
-      window.__folioSetLocalPoses?.(toAnchored, lerpOpts)
-      window.setTimeout(() => {
-        if (token !== motionToken) return
-        if (!useAnchor || toFinal === toAnchored) {
-          finish()
-          return
-        }
-        window.__folioSetLocalPoses?.(toFinal, lerpOpts)
-        window.setTimeout(finish, recenterMs)
-      }, introMs)
+      window.__folioSetLocalPoses?.(toPoses, { snap: false, lerp: true })
+      window.setTimeout(finish, ORBIT_INTRO_MS)
     })
   }
 
@@ -1986,7 +1894,7 @@ export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   ++motionToken
   const ids = cardIds(sessionCards.length ? sessionCards : carousel?.cards ?? [])
   const fromPoses = window.__folioLocalSnapshot?.(ids) ?? new Map()
-  removePileCarouselClose()
+  removeFolioBack()
   disposeCarousel()
   stopOrbit()
   document
@@ -2013,7 +1921,7 @@ export function finalizeOrbCarouselReturn(opts?: { chat?: boolean }) {
 /** Direct carousel → piles handoff (surface restore; runtime lerps poses). */
 export function closePileCarousel(): Promise<void> {
   const token = ++motionToken
-  removePileCarouselClose()
+  removeFolioBack()
   disposeCarousel()
   stopOrbit()
 

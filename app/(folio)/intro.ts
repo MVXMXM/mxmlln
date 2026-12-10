@@ -1,15 +1,4 @@
-type IntroLottie = {
-  play: () => void
-  pause: () => void
-  destroy: () => void
-  setDirection: (direction: 1 | -1) => void
-  goToAndStop: (value: number, isFrame?: boolean) => void
-  addEventListener: (event: string, handler: () => void) => void
-  removeEventListener: (event: string, handler: () => void) => void
-  loop: boolean
-  currentFrame: number
-  totalFrames: number
-}
+import type { FolioIntroLottie } from './orchestrator/bridge'
 
 function orbIntroActive() {
   return document.documentElement.classList.contains('folio-orb-active')
@@ -43,7 +32,7 @@ function settleContentForOrb() {
 const INTRO_SIG_FRAME = 50
 const INTRO_FACE_STOP = ((60 + 0.05) * 30) / 62 - 29
 
-function waitForIntroFace(anim: IntroLottie) {
+function waitForIntroFace(anim: FolioIntroLottie) {
   return new Promise<void>((resolve) => {
     let settled = false
     let sawSig = anim.currentFrame >= INTRO_SIG_FRAME

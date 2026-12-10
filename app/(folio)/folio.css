@@ -716,7 +716,6 @@ body > .IntroLoader svg {
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
   isolation: isolate;
-  will-change: transform;
 }
 
 .folio-carousel-back:hover {

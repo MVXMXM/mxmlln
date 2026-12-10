@@ -89,12 +89,14 @@ export function Dock({
   onActiveItemChange,
   onSend,
   onComposerFocus,
+  onComposerBlur,
 }: {
   contained?: boolean;
   activeItem?: DockItem;
   onActiveItemChange?: (item: DockItem) => void;
   onSend?: (value: string) => void;
   onComposerFocus?: () => void;
+  onComposerBlur?: () => void;
 }) {
   const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('orb');
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -284,7 +286,10 @@ export function Dock({
                   setComposerFocused(true);
                   onComposerFocus?.();
                 }}
-                onBlur={() => setComposerFocused(false)}
+                onBlur={() => {
+                  setComposerFocused(false);
+                  onComposerBlur?.();
+                }}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;

@@ -20,6 +20,7 @@ import {
   mountCardVideo,
   unmountCardVideo,
 } from './actors'
+import { clearFolioBridge, installFolioBridge } from './bridge'
 import {
   closePileCarousel,
   finalizeOrbCarouselReturn,
@@ -28,10 +29,12 @@ import {
   ORB_CAROUSEL_INTRO_MS,
   ORB_CAROUSEL_MIX,
   releaseCarouselForOrbReturn,
-  removePileCarouselClose,
+  removeFolioBack,
 } from './formations'
+import { focusGradeFront, resetGradeFront } from './grade-front'
 import { cardAspect, primeCardAspects } from './aspect'
-import { ABOUT_CARD_IDS, aboutPoses } from './layouts/about'
+import { ABOUT_CARD_IDS, aboutPoses, whenAboutSlotsReady } from './layouts/about'
+import { createOrbVeil } from './veil'
 import {
   buildOrbSlots,
   clampOrbPitch,
@@ -90,24 +93,6 @@ const ORB_DETAIL_MIX = 0.14
 const ORB_DETAIL_LERP_MS = 700
 const ORB_DETAIL_ATMOS_MS = 320
 const ORB_DETAIL_HOST_MS = 280
-
-const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
-  position: 'fixed',
-  zIndex: '2',
-  top: '50%',
-  left: '50%',
-  transform: 'translate(-50%, -50%)',
-  width: '100vw',
-  height: '100lvh',
-  backgroundColor: 'rgba(255, 255, 255, 0.75)',
-  overflow: 'hidden',
-  filter: 'blur(150px)',
-  borderRadius: '0px',
-  // Full-viewport wash at rest; focusGradeFront tightens into a spotlight on hover.
-  opacity: '1',
-  pointerEvents: 'none',
-  transition: 'all 0.5s ease',
-}
 
 const LABEL_VALUE_REST: Partial<CSSStyleDeclaration> = {
   opacity: '1',
@@ -170,46 +155,6 @@ function openCard(card: FolioCard, el: HTMLElement) {
   }
   const imageSrc = mediaUrl(el.dataset.src)
   if (imageSrc) openLightbox({ kind: 'image', src: imageSrc, sourceEl: el })
-}
-
-function resetGradeFront() {
-  const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
-  if (!gradeFront) return
-  Object.assign(gradeFront.style, GRADE_FRONT_REST)
-}
-
-/** Orb keeps the full bloom; piles use a tighter focus around the thumb. */
-const GRADE_FOCUS_SIZE = 600
-const GRADE_FOCUS_PILE_SIZE = 140
-const GRADE_FOCUS_BLUR = 50
-const GRADE_FOCUS_RADIUS = 400
-
-function focusGradeFront(hit: HTMLElement, opts: { followOnly?: boolean } = {}) {
-  const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
-  if (!gradeFront) return
-  const rect = hit.getBoundingClientRect()
-  const cx = `${rect.left + rect.width / 2}px`
-  const cy = `${rect.top + rect.height / 2}px`
-  if (opts.followOnly) {
-    gradeFront.style.top = cy
-    gradeFront.style.left = cx
-    return
-  }
-  const pileHit = hit.classList.contains('folio-pile-hit')
-  const size = pileHit ? GRADE_FOCUS_PILE_SIZE : GRADE_FOCUS_SIZE
-  const t = size / GRADE_FOCUS_SIZE
-  const blur = GRADE_FOCUS_BLUR * t
-  const radius = GRADE_FOCUS_RADIUS * t
-  gradeFront.style.width = `${size}px`
-  gradeFront.style.height = `${size}px`
-  gradeFront.style.top = cy
-  gradeFront.style.left = cx
-  gradeFront.style.filter = `blur(${blur}px)`
-  gradeFront.style.borderRadius = `${radius}px`
-  gradeFront.style.opacity = '1'
-  gradeFront.style.transform = 'translate(-50%, -50%)'
-  gradeFront.style.transition =
-    'width 0.45s ease, height 0.45s ease, filter 0.45s ease, border-radius 0.45s ease, top 0.25s linear, left 0.25s linear'
 }
 
 function applyHoverChrome(
@@ -357,9 +302,7 @@ export function Orchestrator() {
       pointerEvents: 'none',
       display: 'none',
     })
-    const orbVeil = document.createElement('div')
-    orbVeil.className = 'folio-orb-veil'
-    orbVeil.setAttribute('aria-hidden', 'true')
+    const orbVeil = createOrbVeil()
     stage.append(orbWorld)
 
     const content = document.createElement('div')
@@ -588,10 +531,7 @@ export function Orchestrator() {
       orbWorld.style.display = 'none'
       orbWorld.style.pointerEvents = 'none'
       orbWorld.style.transform = ''
-      orbVeil.classList.remove('is-on')
-      orbVeil.style.transition = ''
-      orbVeil.style.opacity = ''
-      orbVeil.style.display = ''
+      orbVeil.clear()
       stage.style.perspective = ''
       stage.style.perspectiveOrigin = ''
       orbMark.classList.remove('is-in')
@@ -884,9 +824,7 @@ export function Orchestrator() {
       orbHeadline.style.visibility = 'visible'
       orbHeadline.style.transform = 'none'
       // Flat veil covers the stage; cards park at scale 0 for the grow-in.
-      orbVeil.style.transition = 'none'
-      orbVeil.classList.add('is-on')
-      orbVeil.style.opacity = ''
+      orbVeil.arm()
       paintOrb(true)
     }
 
@@ -922,23 +860,11 @@ export function Orchestrator() {
       setOrbIntroLock(true)
       orbEntrancePlaying = true
 
-      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
-      // Bridge the intro frost with the veil so parking gradeFront under the stage
-      // never flashes a raw gradient gap: veil mimics the bloom → bloom slips under
-      // → veil fades, leaving the resting wash behind the cards.
-      orbVeil.style.transition = 'none'
-      orbVeil.style.background = 'rgba(255, 255, 255, 0.75)'
-      orbVeil.style.filter = 'blur(150px)'
-      orbVeil.style.animation = 'none'
-      orbVeil.classList.add('is-on')
-      orbVeil.style.opacity = '1'
-      orbVeil.getBoundingClientRect()
-
-      if (gradeFront) {
-        gradeFront.style.transition = 'none'
-        Object.assign(gradeFront.style, GRADE_FRONT_REST)
-        gradeFront.style.transition = 'none'
-      }
+      // Bridge intro frost with the veil: frost twin covers → bloom parks under
+      // the stage → veil fades onto the resting wash (no raw-gradient gap).
+      orbVeil.arm({ frost: true })
+      orbVeil.el.getBoundingClientRect()
+      resetGradeFront()
 
       syncOrbWorld()
       // externalFilter: grow lerp must not overwrite orbCueFilter each frame
@@ -953,23 +879,13 @@ export function Orchestrator() {
       paintOrbView(false)
 
       requestAnimationFrame(() => {
-        orbVeil.style.transition = `opacity ${durationMs}ms ease`
-        orbVeil.classList.remove('is-on')
-        orbVeil.style.opacity = '0'
+        orbVeil.fadeOut(durationMs)
       })
 
       orbEntranceTimer = window.setTimeout(() => {
         orbEntranceTimer = 0
-        orbVeil.style.transition = ''
-        orbVeil.style.opacity = ''
-        orbVeil.style.display = ''
-        orbVeil.style.background = ''
-        orbVeil.style.filter = ''
-        orbVeil.style.animation = ''
-        if (gradeFront) {
-          Object.assign(gradeFront.style, GRADE_FRONT_REST)
-          gradeFront.style.transition = ''
-        }
+        orbVeil.clear()
+        resetGradeFront()
         // folio-in drops the CSS z:660 boost — apply only after REST is parked under.
         document.body.classList.add('folio-in')
         const loader = document.querySelector<HTMLElement>('.IntroLoader')
@@ -986,10 +902,7 @@ export function Orchestrator() {
         orbEntranceTimer = 0
       }
       orbEntrancePlaying = false
-      orbVeil.classList.remove('is-on')
-      orbVeil.style.transition = ''
-      orbVeil.style.opacity = ''
-      orbVeil.style.display = ''
+      orbVeil.clear()
       orbMark.classList.add('is-in')
       orbLogoAnim.goToAndStop(0, true)
       stage.style.visibility = ''
@@ -1373,7 +1286,7 @@ export function Orchestrator() {
       orbHeadline.setAttribute('aria-hidden', next === 'orb' ? 'false' : 'true')
       stage.style.pointerEvents = next === 'orb' ? 'auto' : 'none'
       if (next === 'piles' || next === 'about') mountFolioBack('detail')
-      else if (next === 'orb') removePileCarouselClose()
+      else if (next === 'orb') removeFolioBack()
     }
 
     /**
@@ -1456,10 +1369,7 @@ export function Orchestrator() {
         window.clearTimeout(orbEntranceTimer)
         orbEntranceTimer = 0
       }
-      orbVeil.classList.remove('is-on')
-      orbVeil.style.transition = ''
-      orbVeil.style.opacity = ''
-      orbVeil.style.display = ''
+      orbVeil.clear()
       orbIntroLocked = false
       orbEntrancePlaying = false
       if (orbLogoStop) {
@@ -1499,8 +1409,6 @@ export function Orchestrator() {
       clearPileHoverIntent()
       state.hoverPile = null
       applyHoverChrome(null, hitEls, pileEls)
-      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
-      if (gradeFront) gradeFront.style.transition = 'none'
       resetGradeFront()
       window.scrollTo(0, 0)
       for (const actor of actors.values()) {
@@ -1524,24 +1432,12 @@ export function Orchestrator() {
     }
 
     function paintAboutEntrance(fromAbout: boolean) {
-      const tryPaint = (snap: boolean, attempt = 0) => {
-        if (mode !== 'about') return
-        paintAbout(snap)
-        const measured = aboutPoses(stage).size
-        // Slots can miss the first frame after display:none → block; retry briefly.
-        if (measured < aboutIdSet.size && attempt < 8) {
-          requestAnimationFrame(() => tryPaint(false, attempt + 1))
-        }
-      }
-      requestAnimationFrame(() => {
-        if (mode !== 'about') return
-        tryPaint(fromAbout)
+      void whenAboutSlotsReady(stage, aboutIdSet.size).then((measured) => {
+        if (mode !== 'about' || !measured.size) return
+        paintAbout(fromAbout)
         void primeCardAspects(orbCards).then(() => {
           if (mode === 'about') repaintForAspects()
         })
-        if (!fromAbout) {
-          requestAnimationFrame(() => tryPaint(false))
-        }
       })
     }
 
@@ -1741,10 +1637,7 @@ export function Orchestrator() {
         actor.el.style.pointerEvents = 'none'
       }
       hydrateCardPosters([...actors.values()].map((actor) => actor.el))
-      orbVeil.classList.remove('is-on')
-      orbVeil.style.transition = ''
-      orbVeil.style.opacity = ''
-      orbVeil.style.display = ''
+      orbVeil.clear()
       orbMark.classList.remove('is-in')
       orbLogoAnim.goToAndStop(0, true)
       setOrbIntroLock(false)
@@ -1816,10 +1709,7 @@ export function Orchestrator() {
         // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
         if (!awaitingIntro) resetGradeFront()
         // Cover before folio-orb-active reveals the stage (avoids a one-frame flash).
-        if (awaitingIntro) {
-          orbVeil.style.transition = 'none'
-          orbVeil.classList.add('is-on')
-        }
+        if (awaitingIntro) orbVeil.arm()
         refreshOrbSlots()
         attachStageOrb()
         if (from !== 'orb') {
@@ -1835,10 +1725,7 @@ export function Orchestrator() {
         if (awaitingIntro) {
           parkOrbIntro()
         } else {
-          orbVeil.classList.remove('is-on')
-          orbVeil.style.transition = ''
-          orbVeil.style.opacity = ''
-          orbVeil.style.display = ''
+          orbVeil.clear()
           orbMark.classList.add('is-in')
           orbLogoAnim.goToAndStop(0, true)
           setOrbIntroLock(false)
@@ -2012,7 +1899,8 @@ export function Orchestrator() {
         await preludeOrbCarousel(card.id)
         if (mode !== 'orb') return
         orbCameraBeforeCarousel = { ...orbCamera }
-        const group = orbCards
+        // Same keep-set as pile→carousel: discipline neighbors only; others fade out.
+        const group = cardsInPile(orbCards, card.pile)
           .map((item) => actors.get(item.id)?.el)
           .filter((el): el is HTMLElement => Boolean(el))
         if (!group.length) return
@@ -2056,10 +1944,7 @@ export function Orchestrator() {
           actor.el.style.pointerEvents = 'none'
         }
         hydrateCardPosters([...actors.values()].map((actor) => actor.el))
-        orbVeil.classList.remove('is-on')
-        orbVeil.style.transition = ''
-        orbVeil.style.opacity = ''
-        orbVeil.style.display = ''
+        orbVeil.clear()
         orbMark.classList.remove('is-in')
         orbLogoAnim.goToAndStop(0, true)
         orbIntroLocked = false
@@ -2334,54 +2219,54 @@ export function Orchestrator() {
     // Raise it immediately — cards exist in the DOM while aspects probe, before intro.
     content.append(title, chrome)
     workPane.append(content, aboutHost, stage)
-    root.append(workPane, orbVeil, orbHeadline)
-    orbVeil.style.display = 'block'
-    orbVeil.style.transition = 'none'
-    orbVeil.classList.add('is-on')
+    root.append(workPane, orbVeil.el, orbHeadline)
+    orbVeil.el.style.display = 'block'
+    orbVeil.arm()
 
-    window.__folioSetMode = setMode
-    window.__folioRevealOrbMark = revealOrbMark
-    window.__folioHandoffOrbMark = handoffOrbMark
-    window.__folioPlayOrbEntrance = playOrbEntrance
-    window.__folioSettleOrbIntro = settleOrbIntro
-    // Formations speak viewport space; presenter stores stage-local.
-    // Lock offset for a transition token so scroll/layout mid-lerp cannot jump cards.
-    window.__folioLockStageOffset = () => {
-      lockedStageOffset = stageOffset()
-    }
-    window.__folioUnlockStageOffset = () => {
-      lockedStageOffset = null
-    }
-    window.__folioSetChatPoses = (targets, options) => {
-      const { left, top } = stageOffset()
-      const local = new Map<string, Pose>()
-      for (const [id, pose] of targets) {
-        local.set(id, { ...pose, x: pose.x - left, y: pose.y - top })
-      }
-      presenter.setTargets(local, {
-        snap: options?.snap ?? true,
-        lerp: options?.lerp ?? false,
-      })
-    }
-    window.__folioSetLocalPoses = (targets, options) => {
-      presenter.setTargets(targets, {
-        snap: options?.snap ?? true,
-        lerp: options?.lerp ?? false,
-        mix: options?.mix,
-      })
-    }
-    window.__folioLocalSnapshot = (ids) => presenter.poseSnapshot(ids)
-    window.__folioPoseSnapshot = (ids) => {
-      const { left, top } = stageOffset()
-      const snapshot = presenter.poseSnapshot(ids)
-      const viewport = new Map<string, Pose>()
-      for (const [id, pose] of snapshot) {
-        viewport.set(id, { ...pose, x: pose.x + left, y: pose.y + top })
-      }
-      return viewport
-    }
+    installFolioBridge({
+      __folioSetMode: setMode,
+      __folioRevealOrbMark: revealOrbMark,
+      __folioHandoffOrbMark: handoffOrbMark,
+      __folioPlayOrbEntrance: playOrbEntrance,
+      __folioSettleOrbIntro: settleOrbIntro,
+      __folioLockStageOffset: () => {
+        lockedStageOffset = stageOffset()
+      },
+      __folioUnlockStageOffset: () => {
+        lockedStageOffset = null
+      },
+      __folioSetChatPoses: (targets, options) => {
+        const { left, top } = stageOffset()
+        const local = new Map<string, Pose>()
+        for (const [id, pose] of targets) {
+          local.set(id, { ...pose, x: pose.x - left, y: pose.y - top })
+        }
+        presenter.setTargets(local, {
+          snap: options?.snap ?? true,
+          lerp: options?.lerp ?? false,
+        })
+      },
+      __folioSetLocalPoses: (targets, options) => {
+        presenter.setTargets(targets, {
+          snap: options?.snap ?? true,
+          lerp: options?.lerp ?? false,
+          mix: options?.mix,
+        })
+      },
+      __folioLocalSnapshot: (ids) => presenter.poseSnapshot(ids),
+      __folioPoseSnapshot: (ids) => {
+        const { left, top } = stageOffset()
+        const snapshot = presenter.poseSnapshot(ids)
+        const viewport = new Map<string, Pose>()
+        for (const [id, pose] of snapshot) {
+          viewport.set(id, { ...pose, x: pose.x + left, y: pose.y + top })
+        }
+        return viewport
+      },
+      __folioReturnOrbFromCarousel: returnOrbFromCarousel,
+      __folioReady: true,
+    })
     window.collapseExpandedPile = closePileView
-    window.__folioReturnOrbFromCarousel = returnOrbFromCarousel
     window.mountCardVideo = mountCardVideo
     window.unmountCardVideo = unmountCardVideo
     window.hydratePileMedia = (rootEl) => hydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card'))
@@ -2392,7 +2277,6 @@ export function Orchestrator() {
     // ratios in the background (veil covers most of the first paint).
     let cancelled = false
     setMode('orb')
-    window.__folioReady = true
     void primeCardAspects(orbCards).then(() => {
       if (cancelled) return
       repaintForAspects()
@@ -2420,20 +2304,12 @@ export function Orchestrator() {
       window.removeEventListener('pointercancel', onOrbPointerUp)
       document.documentElement.classList.remove('folio-orb-active')
       root.replaceChildren()
+      clearFolioBridge()
       delete window.collapseExpandedPile
-      delete window.__folioReturnOrbFromCarousel
-      delete window.__folioSetMode
-      delete window.__folioRevealOrbMark
-      delete window.__folioHandoffOrbMark
-      delete window.__folioPlayOrbEntrance
-      delete window.__folioSettleOrbIntro
-      delete window.__folioIntroLottie
-      delete window.__folioSetChatPoses
-      delete window.__folioPoseSnapshot
-      delete window.__folioLockStageOffset
-      delete window.__folioUnlockStageOffset
-      delete window.__folioSetLocalPoses
-      delete window.__folioLocalSnapshot
+      delete window.mountCardVideo
+      delete window.unmountCardVideo
+      delete window.hydratePileMedia
+      delete window.dehydratePileMedia
     }
   }, [])
 

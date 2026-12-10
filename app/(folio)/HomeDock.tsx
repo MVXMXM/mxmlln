@@ -8,11 +8,13 @@ import {
   folioKeyboardLatched,
   folioViewport,
 } from './folio-viewport'
+import './orchestrator/bridge'
 import {
   armOrbitHold,
   beginFolioSession,
   cardIdsForAnswer,
   enterChatSessionMobile,
+  leaveChatSessionMobile,
   folioFocusMetrics,
   chatSessionOpen,
   ORBIT_TRAVEL_MS,
@@ -281,13 +283,11 @@ export function HomeDock() {
   const [assistantMessage, setAssistantMessage] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [emptyMiss, setEmptyMiss] = useState(false)
-  const [chatOpen, setChatOpen] = useState(false)
   const [chatMounted, setChatMounted] = useState(false)
   const [logoIn, setLogoIn] = useState(false)
   const [answers, setAnswers] = useState<string[] | null>(null)
   const [dockLaunch, setDockLaunch] = useState(false)
   const revealTimer = useRef(0)
-  const closeTimer = useRef(0)
   const shellTimer = useRef(0)
   const shellVvOff = useRef<(() => void) | null>(null)
   const logoFromRef = useRef<DOMRect | null>(null)
@@ -407,7 +407,6 @@ export function HomeDock() {
   useEffect(() => {
     return () => {
       if (revealTimer.current) window.clearTimeout(revealTimer.current)
-      if (closeTimer.current) window.clearTimeout(closeTimer.current)
       cancelPendingShell()
     }
   }, [])
@@ -419,12 +418,14 @@ export function HomeDock() {
     return () => window.clearTimeout(id)
   }, [])
 
-  function clearTurn() {
+  function resetTurnState() {
     turnId.current += 1
     turn.current = null
     skipBegin.current = false
-    if (revealTimer.current) window.clearTimeout(revealTimer.current)
-    revealTimer.current = 0
+    if (revealTimer.current) {
+      window.clearTimeout(revealTimer.current)
+      revealTimer.current = 0
+    }
     setAnswers(null)
     setUserMessage(null)
     setAssistantMessage(null)
@@ -433,6 +434,10 @@ export function HomeDock() {
     setDockLaunch(false)
     setLogoIn(false)
     setOrbitLoading(false)
+  }
+
+  function clearTurn() {
+    resetTurnState()
     exitChatSession()
   }
 
@@ -445,34 +450,9 @@ export function HomeDock() {
     shellVvOff.current = null
   }
 
-  function dismissChatFromStage() {
+  function armMobileChatShell() {
     cancelPendingShell()
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current)
-      closeTimer.current = 0
-    }
-    setChatOpen(false)
-    setChatMounted(false)
-    clearTurn()
-  }
-
-  const dismissChatRef = useRef(dismissChatFromStage)
-  dismissChatRef.current = dismissChatFromStage
-  useEffect(() => {
-    window.__folioDismissChat = () => dismissChatRef.current()
-    return () => {
-      delete window.__folioDismissChat
-    }
-  }, [])
-
-  function openChat() {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current)
-      closeTimer.current = 0
-    }
-    setChatOpen(true)
-    cancelPendingShell()
-    // Composer only — orb stays put until submit mounts the chat shell.
+    // Composer focus only — orb stays put until submit mounts the chat shell.
     if (!window.matchMedia('(max-width: 768px)').matches) return
     let done = false
     const finish = () => {
@@ -488,58 +468,42 @@ export function HomeDock() {
     shellTimer.current = window.setTimeout(finish, 900)
   }
 
-  function closeChat() {
+  function releaseComposerShell() {
     cancelPendingShell()
-    if (!chatMounted && !chatOpen) return
-    setChatOpen(false)
-    setLogoIn(false)
-    if (closeTimer.current) window.clearTimeout(closeTimer.current)
-    closeTimer.current = window.setTimeout(() => {
-      closeTimer.current = 0
-      clearTurn()
-      setChatMounted(false)
-    }, reducedMotion() ? 0 : LOGO_POP_MS)
+    if (chatMountedRef.current) return
+    leaveChatSessionMobile()
   }
+
+  function dismissChatFromStage() {
+    cancelPendingShell()
+    setChatMounted(false)
+    clearTurn()
+  }
+
+  const dismissChatRef = useRef(dismissChatFromStage)
+  dismissChatRef.current = dismissChatFromStage
+  useEffect(() => {
+    window.__folioDismissChat = () => dismissChatRef.current()
+    return () => {
+      delete window.__folioDismissChat
+    }
+  }, [])
 
   function selectItem(item: DockItem) {
     setDockItem(item)
     if (item === 'chat') {
-      openChat()
+      armMobileChatShell()
       return
     }
-    // Mode chips require composer focus (chatOpen). closeChat()'s delayed clearTurn
-    // called exitChatSession → removed the detail Back and forced orb ~720ms later.
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current)
-      closeTimer.current = 0
-    }
+    // Keep stage ownership — don't restore orb when leaving chat for about/work.
     cancelPendingShell()
-    setChatOpen(false)
     setChatMounted(false)
-    setLogoIn(false)
-    setDockLaunch(false)
-    setAnswers(null)
-    setUserMessage(null)
-    setAssistantMessage(null)
-    setFailure(null)
-    setEmptyMiss(false)
-    setOrbitLoading(false)
-    turnId.current += 1
-    turn.current = null
-    skipBegin.current = false
-    if (revealTimer.current) {
-      window.clearTimeout(revealTimer.current)
-      revealTimer.current = 0
-    }
-    // Drop chat session without restoring orb — mode switch below owns the stage.
+    resetTurnState()
     if (chatSessionOpen()) exitChatSession({ restoreStage: false })
+    else leaveChatSessionMobile()
     if (item === 'orb') window.__folioSetMode?.('orb')
     else if (item === 'work') window.__folioSetMode?.('piles')
     else if (item === 'about') window.__folioSetMode?.('about')
-  }
-
-  function onComposerFocus() {
-    openChat()
   }
 
   async function send(value: string) {
@@ -586,7 +550,6 @@ export function HomeDock() {
 
       skipBegin.current = true
       if (!chatMountedRef.current) {
-        setChatOpen(true)
         setChatMounted(true)
         setLogoIn(true)
       }
@@ -718,7 +681,8 @@ export function HomeDock() {
           activeItem={dockItem}
           onActiveItemChange={selectItem}
           onSend={send}
-          onComposerFocus={onComposerFocus}
+          onComposerFocus={armMobileChatShell}
+          onComposerBlur={releaseComposerShell}
         />
       </div>
     </>

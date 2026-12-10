@@ -7,6 +7,7 @@ export {
   cardsFromIds,
   chatSessionOpen,
   enterChatSessionMobile,
+  leaveChatSessionMobile,
   exitChatSession,
   folioFocusMetrics,
   ORBIT_TRAVEL_MS,

@@ -1,26 +1,12 @@
 'use client'
 
 import { useEffect } from 'react'
+import type { FolioIntroLottie } from './orchestrator/bridge'
 import { initIntroAnimation, skipIntroAnimation } from './intro'
 import { installLightboxGlobals } from './lightbox'
 
 declare global {
   interface Window {
-    mountScrollThumb?: () => void
-    disposeScrollThumb?: () => void
-    __folioBootStarted?: boolean
-    __folioIntroLottie?: {
-      play: () => void
-      pause: () => void
-      destroy: () => void
-      setDirection: (direction: 1 | -1) => void
-      goToAndStop: (value: number, isFrame?: boolean) => void
-      addEventListener: (event: string, handler: () => void) => void
-      removeEventListener: (event: string, handler: () => void) => void
-      loop: boolean
-      currentFrame: number
-      totalFrames: number
-    }
     lottie?: {
       loadAnimation: (options: {
         container: Element
@@ -28,7 +14,7 @@ declare global {
         loop: boolean
         autoplay: boolean
         path: string
-      }) => NonNullable<Window['__folioIntroLottie']>
+      }) => FolioIntroLottie
     }
   }
 }
