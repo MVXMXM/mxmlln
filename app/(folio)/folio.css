@@ -437,8 +437,35 @@ body > .IntroLoader svg {
   to { transform: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (max-width: 768px) {
+  .folio-dock:not(.is-in) .dockCluster,
   .folio-dock.is-in .dockCluster {
+    animation: none;
+    transform: none;
+  }
+
+  .folio-dock:not(.is-in) .dockComposerShell {
+    transform: translateY(calc(124px + env(safe-area-inset-bottom, 0px)));
+  }
+
+  .folio-dock.is-in .dockComposerShell {
+    animation: folio-dock-rise 250ms ease-in-out 250ms backwards;
+  }
+
+  .folio-dock.is-in .dockOrbButton {
+    animation: folio-dock-corner-in 250ms ease-out 250ms backwards;
+  }
+}
+
+@keyframes folio-dock-corner-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-dock.is-in .dockCluster,
+  .folio-dock.is-in .dockComposerShell,
+  .folio-dock.is-in .dockOrbButton {
     animation: none;
     transform: none;
   }
@@ -693,7 +720,8 @@ body > .IntroLoader svg {
 
 @media (max-width: 768px) {
   .folio-detail-header {
-    margin-top: 72px;
+    /* Clears the top-corner dock buttons (16px inset + 64px). */
+    margin-top: 96px;
     margin-bottom: 32px;
   }
   .folio-detail-header h1 {
@@ -701,80 +729,7 @@ body > .IntroLoader svg {
   }
 }
 
-/* Carousel / detail exit — same 64px liquid-glass orb as dock info/@.
-   Own compositor layer so WebKit preserve-3d orb cards can't paint over it. */
-.folio-carousel-back {
-  position: fixed;
-  top: calc(28px + env(safe-area-inset-top, 0px));
-  left: calc(28px + env(safe-area-inset-left, 0px));
-  right: auto;
-  /* Below .lightbox (max); still above dock/chrome & WebKit 3D cards. */
-  z-index: 2147483646;
-  box-sizing: border-box;
-  width: 64px;
-  height: 64px;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 999px;
-  color: #1a1a1a;
-  background: transparent;
-  isolation: isolate;
-  overflow: hidden;
-  pointer-events: auto;
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-  backdrop-filter: blur(8px) saturate(1.6);
-  -webkit-backdrop-filter: blur(8px) saturate(1.6);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.32),
-    0 4px 12px oklch(0.25 0.04 260 / 0.12);
-}
-
-.folio-carousel-back-hit {
-  appearance: none;
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-  transition: none;
-}
-
-/* Kill StyleMatters `button:hover { background: #D9F0FB }` — same as .mx-dock buttons. */
-.folio-carousel-back-hit:hover,
-.folio-carousel-back-hit:focus,
-.folio-carousel-back-hit:active {
-  background: transparent;
-  font-size: inherit;
-}
-
-.folio-carousel-back-hit:active {
-  transform: translateY(1px);
-}
-
-.folio-carousel-back-icon {
-  width: 26px;
-  height: 26px;
-  display: block;
-  flex-shrink: 0;
-}
-
-/* Above Back (max−1); StyleMatters 10050 loses to the chevron’s stacking. */
+/* Above the dock & WebKit 3D orb layers; StyleMatters 10050 isn’t enough. */
 body:has(.folio-page) .lightbox {
   z-index: 2147483647;
 }
@@ -902,39 +857,33 @@ body:has(.folio-page) .lightbox {
     0 4px 12px oklch(0.25 0.04 260 / 0.12);
 }
 
-.folio-carousel-pill[data-dock-glass='live'],
-.folio-carousel-back[data-dock-glass='live'] {
+.folio-carousel-pill[data-dock-glass='live'] {
   backdrop-filter: saturate(1.6);
   -webkit-backdrop-filter: saturate(1.6);
 }
 
-.folio-carousel-pill[data-dock-glass='frost'],
-.folio-carousel-back[data-dock-glass='frost'] {
+.folio-carousel-pill[data-dock-glass='frost'] {
   backdrop-filter: blur(12px) saturate(1.6);
   -webkit-backdrop-filter: blur(12px) saturate(1.6);
 }
 
-.folio-carousel-pill[data-dock-native='true'],
-.folio-carousel-back[data-dock-native='true'] {
+.folio-carousel-pill[data-dock-native='true'] {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-.folio-carousel-pill[data-dock-native='true']::before,
-.folio-carousel-back[data-dock-native='true']::before {
+.folio-carousel-pill[data-dock-native='true']::before {
   opacity: 0;
 }
 
-.folio-carousel-pill .dockGlassDefs,
-.folio-carousel-back .dockGlassDefs {
+.folio-carousel-pill .dockGlassDefs {
   position: absolute;
   width: 0;
   height: 0;
   pointer-events: none;
 }
 
-.folio-carousel-pill .dockGlassBackdrop,
-.folio-carousel-back .dockGlassBackdrop {
+.folio-carousel-pill .dockGlassBackdrop {
   display: none;
   position: absolute;
   inset: 0;
@@ -943,13 +892,11 @@ body:has(.folio-page) .lightbox {
   pointer-events: none;
 }
 
-.folio-carousel-pill[data-dock-native='true'] .dockGlassBackdrop,
-.folio-carousel-back[data-dock-native='true'] .dockGlassBackdrop {
+.folio-carousel-pill[data-dock-native='true'] .dockGlassBackdrop {
   display: block;
 }
 
-.folio-carousel-pill .dockGlassTint,
-.folio-carousel-back .dockGlassTint {
+.folio-carousel-pill .dockGlassTint {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -959,13 +906,11 @@ body:has(.folio-page) .lightbox {
   pointer-events: none;
 }
 
-.folio-carousel-pill[data-dock-capture] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs),
-.folio-carousel-back[data-dock-capture] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs) {
+.folio-carousel-pill[data-dock-capture] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs) {
   pointer-events: auto;
 }
 
-.folio-carousel-pill::before,
-.folio-carousel-back::before {
+.folio-carousel-pill::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -980,8 +925,7 @@ body:has(.folio-page) .lightbox {
   background-color: rgba(255, 255, 255, 0.72);
 }
 
-.folio-carousel-pill::after,
-.folio-carousel-back::after {
+.folio-carousel-pill::after {
   position: absolute;
   inset: 0;
   z-index: 2;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import lottie from 'lottie-web';
-import { CircleArrowUp, Info } from 'lucide-react';
+import { ChevronLeft, CircleArrowUp, Info } from 'lucide-react';
 import folioVersion from '@/folio-version.json';
 import { DockGlass } from './DockGlass';
 import './dock.css';
@@ -90,6 +90,7 @@ export function Dock({
   onSend,
   onComposerFocus,
   onComposerBlur,
+  onBack,
 }: {
   contained?: boolean;
   activeItem?: DockItem;
@@ -97,6 +98,8 @@ export function Dock({
   onSend?: (value: string) => void;
   onComposerFocus?: () => void;
   onComposerBlur?: () => void;
+  /** Swaps the Info orb for a Back chevron in the same slot. */
+  onBack?: () => void;
 }) {
   const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('orb');
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -197,6 +200,8 @@ export function Dock({
     };
   }, []);
 
+  const showBack = Boolean(onBack);
+
   function selectMode(item: ModeItem) {
     const next: DockItem = activeItem === item ? 'orb' : item;
     setComposerFocused(false);
@@ -252,19 +257,25 @@ export function Dock({
         <div className="dockTray" data-expanded={panelOpen ? 'true' : undefined}>
           <div
             className="dockOrbButton dockGlassHost"
-            data-orb="info"
-            data-active={panel === 'info' ? 'true' : undefined}
+            data-orb={showBack ? 'back' : 'info'}
+            data-active={!showBack && panel === 'info' ? 'true' : undefined}
           >
             {showComposerGlass ? <DockGlass /> : null}
-            <button
-              type="button"
-              className="dockOrbHit"
-              onClick={() => openPanel('info')}
-              aria-label="Open info menu"
-              aria-expanded={panel === 'info'}
-            >
-              <Info className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
-            </button>
+            {showBack ? (
+              <button type="button" className="dockOrbHit" onClick={onBack} aria-label="Back">
+                <ChevronLeft className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="dockOrbHit"
+                onClick={() => openPanel('info')}
+                aria-label="Open info menu"
+                aria-expanded={panel === 'info'}
+              >
+                <Info className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
+              </button>
+            )}
           </div>
 
           <div className="dockComposerShell dockGlassHost">

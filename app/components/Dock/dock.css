@@ -1069,6 +1069,56 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   pointer-events: none;
 }
 
+/* Narrow: Info/Back & @ pin to the top corners; the composer owns the bottom.
+   Fixed corners resolve against the viewport only while no ancestor is
+   transformed — the folio rise animation moves to the composer for that reason. */
+@media (max-width: 768px) {
+  .mx-dock:not(.mx-dock--contained) .dockTray {
+    width: calc(100dvw - 24px);
+  }
+
+  .mx-dock:not(.mx-dock--contained) .dockComposerShell,
+  .mx-dock:not(.mx-dock--contained)[data-composer-focus='true'] .dockComposerShell {
+    width: calc(100dvw - 24px);
+  }
+
+  .mx-dock:not(.mx-dock--contained) .dockOrbButton,
+  .mx-dock:not(.mx-dock--contained)[data-composer-focus='true'] .dockOrbButton {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    width: 64px;
+    min-width: 64px;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .mx-dock:not(.mx-dock--contained) .dockOrbButton:first-child {
+    left: calc(16px + env(safe-area-inset-left, 0px));
+  }
+
+  .mx-dock:not(.mx-dock--contained) .dockOrbButton:last-child {
+    right: calc(16px + env(safe-area-inset-right, 0px));
+  }
+
+  .mx-dock:not(.mx-dock--contained)[data-panel] .dockTray,
+  .mx-dock:not(.mx-dock--contained)[data-origin][data-panel] .dockTray {
+    transform: none;
+  }
+
+  .mx-dock:not(.mx-dock--contained)[data-panel] .dockDynamicContainer,
+  .mx-dock:not(.mx-dock--contained)[data-closing='true'] .dockDynamicContainer {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    transform-origin: top center;
+  }
+
+  .mx-dock:not(.mx-dock--contained)[data-origin][data-closing='true'] .dockDynamicContainer {
+    transform: translateX(-50%) scale(0.72);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mx-dock .dockComposer,
   .mx-dock .dockComposerCaret,

@@ -15,7 +15,11 @@ import {
   cardIdsForAnswer,
   enterChatSessionMobile,
   leaveChatSessionMobile,
+  folioBackSource,
   folioFocusMetrics,
+  onFolioBackChange,
+  runFolioBack,
+  type FolioBackSource,
   chatSessionOpen,
   ORBIT_TRAVEL_MS,
   orbitRevealWaitMs,
@@ -302,6 +306,13 @@ export function HomeDock() {
     return () => {
       delete window.__folioSyncDock
     }
+  }, [])
+
+  const [backSource, setBackSource] = useState<FolioBackSource | null>(null)
+  useEffect(() => {
+    const sync = () => setBackSource(folioBackSource())
+    sync()
+    return onFolioBackChange(sync)
   }, [])
 
   useLayoutEffect(() => {
@@ -683,6 +694,7 @@ export function HomeDock() {
           onSend={send}
           onComposerFocus={armMobileChatShell}
           onComposerBlur={releaseComposerShell}
+          onBack={backSource ? runFolioBack : undefined}
         />
       </div>
     </>

@@ -77,8 +77,9 @@ let lifecycle: StageLifecycleState = { mode: 'piles', transitionToken: 0, active
 let orbitFrame = 0
 let orbitSpin = 0
 let orbitStartedAt = 0
-let folioBack: HTMLElement | null = null
-let folioBackGlassDispose: (() => void) | null = null
+export type FolioBackSource = 'pile' | 'orb' | 'chat' | 'detail'
+const FOLIO_BACK_EVENT = 'folio:back'
+let folioBack: FolioBackSource | null = null
 
 let orbitTighten = 0
 let orbitTightenTarget = 0
@@ -381,7 +382,11 @@ function markChatSession() {
   page()?.classList.add('is-chat-session')
 }
 
+/** Keyboard-latch shell before submit. Skipped in about/work — is-chat-session
+ *  collapses their headers & chrome, which is only right once a session starts. */
 export function enterChatSessionMobile() {
+  const mode = document.body.dataset.folioMode
+  if (mode === 'about' || mode === 'piles') return
   markChatSession()
 }
 
@@ -516,19 +521,44 @@ function cancelCarouselProgress() {
   carouselProgress = null
 }
 
+function setFolioBack(source: FolioBackSource | null) {
+  if (folioBack === source) return
+  folioBack = source
+  window.dispatchEvent(new Event(FOLIO_BACK_EVENT))
+}
+
+export function folioBackSource() {
+  return folioBack
+}
+
+/** Dock swaps Info for Back while a source is set. */
+export function onFolioBackChange(listener: () => void) {
+  window.addEventListener(FOLIO_BACK_EVENT, listener)
+  return () => window.removeEventListener(FOLIO_BACK_EVENT, listener)
+}
+
+export function runFolioBack() {
+  const source = folioBack
+  if (!source) return
+  if (source === 'chat') {
+    window.__folioDismissChat?.()
+    return
+  }
+  if (source === 'detail') {
+    window.__folioSetMode?.('orb')
+    window.__folioSyncDock?.('orb')
+    return
+  }
+  window.collapseExpandedPile?.()
+}
+
 export function removeFolioBack() {
-  folioBackGlassDispose?.()
-  folioBackGlassDispose = null
-  folioBack?.remove()
-  folioBack = null
+  setFolioBack(null)
 }
 
 function detailBackActive() {
   const mode = document.body.dataset.folioMode
-  return (
-    (mode === 'about' || mode === 'piles') &&
-    folioBack?.dataset.folioBack === 'detail'
-  )
+  return (mode === 'about' || mode === 'piles') && folioBack === 'detail'
 }
 
 /** Chat/carousel teardown must not steal the about/piles Back control. */
@@ -1685,40 +1715,9 @@ function ensureCarouselHost(): HTMLElement {
   return host
 }
 
-/** Top-left chevron: carousel/chat exit, or detail (about/piles) → orb. */
-export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pile') {
-  removeFolioBack()
-  const host = document.createElement('div')
-  host.className = 'folio-carousel-back'
-  host.dataset.folioBack = source
-  // Inline — beat dock/intro stacking; below lightbox; own layer vs 3D orb cards.
-  host.style.zIndex = '2147483646'
-  host.style.transform = 'translateZ(0)'
-  host.style.isolation = 'isolate'
-
-  const btn = document.createElement('button')
-  btn.type = 'button'
-  btn.className = 'folio-carousel-back-hit'
-  btn.setAttribute('aria-label', 'Back')
-  btn.innerHTML =
-    '<svg class="folio-carousel-back-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-  btn.addEventListener('click', () => {
-    if (source === 'chat') {
-      window.__folioDismissChat?.()
-      return
-    }
-    if (source === 'detail') {
-      window.__folioSetMode?.('orb')
-      window.__folioSyncDock?.('orb')
-      return
-    }
-    window.collapseExpandedPile?.()
-  })
-  host.append(btn)
-  // Body — avoid folio-page stacking / box-sizing fights burying the control.
-  document.body.append(host)
-  folioBack = host
-  folioBackGlassDispose = attachLiquidGlass(host)
+/** Carousel/chat exit, or detail (about/piles) → orb. Rendered by the dock. */
+export function mountFolioBack(source: FolioBackSource = 'pile') {
+  setFolioBack(source)
 }
 
 /** Direct pile/orb → carousel lerp (no orbit bridge). */
