@@ -100,8 +100,7 @@ html.folio-orb-active .folio-orb-veil {
   transition: none;
 }
 
-/* Keep the frosted intro bloom above the card veil, below the logo/mark.
-   gradeFront lives under .folio-page, not as a body child. */
+/* Frosted intro bloom above the card veil, below the logo/mark. */
 html.folio-orb-active body:not(.folio-in) .gradeFront {
   z-index: 660;
 }
@@ -368,6 +367,15 @@ html.folio-orb-active .folio-orb-headline {
   }
 }
 
+/* Album shell — absolute slots need a sized relative host (StyleMatters mirror). */
+.folio-about .timelinePhotoAlbum {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 400px;
+}
+
 /* Empty anchors — width like legacy timeline photos; height from media aspect. */
 .about-card-slot {
   position: absolute;
@@ -393,14 +401,23 @@ html.folio-orb-active .folio-orb-headline {
   max-width: 90%;
 }
 
+.IntroLoader,
+.folio-page .IntroLoader {
+  background: transparent;
+}
+
 .folio-page .IntroLoader svg,
-.folio-page .IntroLoader img {
+.folio-page .IntroLoader img,
+body > .IntroLoader svg,
+body > .IntroLoader img {
   width: 100%;
   height: 100%;
   max-width: none;
+  background: transparent;
 }
 
-.folio-page .IntroLoader svg {
+.folio-page .IntroLoader svg,
+body > .IntroLoader svg {
   filter: brightness(0);
 }
 
@@ -667,14 +684,15 @@ html.folio-orb-active .folio-orb-headline {
   }
 }
 
-/* Carousel / detail exit — dock-matched glass orb, top left. */
+/* Carousel / detail exit — dock-matched glass orb, top left.
+   Own compositor layer so WebKit preserve-3d orb cards can't paint over it. */
 .folio-carousel-back {
   appearance: none;
   position: fixed;
   top: calc(28px + env(safe-area-inset-top, 0px));
   left: calc(28px + env(safe-area-inset-left, 0px));
   right: auto;
-  z-index: 2500;
+  z-index: 2147483647;
   box-sizing: border-box;
   width: 56px;
   height: 56px;
@@ -686,7 +704,7 @@ html.folio-orb-active .folio-orb-headline {
   border: 0;
   border-radius: 999px;
   color: #1a1a1a;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(12px) saturate(1.6);
   -webkit-backdrop-filter: blur(12px) saturate(1.6);
   box-shadow:
@@ -695,6 +713,10 @@ html.folio-orb-active .folio-orb-headline {
     0 4px 12px oklch(0.25 0.04 260 / 0.12);
   cursor: pointer;
   pointer-events: auto;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  isolation: isolate;
+  will-change: transform;
 }
 
 .folio-carousel-back:hover {
@@ -702,7 +724,7 @@ html.folio-orb-active .folio-orb-headline {
 }
 
 .folio-carousel-back:active {
-  transform: translateY(1px);
+  transform: translateZ(0) translateY(1px);
 }
 
 .folio-carousel-back-icon {

@@ -455,7 +455,7 @@ export function enterChatSession(grid: HTMLElement) {
 function endChatSessionChrome(grid: HTMLElement) {
   disposeCarousel()
   stopOrbit()
-  removePileCarouselClose()
+  removeChatOrCarouselBack()
   chatSessionActive = false
   sessionCards = []
   orbitCards = []
@@ -466,6 +466,12 @@ function endChatSessionChrome(grid: HTMLElement) {
   page()?.classList.remove('is-chat-session')
   delete document.body.dataset.folioCarouselSource
   const marked = document.body.dataset.folioMode
+  // About/piles own the stage — don't yank back to orb after a dock mode switch.
+  if (marked === 'about' || marked === 'piles') {
+    window.__folioUnlockStageOffset?.()
+    refreshPileMedia()
+    return
+  }
   const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
   for (const card of orchestratorCards()) {
     applyCardSurface(card, restore === 'orb' ? 'orb' : 'pile')
@@ -562,6 +568,20 @@ export function removePileCarouselClose() {
   pileCarouselClose = null
 }
 
+function detailBackActive() {
+  const mode = document.body.dataset.folioMode
+  return (
+    (mode === 'about' || mode === 'piles') &&
+    pileCarouselClose?.dataset.folioBack === 'detail'
+  )
+}
+
+/** Chat/carousel teardown must not steal the about/piles Back control. */
+function removeChatOrCarouselBack() {
+  if (detailBackActive()) return
+  removePileCarouselClose()
+}
+
 function disposeCarousel() {
   cancelCarouselProgress()
   carouselPlaying = false
@@ -574,7 +594,7 @@ function disposeCarousel() {
   carouselChrome = null
   carouselHeadline = null
   carouselStepper = null
-  removePileCarouselClose()
+  removeChatOrCarouselBack()
   if (!carousel) return
   carousel.dispose()
   carousel = null
@@ -1716,10 +1736,15 @@ export function mountFolioBack(source: 'pile' | 'orb' | 'chat' | 'detail' = 'pil
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'folio-carousel-back'
+  btn.dataset.folioBack = source
   btn.setAttribute('aria-label', 'Back')
   btn.innerHTML =
     '<svg class="folio-carousel-back-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-  // Inline — LightningCSS may drop unprefixed backdrop-filter from the sheet.
+  // Inline — beat dock/intro stacking; own layer so 3D orb cards can't cover it.
+  btn.style.zIndex = '2147483647'
+  btn.style.transform = 'translateZ(0)'
+  btn.style.isolation = 'isolate'
+  btn.style.background = 'rgba(255, 255, 255, 0.88)'
   btn.style.backdropFilter = 'blur(12px) saturate(1.6)'
   ;(btn.style as CSSStyleDeclaration & { webkitBackdropFilter: string }).webkitBackdropFilter =
     'blur(12px) saturate(1.6)'
@@ -2012,13 +2037,16 @@ export function closePileCarousel(): Promise<void> {
   return Promise.resolve()
 }
 
-export function exitChatSession() {
+export function exitChatSession(opts?: { restoreStage?: boolean }) {
+  const restoreStage = opts?.restoreStage ?? true
   const active = cardIds(sessionCards.length ? sessionCards : orchestratorCards())
+  const marked = document.body.dataset.folioMode
+  const detailMode = marked === 'about' || marked === 'piles'
+  const keepStage = !restoreStage || detailMode
   const inResult =
-    document.body.dataset.folioMode === 'carousel' ||
-    Boolean(document.querySelector('.folio-masonry.is-result'))
+    marked === 'carousel' || Boolean(document.querySelector('.folio-masonry.is-result'))
   // Same reverse morph as orb carousel Back — avoid snapping to overview.
-  if (inResult && window.__folioReturnOrbFromCarousel) {
+  if (inResult && window.__folioReturnOrbFromCarousel && restoreStage) {
     makeTransition('chatExit', active, 'keep', 'event')
     page()?.classList.remove('is-chat-session')
     void window.__folioReturnOrbFromCarousel({ chat: true })
@@ -2028,28 +2056,30 @@ export function exitChatSession() {
   motionToken += 1
   disposeCarousel()
   stopOrbit()
-  removePileCarouselClose()
+  removeChatOrCarouselBack()
   const wasPile = document.body.dataset.folioCarouselSource === 'pile'
   const grid =
     document.querySelector<HTMLElement>('.folio-masonry:not(.folio-carousel-host)') ??
     document.querySelector<HTMLElement>('.folio-masonry') ??
     document.querySelector<HTMLElement>('.folio-carousel-host')
-  if (chatSessionActive && grid) endChatSessionChrome(grid)
+  if (chatSessionActive && grid && restoreStage) endChatSessionChrome(grid)
   else {
     chatSessionActive = false
     sessionCards = []
     orbitCards = []
     delete document.body.dataset.folioCarouselSource
-    const marked = document.body.dataset.folioMode
-    const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
-    for (const card of orchestratorCards()) {
-      applyCardSurface(card, restore === 'orb' ? 'orb' : 'pile')
-    }
     window.__folioUnlockStageOffset?.()
-    window.__folioSetMode?.(restore)
+    // Dock about/work already owns the stage — don't default "about" → orb.
+    if (!keepStage) {
+      const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
+      for (const card of orchestratorCards()) {
+        applyCardSurface(card, restore === 'orb' ? 'orb' : 'pile')
+      }
+      window.__folioSetMode?.(restore)
+    }
   }
   makeTransition('chatExit', active, 'keep', 'event')
-  makeTransition('piles', active, 'keep', 'event')
+  if (!keepStage) makeTransition('piles', active, 'keep', 'event')
   page()?.classList.remove('is-chat-session')
-  if (wasPile) window.collapseExpandedPile?.()
+  if (wasPile && !keepStage) window.collapseExpandedPile?.()
 }

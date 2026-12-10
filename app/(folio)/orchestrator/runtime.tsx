@@ -103,7 +103,9 @@ const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   overflow: 'hidden',
   filter: 'blur(150px)',
   borderRadius: '0px',
+  // Full-viewport wash at rest; focusGradeFront tightens into a spotlight on hover.
   opacity: '1',
+  pointerEvents: 'none',
   transition: 'all 0.5s ease',
 }
 
@@ -919,15 +921,24 @@ export function Orchestrator() {
       }
       setOrbIntroLock(true)
       orbEntrancePlaying = true
-      // Inline z beats `body:not(.folio-in) .gradeFront { z-index:660 }`.
-      // Clearing to '' left the frost over the orb until folio-in — washed, then snap.
-      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
-      if (gradeFront) gradeFront.style.zIndex = '2'
 
-      orbVeil.style.transition = `opacity ${durationMs}ms ease`
+      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
+      // Bridge the intro frost with the veil so parking gradeFront under the stage
+      // never flashes a raw gradient gap: veil mimics the bloom → bloom slips under
+      // → veil fades, leaving the resting wash behind the cards.
+      orbVeil.style.transition = 'none'
+      orbVeil.style.background = 'rgba(255, 255, 255, 0.75)'
+      orbVeil.style.filter = 'blur(150px)'
+      orbVeil.style.animation = 'none'
+      orbVeil.classList.add('is-on')
+      orbVeil.style.opacity = '1'
       orbVeil.getBoundingClientRect()
-      orbVeil.classList.remove('is-on')
-      orbVeil.style.opacity = '0'
+
+      if (gradeFront) {
+        gradeFront.style.transition = 'none'
+        Object.assign(gradeFront.style, GRADE_FRONT_REST)
+        gradeFront.style.transition = 'none'
+      }
 
       syncOrbWorld()
       // externalFilter: grow lerp must not overwrite orbCueFilter each frame
@@ -941,11 +952,28 @@ export function Orchestrator() {
       })
       paintOrbView(false)
 
+      requestAnimationFrame(() => {
+        orbVeil.style.transition = `opacity ${durationMs}ms ease`
+        orbVeil.classList.remove('is-on')
+        orbVeil.style.opacity = '0'
+      })
+
       orbEntranceTimer = window.setTimeout(() => {
         orbEntranceTimer = 0
         orbVeil.style.transition = ''
         orbVeil.style.opacity = ''
         orbVeil.style.display = ''
+        orbVeil.style.background = ''
+        orbVeil.style.filter = ''
+        orbVeil.style.animation = ''
+        if (gradeFront) {
+          Object.assign(gradeFront.style, GRADE_FRONT_REST)
+          gradeFront.style.transition = ''
+        }
+        // folio-in drops the CSS z:660 boost — apply only after REST is parked under.
+        document.body.classList.add('folio-in')
+        const loader = document.querySelector<HTMLElement>('.IntroLoader')
+        if (loader) loader.style.display = 'none'
         setOrbIntroLock(false)
         orbEntrancePlaying = false
         paintOrb(true)
@@ -968,8 +996,10 @@ export function Orchestrator() {
       stage.style.transform = ''
       orbHeadline.style.visibility = ''
       orbHeadline.style.transform = ''
-      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
-      if (gradeFront) gradeFront.style.zIndex = '2'
+      resetGradeFront()
+      document.body.classList.add('folio-in')
+      const loader = document.querySelector<HTMLElement>('.IntroLoader')
+      if (loader) loader.style.display = 'none'
       setOrbIntroLock(false)
       if (mode === 'orb') paintOrb(true)
     }
@@ -1103,12 +1133,49 @@ export function Orchestrator() {
       document.documentElement.classList.remove('folio-orb-active')
     }
 
+    /** Drop orb leftovers instantly — cssFade left them covering the Back control. */
+    function hideCardsExcept(keep: Set<string>) {
+      const poses = new Map<string, Pose>()
+      for (const [id, actor] of actors) {
+        if (keep.has(id)) continue
+        poses.set(id, {
+          ...actor.current,
+          rotateX: 0,
+          rotateY: 0,
+          translateZ: 0,
+          opacity: 0,
+          blur: 0,
+          z: 0,
+        })
+        actor.el.style.pointerEvents = 'none'
+      }
+      if (!poses.size) return
+      presenter.setTargets(poses, { snap: true, lerp: false })
+    }
+
     function paintAbout(snap = false, mix = ORB_DETAIL_MIX) {
       if (mode !== 'about') return
-      const poses = aboutPoses(
-        stage,
-        orbCards.map((card) => card.id),
-      )
+      const measured = aboutPoses(stage)
+      const poses = new Map<string, Pose>()
+      for (const [id, actor] of actors) {
+        const slot = measured.get(id)
+        if (slot) {
+          poses.set(id, slot)
+          continue
+        }
+        // Unmeasured about slots: hold. Non-about already snap-hidden in leaveOrb.
+        if (aboutIdSet.has(id)) continue
+        poses.set(id, {
+          ...actor.current,
+          rotateX: 0,
+          rotateY: 0,
+          translateZ: 0,
+          opacity: 0,
+          blur: 0,
+          z: 0,
+        })
+      }
+      if (!poses.size) return
       presenter.setTargets(poses, {
         snap,
         lerp: !snap,
@@ -1309,6 +1376,74 @@ export function Orchestrator() {
       else if (next === 'orb') removePileCarouselClose()
     }
 
+    /**
+     * Screen boxes while cards still sit in `.folio-orb-world` (3D / center origin).
+     * Convert after reparent so stage-local poses match the new top-left origin.
+     */
+    function snapshotCardScreenBoxes() {
+      const boxes = new Map<
+        string,
+        {
+          left: number
+          top: number
+          width: number
+          height: number
+          rotate: number
+          opacity: number
+          z: number
+        }
+      >()
+      for (const [id, actor] of actors) {
+        const rect = actor.el.getBoundingClientRect()
+        if (rect.width < 2 || rect.height < 2) continue
+        boxes.set(id, {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+          rotate: actor.current.rotate,
+          opacity: actor.current.opacity > 0.05 ? actor.current.opacity : 1,
+          z: actor.current.z,
+        })
+      }
+      return boxes
+    }
+
+    function posesFromScreenBoxes(
+      boxes: Map<
+        string,
+        {
+          left: number
+          top: number
+          width: number
+          height: number
+          rotate: number
+          opacity: number
+          z: number
+        }
+      >,
+    ) {
+      const origin = stage.getBoundingClientRect()
+      const poses = new Map<string, Pose>()
+      for (const [id, box] of boxes) {
+        poses.set(id, {
+          x: box.left - origin.left,
+          y: box.top - origin.top,
+          width: box.width,
+          height: box.height,
+          rotate: box.rotate,
+          rotateX: 0,
+          rotateY: 0,
+          translateZ: 0,
+          scale: 1,
+          opacity: box.opacity,
+          blur: 0,
+          z: box.z,
+        })
+      }
+      return poses
+    }
+
     function teardownOrbForDetail() {
       orbDrag = null
       orbHoverId = null
@@ -1342,7 +1477,17 @@ export function Orchestrator() {
       stage.style.transform = ''
       orbHeadline.style.visibility = ''
       orbHeadline.style.transform = ''
+      // Flatten orb-local → stage-local in one sync turn so cards don't jump to 0×0.
+      const screenBoxes = snapshotCardScreenBoxes()
       attachStagePiles()
+      const flat = posesFromScreenBoxes(screenBoxes)
+      if (flat.size) {
+        presenter.setTargets(flat, {
+          snap: true,
+          lerp: false,
+          externalFilter: true,
+        })
+      }
       orbAtmosphere = 1
     }
 
@@ -1354,6 +1499,8 @@ export function Orchestrator() {
       clearPileHoverIntent()
       state.hoverPile = null
       applyHoverChrome(null, hitEls, pileEls)
+      const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
+      if (gradeFront) gradeFront.style.transition = 'none'
       resetGradeFront()
       window.scrollTo(0, 0)
       for (const actor of actors.values()) {
@@ -1377,16 +1524,23 @@ export function Orchestrator() {
     }
 
     function paintAboutEntrance(fromAbout: boolean) {
+      const tryPaint = (snap: boolean, attempt = 0) => {
+        if (mode !== 'about') return
+        paintAbout(snap)
+        const measured = aboutPoses(stage).size
+        // Slots can miss the first frame after display:none → block; retry briefly.
+        if (measured < aboutIdSet.size && attempt < 8) {
+          requestAnimationFrame(() => tryPaint(false, attempt + 1))
+        }
+      }
       requestAnimationFrame(() => {
         if (mode !== 'about') return
-        paintAbout(fromAbout)
+        tryPaint(fromAbout)
         void primeCardAspects(orbCards).then(() => {
           if (mode === 'about') repaintForAspects()
         })
         if (!fromAbout) {
-          requestAnimationFrame(() => {
-            if (mode === 'about') paintAbout(false)
-          })
+          requestAnimationFrame(() => tryPaint(false))
         }
       })
     }
@@ -1413,8 +1567,8 @@ export function Orchestrator() {
       }
       stage.style.pointerEvents = 'none'
       shrinkOrbMark()
-      // Show Back immediately — don't wait for logo/atmosphere to finish.
-      mountFolioBack('detail')
+      // Don't mount Back during the 3D orb prelude — preserve-3d layers (esp. WebKit)
+      // paint over position:fixed chrome and eat the control.
       const reduced = prefersReducedMotion()
       if (!reduced) {
         await waitMs(ORB_LOGO_GROW_MS)
@@ -1426,6 +1580,26 @@ export function Orchestrator() {
       mode = next
       syncModeLifecycle(next)
       teardownOrbForDetail()
+      // Flat stage first, then drop non-participants so orb AABBs can't cover Back.
+      if (next === 'about') {
+        hideCardsExcept(aboutIdSet)
+        // Park about cards transparent at their flat poses — fade/lerp in after Back mounts
+        // so sphere AABBs don't sit on the chevron during the flight.
+        const seed = new Map<string, Pose>()
+        for (const id of aboutIdSet) {
+          const actor = actors.get(id)
+          if (!actor) continue
+          seed.set(id, {
+            ...actor.current,
+            rotateX: 0,
+            rotateY: 0,
+            translateZ: 0,
+            opacity: 0,
+            blur: 0,
+          })
+        }
+        if (seed.size) presenter.setTargets(seed, { snap: true, lerp: false })
+      }
       setDetailHosts(next, { animateIn: !reduced })
       if (next === 'about') {
         prepareAboutActors()

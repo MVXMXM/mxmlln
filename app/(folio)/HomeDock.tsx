@@ -507,7 +507,32 @@ export function HomeDock() {
       openChat()
       return
     }
-    closeChat()
+    // Mode chips require composer focus (chatOpen). closeChat()'s delayed clearTurn
+    // called exitChatSession → removed the detail Back and forced orb ~720ms later.
+    if (closeTimer.current) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = 0
+    }
+    cancelPendingShell()
+    setChatOpen(false)
+    setChatMounted(false)
+    setLogoIn(false)
+    setDockLaunch(false)
+    setAnswers(null)
+    setUserMessage(null)
+    setAssistantMessage(null)
+    setFailure(null)
+    setEmptyMiss(false)
+    setOrbitLoading(false)
+    turnId.current += 1
+    turn.current = null
+    skipBegin.current = false
+    if (revealTimer.current) {
+      window.clearTimeout(revealTimer.current)
+      revealTimer.current = 0
+    }
+    // Drop chat session without restoring orb — mode switch below owns the stage.
+    if (chatSessionOpen()) exitChatSession({ restoreStage: false })
     if (item === 'orb') window.__folioSetMode?.('orb')
     else if (item === 'work') window.__folioSetMode?.('piles')
     else if (item === 'about') window.__folioSetMode?.('about')

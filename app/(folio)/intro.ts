@@ -15,6 +15,15 @@ function orbIntroActive() {
   return document.documentElement.classList.contains('folio-orb-active')
 }
 
+/** Match main: keep intro chrome on body so Safari filter compositing stays clean. */
+function pinIntroChromeToBody() {
+  const body = document.body
+  for (const selector of ['.gradeBG', '.gradeFront', '.IntroLoader']) {
+    const el = document.querySelector<HTMLElement>(selector)
+    if (el && el.parentElement !== body) body.insertBefore(el, body.firstChild)
+  }
+}
+
 function settleContentForOrb() {
   const content = document.querySelector<HTMLElement>('.ContentContainer')
   if (!content || !orbIntroActive()) return
@@ -78,6 +87,7 @@ async function handoffIntroLogo() {
 }
 
 export function skipIntroAnimation() {
+  pinIntroChromeToBody()
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
   if (loader) loader.style.display = 'none'
   window.__folioIntroLottie?.pause()
@@ -89,8 +99,10 @@ export function skipIntroAnimation() {
     gradeFront.style.borderRadius = '0px'
     gradeFront.style.opacity = '1'
     gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
+    gradeFront.style.filter = 'blur(150px)'
     gradeFront.style.transition = ''
     gradeFront.style.zIndex = '2'
+    gradeFront.style.pointerEvents = 'none'
   }
 
   if (orbIntroActive()) {
@@ -113,6 +125,7 @@ export function skipIntroAnimation() {
 }
 
 export function initIntroAnimation() {
+  pinIntroChromeToBody()
   const orb = orbIntroActive()
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
 
@@ -126,39 +139,47 @@ export function initIntroAnimation() {
   if (gradeFront) {
     // Above the orb card veil (650), below the logo/mark (700+).
     if (orb) gradeFront.style.zIndex = '660'
-    // Equal sides + half-size radius — scale on a viewport rect was not a circle.
-    const circle = window.matchMedia('(max-width: 768px)').matches ? 420 : 525
-    gradeFront.style.width = `${circle}px`
-    gradeFront.style.height = `${circle}px`
-    gradeFront.style.borderRadius = `${circle / 2}px`
-    gradeFront.style.transform = 'translate(-50%, -50%)'
+    gradeFront.style.width = '100%'
+    gradeFront.style.height = '100%'
+    // Stylesheet noise filter paints a hard plate in Safari; blur only for intro.
+    gradeFront.style.filter = 'blur(150px)'
+    // Seed scale(0) like main, then grow into the spotlight with the logo.
+    gradeFront.style.transition = 'none'
+    gradeFront.style.opacity = '0'
+    gradeFront.style.transform = 'translate(-50%, -50%) scale(0)'
+    const mobile = window.matchMedia('(max-width: 768px)').matches
+    const sx = mobile ? 1 : 525 / Math.max(window.innerWidth, 1)
+    const sy = mobile ? 1 : 525 / Math.max(window.innerHeight, 1)
+    gradeFront.style.borderRadius = mobile ? '0px' : '400px'
+    gradeFront.getBoundingClientRect()
+    gradeFront.style.transition = 'transform 500ms ease, opacity 500ms ease'
+    gradeFront.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`
     gradeFront.style.opacity = '1'
-    window.setTimeout(() => {
-      gradeFront.style.transition =
-        'width 500ms ease, height 500ms ease, border-radius 500ms ease'
-      gradeFront.getBoundingClientRect()
-      gradeFront.style.width = '100%'
-      gradeFront.style.height = '100%'
-      gradeFront.style.borderRadius = '0px'
+    if (!mobile) {
+      window.setTimeout(() => {
+        gradeFront.style.transition = 'transform 500ms ease, border-radius 500ms ease'
+        gradeFront.getBoundingClientRect()
+        gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
+        gradeFront.style.borderRadius = '0px'
+        window.setTimeout(() => {
+          gradeFront.style.transition = ''
+        }, 500)
+      }, 1250)
+    } else {
       window.setTimeout(() => {
         gradeFront.style.transition = ''
       }, 500)
-    }, 1250)
+    }
   }
 
   if (orb) {
     settleContentForOrb()
     // After the logo lands, wait for signature→face, then cut over.
+    // playOrbEntrance adds folio-in when the bloom is parked under the stage.
     window.setTimeout(() => {
       void (async () => {
         await handoffIntroLogo()
         window.__folioPlayOrbEntrance?.(1200)
-        window.setTimeout(() => {
-          if (loader) loader.style.display = 'none'
-          // Rest under the stage; folio-in drops the intro z-660 rule.
-          if (gradeFront) gradeFront.style.zIndex = '2'
-          document.body.classList.add('folio-in')
-        }, 1200)
       })()
     }, 800)
   } else {

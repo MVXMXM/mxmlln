@@ -328,15 +328,11 @@ export function attachLiquidGlass(el: HTMLElement) {
   const mount = () => {
     dispose?.();
     dispose = undefined;
-    if (mq.matches) {
+    if (mq.matches || !usesSvgBackdropLens(navigator.userAgent)) {
       dispose = mountFrostGlass(el);
       return;
     }
-    if (usesSvgBackdropLens(navigator.userAgent)) {
-      dispose = attachSvgLiquidGlass(el);
-      return;
-    }
-    dispose = attachPhotoLiquidGlass(el);
+    dispose = attachSvgLiquidGlass(el);
   };
 
   mount();
@@ -1598,7 +1594,7 @@ function mountCapturedGlass(dock: HTMLElement) {
   };
 }
 
-/** Mobile: CSS blur only — no SVG displacement or capture lens. */
+/** CSS blur only — used on mobile and on Safari/Firefox desktop. */
 const DOCK_FROST_MQ = '(max-width: 768px)';
 
 function mountFrostGlass(dock: HTMLElement) {
@@ -1611,7 +1607,7 @@ function mountFrostGlass(dock: HTMLElement) {
   };
 }
 
-// CriOS is WebKit, so iOS Chrome falls through with Safari and Firefox.
+// Chromium-only SVG lens. CriOS is WebKit → frost with Safari.
 function usesSvgBackdropLens(userAgent: string) {
   return /Chrome|Chromium|Edg\//.test(userAgent);
 }
@@ -1773,15 +1769,11 @@ export function DockGlass({ frost = false }: { frost?: boolean } = {}) {
       delete dock.dataset.dockNative;
       delete dock.dataset.dockMoving;
       delete dock.dataset.dockCapture;
-      if (frost || mq.matches) {
+      if (frost || mq.matches || !usesSvgBackdropLens(navigator.userAgent)) {
         dispose = mountFrostGlass(dock);
         return;
       }
-      if (usesSvgBackdropLens(navigator.userAgent)) {
-        dispose = mountSvgLens(dock, backdrop, mapRef, displacementRefs);
-        return;
-      }
-      dispose = mountCapturedGlass(dock);
+      dispose = mountSvgLens(dock, backdrop, mapRef, displacementRefs);
     };
 
     mount();

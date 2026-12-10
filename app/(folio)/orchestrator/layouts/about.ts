@@ -9,8 +9,12 @@ function fanRotate(index: number, count: number) {
   return 2
 }
 
-/** Stage-local poses: slot supplies anchor + width; height follows media aspect. */
-export function aboutPoses(stageEl: HTMLElement, allIds: string[]): Map<string, Pose> {
+/**
+ * Stage-local poses from laid-out `.about-card-slot` anchors.
+ * Only returns measured slots — never parks missing cards at 0×0
+ * (that piles the stack on the Back control during orb→about).
+ */
+export function aboutPoses(stageEl: HTMLElement): Map<string, Pose> {
   const origin = stageEl.getBoundingClientRect()
   const poses = new Map<string, Pose>()
   const albums = stageEl.ownerDocument.querySelectorAll('.timelinePhotoAlbum')
@@ -39,36 +43,6 @@ export function aboutPoses(stageEl: HTMLElement, allIds: string[]): Map<string, 
       })
     })
   })
-
-  for (const id of allIds) {
-    if (poses.has(id)) continue
-    poses.set(id, {
-      x: 0,
-      y: 0,
-      width: 1,
-      height: 1,
-      rotate: 0,
-      scale: 1,
-      opacity: 0,
-      blur: 0,
-      z: 0,
-    })
-  }
-
-  for (const slot of FOLIO_ABOUT_SLOTS) {
-    if (poses.has(slot.cardId)) continue
-    poses.set(slot.cardId, {
-      x: 0,
-      y: 0,
-      width: 1,
-      height: 1,
-      rotate: 0,
-      scale: 1,
-      opacity: 0,
-      blur: 0,
-      z: 0,
-    })
-  }
 
   return poses
 }

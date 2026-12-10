@@ -423,7 +423,7 @@ body:not([data-folio-mode='orb']) .mx-dock .dockModeRail,
   -webkit-backdrop-filter: saturate(1.6);
 }
 
-/* Mobile frost — blur only; no SVG/WebGL lens (composer resize stays cheap). */
+/* Frost — blur only; Safari/FF/mobile. Chromium keeps the SVG lens. */
 .mx-dock .dockGlassHost[data-dock-glass='frost'],
 .mx-dock .dockDynamicContainer[data-dock-glass='frost'] {
   backdrop-filter: blur(12px) saturate(1.6);
