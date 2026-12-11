@@ -27,7 +27,12 @@ function render() {
     })
     document.body.append(panel)
   }
-  panel.textContent = lines.slice(-28).join('\n')
+  panel.textContent = lines.slice(-60).join('\n')
+  panel.scrollTop = panel.scrollHeight
+}
+
+export function debugFlag(name: string) {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has(name)
 }
 
 function log(text: string) {

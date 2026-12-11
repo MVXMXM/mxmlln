@@ -10,7 +10,7 @@ import {
 } from '../folio-viewport'
 import { boxForLongEdge, cardAspect } from './aspect'
 import { carouselPoses, orbitPoses } from './layouts/chat'
-import { debugMark, debugStep } from './debug'
+import { debugFlag, debugMark, debugStep } from './debug'
 import { ORCH } from './metrics'
 
 export {
@@ -806,7 +806,7 @@ function syncCarouselVideo() {
     !carousel.drag &&
     !carousel.springFrame &&
     Math.abs(carousel.offset - index * carousel.step) < 1e-3
-  if (focused && resting && !carouselVideoCard) {
+  if (focused && resting && !carouselVideoCard && !debugFlag('novideo')) {
     carouselVideoCard = focused
     hydrateCard(focused)
   }
