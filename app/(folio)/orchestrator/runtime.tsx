@@ -43,6 +43,7 @@ import { cardAspect, primeCardAspects } from './aspect'
 import { ABOUT_CARD_IDS, aboutPoses, whenAboutSlotsReady } from './layouts/about'
 import { createOrbVeil } from './veil'
 import {
+  assignHandoffToFrontSlots,
   buildOrbSlots,
   clampOrbPitch,
   orbCameraHome,
@@ -263,7 +264,6 @@ export function Orchestrator() {
     let orbEntrancePlaying = false
     let orbCarouselLock = false
     let orbCenterRaf = 0
-    let orbCameraBeforeCarousel: OrbCamera | null = null
     let orbAtmosphere = 1
 
     const workPane = document.createElement('div')
@@ -667,7 +667,6 @@ export function Orchestrator() {
         orbHoverId,
         orbHeadlineOcclusion(),
         orbScreenCenters(),
-        false,
         orbAtmosphere,
         narrow,
       )
@@ -722,7 +721,6 @@ export function Orchestrator() {
         orbHoverId,
         orbHeadlineOcclusion(),
         orbScreenCenters(),
-        false,
         orbAtmosphere,
         narrow,
       )
@@ -1630,7 +1628,121 @@ export function Orchestrator() {
       stage.style.cursor = 'grab'
       ensureOrbIdle()
       finalizeOrbCarouselReturn({ chat: opts?.chat })
-      orbCameraBeforeCarousel = null
+      orbAtmosphere = 1
+    }
+
+    /** Visible carousel cards morph in; fillers bare-grow in parallel. No frost. */
+    async function morphHandoffIntoOrb(
+      fromPoses: Map<string, Pose>,
+      opts?: { token?: number; chat?: boolean },
+    ) {
+      const token = opts?.token
+      const alive = () =>
+        mode === 'orb' && (token === undefined || token === modeHandoffToken)
+      const reduced = prefersReducedMotion()
+      const handoffIds = [...fromPoses.keys()]
+      const narrow = orbNarrowViewport(window.innerWidth)
+      const metrics = orbViewMetrics()
+
+      orbSlots = assignHandoffToFrontSlots(
+        buildOrbSlots(orbCards, {
+          narrow,
+          mustInclude: handoffIds,
+        }),
+        handoffIds,
+        orbCamera,
+        metrics,
+        narrow,
+      )
+      const face = orbFaceIds()
+      const fillerIds = [...face].filter((id) => !fromPoses.has(id))
+
+      const added = setCast([...face])
+      for (const actor of added) {
+        applyCardSurface(actor.el, 'orb')
+        actor.el.style.pointerEvents = 'none'
+      }
+      for (const id of face) {
+        const actor = actors.get(id)
+        if (!actor) continue
+        applyCardSurface(actor.el, 'orb')
+        actor.el.style.pointerEvents = 'none'
+        if (actor.el.parentElement !== orbWorld) orbWorld.append(actor.el)
+      }
+      hydrateCardPosters(
+        [...face]
+          .map((id) => actors.get(id)?.el)
+          .filter((el): el is HTMLElement => Boolean(el)),
+      )
+
+      syncOrbWorld()
+      syncOrbLogoSpin()
+
+      const layout = orbLayoutPoses()
+      const from = new Map<string, Pose>()
+      const to = new Map<string, Pose>()
+      for (const id of handoffIds) {
+        const pose = layout.get(id)
+        if (!pose) continue
+        to.set(id, pose)
+        from.set(id, fromPoses.get(id) ?? { ...pose, opacity: 0, scale: 0.01 })
+      }
+      for (const id of fillerIds) {
+        const pose = layout.get(id)
+        if (!pose) continue
+        to.set(id, pose)
+        from.set(id, {
+          ...pose,
+          opacity: 0,
+          scale: Math.max(0.01, pose.scale * 0.01),
+        })
+      }
+
+      if (from.size) {
+        presenter.setTargets(from, {
+          snap: true,
+          lerp: false,
+          externalFilter: true,
+        })
+      }
+      paintOrbAtmosphere(0)
+
+      if (reduced) {
+        presenter.setTargets(to, {
+          snap: true,
+          lerp: false,
+          cssFade: true,
+          externalFilter: true,
+        })
+      } else if (to.size) {
+        presenter.setTargets(to, {
+          snap: false,
+          lerp: true,
+          cssFade: true,
+          externalFilter: true,
+          mix: ORB_CAROUSEL_MIX,
+          fadeMs: ORB_CAROUSEL_INTRO_MS,
+        })
+        await waitMs(ORB_CAROUSEL_INTRO_MS)
+      }
+      if (!alive()) return
+
+      await fadeOrbAtmosphere(0, 1, reduced ? 0 : ORB_ATMOS_FADE_MS)
+      if (!alive()) return
+
+      growOrbMark()
+      if (!reduced) await waitMs(ORB_LOGO_GROW_MS)
+      if (!alive()) return
+
+      paintOrb(true)
+      for (const id of face) {
+        const actor = actors.get(id)
+        if (actor) actor.el.style.pointerEvents = 'auto'
+      }
+      stage.style.pointerEvents = 'auto'
+      stage.style.cursor = 'grab'
+      ensureOrbIdle()
+      finalizeOrbCarouselReturn({ chat: opts?.chat })
       orbAtmosphere = 1
     }
 
@@ -1641,6 +1753,7 @@ export function Orchestrator() {
         camera?: OrbCamera
         token?: number
         chat?: boolean
+        handoff?: boolean
       } = {},
     ) {
       const { fromPoses } = entry
@@ -1660,6 +1773,29 @@ export function Orchestrator() {
       if (!awaitingIntro) resetGradeFront()
       // Cover before folio-orb-active reveals the stage, or one frame flashes.
       if (awaitingIntro) orbVeil.arm()
+
+      if (fromPoses && entry.handoff) {
+        debugStep('  attach orb stage', attachStageOrb)
+        const cam = orbCameraHome()
+        orbCamera = { ...cam }
+        orbCamTarget = { ...cam }
+        orbLogoYaw = cam.yaw
+        orbLogoPitch = cam.pitch
+        syncOrbWorld()
+        syncOrbLogoSpin()
+        orbVeil.clear()
+        orbMark.classList.remove('is-in')
+        orbLogoAnim.goToAndStop(0, true)
+        orbIntroLocked = false
+        orbAtmosphere = 0
+        stage.style.pointerEvents = 'none'
+        await morphHandoffIntoOrb(fromPoses, {
+          token: entry.token,
+          chat: entry.chat,
+        })
+        return
+      }
+
       debugStep('  orb slots + cast', () => refreshOrbSlots(fromPoses ? ORB_CAROUSEL_INTRO_MS : 0))
       debugStep('  attach orb stage', attachStageOrb)
       if (from !== 'orb') {
@@ -1932,7 +2068,6 @@ export function Orchestrator() {
       try {
         await preludeOrbCarousel(card.id)
         if (mode !== 'orb') return
-        orbCameraBeforeCarousel = { ...orbCamera }
         // Mobile face is a stratified sample — carousel needs the whole pile; windowing culls paint.
         const pileCards = cardsInPile(orbCards, card.pile)
         const pileIds = pileCards.map((item) => item.id)
@@ -1959,24 +2094,28 @@ export function Orchestrator() {
       orbCarouselLock = true
       stopOrbIdle()
       try {
-        const camera = debugFlag('homecam')
-          ? orbCameraHome()
-          : (orbCameraBeforeCarousel ?? orbCameraHome())
+        const camera = orbCameraHome()
         debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
 
         const fromPoses = debugStep('snapshot poses', () => snapshotPosesForOrbWorld(camera))
         debugMark(`  ${fromPoses.size} cards morph from screen`)
         debugStep('release carousel', releaseCarouselForOrbReturn)
         if (debugFlag('nomorph')) {
-          debugStep('enterOrb sync (nomorph)', () => enterOrb(mode, { camera, chat: opts?.chat }))
+          debugStep('enterOrb sync (nomorph)', () =>
+            enterOrb(mode, { camera, chat: opts?.chat }),
+          )
           debugCards('after enterOrb')
           debugFirstFrame('first frame')
           finalizeOrbCarouselReturn({ chat: opts?.chat })
-          orbCameraBeforeCarousel = null
           return
         }
         const entered = debugStep('enterOrb sync', () =>
-          enterOrb(mode, { fromPoses, camera, chat: opts?.chat }),
+          enterOrb(mode, {
+            fromPoses,
+            camera,
+            chat: opts?.chat,
+            handoff: true,
+          }),
         )
         debugCards('after enterOrb')
         debugFirstFrame('first frame')

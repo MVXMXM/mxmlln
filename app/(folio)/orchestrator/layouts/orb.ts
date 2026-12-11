@@ -43,7 +43,6 @@ const PITCH_MAX = 26
 const LAT_MAX_DEG = 64
 /** Tiny latitude wobble only — longitude stays on shared meridians. */
 const JITTER_LAT_DEG = 0.6
-/** Narrow viewports — same breakpoint as Orb lite filters. */
 export const ORB_NARROW_MAX_WIDTH = 768
 /** Mobile face budget — full catalog still exists for piles/about/carousel. */
 export const ORB_NARROW_CARD_BUDGET = 30
@@ -200,19 +199,43 @@ function pickEven<T>(items: T[], count: number): T[] {
 /**
  * Narrow: stratified sample across work piles (catalog order preserved).
  * Desktop: full catalog. About-only cards stay off the mobile face.
+ * `mustInclude` pins handoff cards into the face before fillers fill the budget.
  */
 export function selectOrbCards(
   cards: FolioCard[],
-  options?: { narrow?: boolean; budget?: number },
+  options?: {
+    narrow?: boolean
+    budget?: number
+    mustInclude?: Iterable<string>
+  },
 ): FolioCard[] {
   const narrow = options?.narrow ?? false
   const budget = options?.budget ?? ORB_NARROW_CARD_BUDGET
-  if (!narrow || cards.length <= budget) return cards
+  const byId = new Map(cards.map((card) => [card.id, card] as const))
+  const must: FolioCard[] = []
+  const mustIds = new Set<string>()
+  for (const id of options?.mustInclude ?? []) {
+    if (mustIds.has(id)) continue
+    const card = byId.get(id)
+    if (!card) continue
+    must.push(card)
+    mustIds.add(id)
+  }
 
+  if (!narrow || cards.length <= budget) {
+    if (!must.length) return cards
+    const rest = cards.filter((card) => !mustIds.has(card.id))
+    return [...must, ...rest]
+  }
+
+  if (must.length >= budget) return must.slice(0, budget)
+
+  const restBudget = Math.max(0, budget - must.length)
   const workPileSet = new Set<string>(FOLIO_WORK_PILES)
   const byPile = new Map<FolioWorkPile, FolioCard[]>()
   for (const pile of FOLIO_WORK_PILES) byPile.set(pile, [])
   for (const card of cards) {
+    if (mustIds.has(card.id)) continue
     if (!workPileSet.has(card.pile)) continue
     byPile.get(card.pile as FolioWorkPile)?.push(card)
   }
@@ -221,22 +244,24 @@ export function selectOrbCards(
     (group) => group.length > 0,
   )
   const pool = groups.reduce((sum, group) => sum + group.length, 0)
-  if (!pool) return cards.slice(0, budget)
+  if (!pool) return [...must, ...cards.filter((c) => !mustIds.has(c.id))].slice(0, budget)
 
   const quotas = groups.map((group) =>
-    Math.max(1, Math.round((group.length / pool) * budget)),
+    restBudget <= 0
+      ? 0
+      : Math.max(1, Math.round((group.length / pool) * restBudget)),
   )
   let quotaSum = quotas.reduce((sum, n) => sum + n, 0)
-  while (quotaSum > budget) {
+  while (quotaSum > restBudget) {
     let richest = 0
     for (let i = 1; i < quotas.length; i += 1) {
       if (quotas[i]! > quotas[richest]!) richest = i
     }
-    if (quotas[richest]! <= 1) break
+    if (quotas[richest]! <= 0) break
     quotas[richest]! -= 1
     quotaSum -= 1
   }
-  while (quotaSum < budget) {
+  while (quotaSum < restBudget) {
     let neediest = 0
     let room = -1
     for (let i = 0; i < groups.length; i += 1) {
@@ -251,14 +276,17 @@ export function selectOrbCards(
     quotaSum += 1
   }
 
-  const picked = new Set<string>()
+  const picked = new Set<string>(mustIds)
   groups.forEach((group, i) => {
     for (const card of pickEven(group, Math.min(quotas[i]!, group.length))) {
       picked.add(card.id)
     }
   })
 
-  const ordered = cards.filter((card) => picked.has(card.id))
+  const fillers = cards.filter(
+    (card) => picked.has(card.id) && !mustIds.has(card.id),
+  )
+  const ordered = [...must, ...fillers]
   if (ordered.length >= budget) return ordered.slice(0, budget)
 
   for (const card of cards) {
@@ -296,11 +324,17 @@ function slotDirection(
  */
 export function buildOrbSlots(
   cards: FolioCard[],
-  options?: { narrow?: boolean },
+  options?: {
+    narrow?: boolean
+    mustInclude?: Iterable<string>
+  },
 ): OrbSlot[] {
   const narrow = options?.narrow ?? false
   const rand = randStream(0x51ed)
-  const face = selectOrbCards(cards, { narrow })
+  const face = selectOrbCards(cards, {
+    narrow,
+    mustInclude: options?.mustInclude,
+  })
   const n = face.length
   if (n === 0) return []
 
@@ -334,6 +368,65 @@ export function buildOrbSlots(
   }
 
   return slots
+}
+
+/**
+ * Park handoff cards on the N slots closest to viewport center (facing camera)
+ * so carousel→orb morphs stay on-screen.
+ */
+export function assignHandoffToFrontSlots(
+  slots: OrbSlot[],
+  handoffIds: ReadonlyArray<string>,
+  camera: OrbCamera,
+  metrics: Pick<OrbMetrics, 'width' | 'height' | 'radius'>,
+  narrow = false,
+): OrbSlot[] {
+  const faceIds = new Set(slots.map((slot) => slot.id))
+  const targets = handoffIds.filter((id) => faceIds.has(id))
+  if (!targets.length) return slots
+
+  const axis = orbAxisScale(narrow)
+  const perspective = Math.max(640, Math.min(metrics.width, metrics.height) * 1.15)
+  const r = metrics.radius
+  const cx = metrics.width / 2
+  const cy = metrics.height / 2
+  const scored = slots.map((slot, index) => {
+    const world = orbRotatePoint(
+      slot.ux * r * axis.x,
+      slot.uy * r * axis.y,
+      slot.uz * r * axis.z,
+      camera,
+    )
+    const denom = Math.max(perspective - world.z, 40)
+    const sx = cx + (world.x * perspective) / denom
+    const sy = cy + (world.y * perspective) / denom
+    const near = orbViewNearness(world.z, r)
+    return {
+      index,
+      // Screen distance to center, with a nearness bias so back-face ties lose.
+      cost: Math.hypot(sx - cx, sy - cy) - near * 160,
+    }
+  })
+
+  scored.sort((a, b) => a.cost - b.cost)
+  const handoffSet = new Set(targets)
+  const bound = new Map<number, string>()
+  targets.forEach((id, i) => {
+    const slot = scored[i]
+    if (slot) bound.set(slot.index, id)
+  })
+  if (!bound.size) return slots
+
+  const restIds = slots
+    .map((slot) => slot.id)
+    .filter((id) => !handoffSet.has(id))
+  let restIndex = 0
+
+  return slots.map((slot, index) => {
+    const handoffId = bound.get(index)
+    if (handoffId) return { ...slot, id: handoffId }
+    return { ...slot, id: restIds[restIndex++]! }
+  })
 }
 
 function orbAxisScale(narrow: boolean) {
@@ -424,11 +517,7 @@ export function orbViewCues(
   hoverId: string | null = null,
   occlusion: OrbOcclusion | null = null,
   screenCenters?: Map<string, OrbScreenCenter>,
-  /** Narrow/mobile: opacity-only atmosphere — CSS filters thrash Safari GPUs. */
-  lite = false,
-  /** 0 = clear cards; 1 = full Prefer atmosphere. */
   atmosphere = 1,
-  /** Narrow: place slots on an opal (ellipsoid) instead of a sphere. */
   narrow = false,
 ): Map<string, OrbViewCue> {
   const { width, height, radius, base } = metrics
@@ -455,22 +544,20 @@ export function orbViewCues(
     const near = orbViewNearness(world.z, radius)
     const fog = orbAtmosphereFog(near, sx, sy, width, height) * atmosT
     const atmosphere = 1 - fog * (1 - ATMOS_MIN_OPACITY)
-    const atmosBlur = lite ? 0 : Math.pow(fog, 1.15) * ATMOS_BLUR_MAX
-    const behind = lite
-      ? 0
-      : occlusionBlur(
-          sx - box.width / 2,
-          sy - box.height / 2,
-          box.width,
-          box.height,
-          occlusion,
-        )
-    const dimBlur = !lite && hovering && !isHover ? HOVER_DIM_BLUR : 0
+    const atmosBlur = Math.pow(fog, 1.15) * ATMOS_BLUR_MAX
+    const behind = occlusionBlur(
+      sx - box.width / 2,
+      sy - box.height / 2,
+      box.width,
+      box.height,
+      occlusion,
+    )
+    const dimBlur = hovering && !isHover ? HOVER_DIM_BLUR : 0
 
-    const blur = isHover || lite ? 0 : Math.max(dimBlur, behind, atmosBlur)
-    const saturate = isHover || lite ? 1 : 1 - fog * (1 - ATMOS_MIN_SATURATE)
-    const brightness = isHover || lite ? 1 : 1 + fog * (ATMOS_MAX_BRIGHTNESS - 1)
-    const contrast = isHover || lite ? 1 : 1 - fog * (1 - ATMOS_MIN_CONTRAST)
+    const blur = isHover ? 0 : Math.max(dimBlur, behind, atmosBlur)
+    const saturate = isHover ? 1 : 1 - fog * (1 - ATMOS_MIN_SATURATE)
+    const brightness = isHover ? 1 : 1 + fog * (ATMOS_MAX_BRIGHTNESS - 1)
+    const contrast = isHover ? 1 : 1 - fog * (1 - ATMOS_MIN_CONTRAST)
     const sizeCap = orbSizeCapScale(world.z, radius, perspective)
     cues.set(slot.id, {
       opacity: isHover ? 1 : hovering ? Math.min(atmosphere, 0.72) : atmosphere,
@@ -498,7 +585,6 @@ export function orbPoses(
   hoverId: string | null = null,
   occlusion: OrbOcclusion | null = null,
   screenCenters?: Map<string, OrbScreenCenter>,
-  lite = false,
   atmosphere = 1,
   narrow = false,
 ): Map<string, Pose> {
@@ -512,7 +598,6 @@ export function orbPoses(
     hoverId,
     occlusion,
     screenCenters,
-    lite,
     atmosphere,
     narrow,
   )

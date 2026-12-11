@@ -13,7 +13,11 @@ function youtubeVideoId(href: string) {
 }
 
 function lightboxTitle(sourceEl: Element | null | undefined, fallback: string) {
-  const title = sourceEl?.querySelector?.('.CardTitle, .chatCardHeaderTitle')
+  if (sourceEl instanceof HTMLElement) {
+    const fromData = (sourceEl.dataset.title ?? '').replace(/\s+/g, ' ').trim()
+    if (fromData) return fromData
+  }
+  const title = sourceEl?.querySelector?.('.chatCardHeaderTitle')
   const text = title?.textContent?.replace(/\s+/g, ' ').trim()
   return text || fallback
 }

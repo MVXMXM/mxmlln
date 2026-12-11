@@ -666,10 +666,6 @@ body > .IntroLoader svg {
   cursor: pointer;
 }
 
-.folio-masonry.is-result.is-carousel .CardContent {
-  display: none;
-}
-
 /* Blog-inspired detail headers (work piles + about). */
 .folio-detail-header {
   box-sizing: border-box;

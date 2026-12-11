@@ -106,13 +106,6 @@ export function applyCardSurface(
   card.style.transformOrigin = 'center center'
   card.style.boxShadow = cardShadowForSize(shadowSizeForSurface(card, surface, metrics))
 
-  const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
-  if (inner) {
-    inner.style.height = '0%'
-    inner.style.width = '0%'
-    inner.style.opacity = '0'
-  }
-
   if (surface === 'pile') {
     card.style.border = `${ORCH.pileBorder}px solid #ffffff`
     card.style.borderRadius = `${ORCH.pileRadius}px`
@@ -153,8 +146,10 @@ export function applyCardSurface(
 
 export function createCardElement(card: FolioCard) {
   const el = document.createElement('div')
-  el.className = card.action === 'read' ? 'Card card-blog-link' : 'Card'
+  el.className = 'Card'
   el.dataset.cardId = card.id
+  el.dataset.badge = card.badge
+  el.dataset.title = card.title
   el.id = actionId(card)
 
   if (card.media.kind === 'video') {
@@ -177,72 +172,6 @@ export function createCardElement(card: FolioCard) {
     variant: 'preview',
   })
 
-  const inner = document.createElement('div')
-  inner.className = 'CardInnerContainer'
-  Object.assign(inner.style, {
-    zIndex: '200',
-    position: 'relative',
-    height: '0%',
-    width: '0%',
-    opacity: '0',
-    display: 'flex',
-    alignContent: 'flex-end',
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
-    backgroundImage:
-      'linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0), rgba(0,0,0,0.5))',
-    transition: 'all 0.5s ease',
-  })
-
-  const content = document.createElement('div')
-  content.className = 'CardContent'
-  Object.assign(content.style, {
-    alignSelf: 'flex-end',
-    display: 'flex',
-    flexDirection: 'column',
-    maxHeight: '175px',
-    margin: '30px',
-  })
-
-  const badge = document.createElement('div')
-  badge.className = 'CardBadge'
-  Object.assign(badge.style, {
-    alignSelf: 'flex-start',
-    display: 'flex',
-    height: '15px',
-    padding: '10px',
-    marginBottom: '10px',
-    borderRadius: '10px',
-    color: '#FFFFFF',
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-  })
-  const badgeText = document.createElement('div')
-  badgeText.className = 'BadgeText'
-  Object.assign(badgeText.style, {
-    paddingLeft: '2px',
-    fontFamily: 'Archivo',
-    fontWeight: '600',
-    letterSpacing: '2px',
-    fontSize: '14px',
-  })
-  badgeText.textContent = card.badge
-  badge.append(badgeText)
-
-  const title = document.createElement('div')
-  title.className = 'CardTitle'
-  Object.assign(title.style, {
-    color: '#FFFFFF',
-    fontFamily: 'Archivo',
-    fontWeight: '800',
-    fontSize: '32px',
-    textShadow: '0px 3px 10px rgba(0, 0, 0, 0.25)',
-    textAlign: 'left',
-  })
-  title.textContent = card.title
-
-  content.append(badge, title)
-  inner.append(content)
-  el.append(inner)
   return el
 }
 

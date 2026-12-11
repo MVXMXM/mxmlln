@@ -505,8 +505,8 @@ function disposeCarousel() {
 }
 
 function cardHeadlineText(card: HTMLElement) {
-  const label = (card.querySelector('.BadgeText')?.textContent ?? '').replace(/\s+/g, ' ').trim()
-  const title = (card.querySelector('.CardTitle')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const label = (card.dataset.badge ?? '').replace(/\s+/g, ' ').trim()
+  const title = (card.dataset.title ?? '').replace(/\s+/g, ' ').trim()
   if (label && title) return `${label}: ${title}`
   return label || title
 }
@@ -1319,13 +1319,6 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
     card.style.pointerEvents = 'none'
     card.style.contentVisibility = 'visible'
     card.style.transition = 'none'
-    const inner = card.querySelector<HTMLElement>('.CardInnerContainer')
-    if (inner) {
-      inner.style.transition = 'none'
-      inner.style.height = '0%'
-      inner.style.width = '0%'
-      inner.style.opacity = '0'
-    }
   }
 
   const singleFocus = !multi && !prior
