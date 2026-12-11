@@ -114,7 +114,7 @@ export function startFolioDebug() {
   document.head.append(railStyle)
 
   const sha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local'
-  const flags = ['nomorph', 'morph', 'homecam', 'nohost', 'novideo', 'keeprail', 'norail'].filter(
+  const flags = ['nomorph', 'homecam', 'nohost', 'novideo', 'keeprail', 'norail'].filter(
     debugFlag,
   )
   log(`debug on — build ${sha}${flags.length ? ` — ${flags.join(', ')}` : ''}`)

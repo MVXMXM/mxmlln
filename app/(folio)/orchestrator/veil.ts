@@ -1,10 +1,6 @@
 /** Flat cover above the 3D stage — intro park & frost bridge for orb entrance. */
 export type OrbVeilArm = {
   frost?: boolean
-  /** Opaque, no filter — kept for optional cheap first paint. */
-  solid?: boolean
-  /** Sit above carousel chrome (910), below the dock (960). */
-  cover?: boolean
 }
 
 export type OrbVeil = {
@@ -13,12 +9,6 @@ export type OrbVeil = {
   arm: (opts?: OrbVeilArm) => void
   fadeOut: (durationMs: number) => void
 }
-
-/** Above carousel chrome (910), below the dock cluster (960) so Back stays visible. */
-const VEIL_COVER_Z = '955'
-
-/** Matches the light end of the folio wash — opaque so layers below can be skipped. */
-const VEIL_SOLID_BG = 'oklch(0.93 0.023 285)'
 
 export function createOrbVeil(): OrbVeil {
   const el = document.createElement('div')
@@ -39,19 +29,16 @@ export function createOrbVeil(): OrbVeil {
   function arm(opts?: OrbVeilArm) {
     el.style.transition = 'none'
     el.style.display = 'block'
-    el.style.zIndex = opts?.cover ? VEIL_COVER_Z : ''
-    if (opts?.solid) {
-      // Kill the stylesheet turbulence filter — that is GPU-heavy on iPhone.
-      el.style.background = VEIL_SOLID_BG
-      el.style.filter = 'none'
-      el.style.animation = 'none'
-      el.style.opacity = '1'
-    } else if (opts?.frost) {
+    el.style.zIndex = ''
+    if (opts?.frost) {
       el.style.background = 'rgba(255, 255, 255, 0.75)'
       el.style.filter = 'blur(150px)'
       el.style.animation = 'none'
       el.style.opacity = '1'
     } else {
+      el.style.background = ''
+      el.style.filter = ''
+      el.style.animation = ''
       el.style.opacity = ''
     }
     el.classList.add('is-on')

@@ -87,8 +87,6 @@ const ORB_HOVER_EASE_MS = 360
 /** Carousel→orb: atmosphere fade, then logo reveal. */
 const ORB_ATMOS_FADE_MS = 420
 const ORB_LOGO_GROW_MS = 280
-/** Mobile carousel/chat Back — bare rebuild (intro-style grow), not reverse morph. */
-const ORB_COVERED_RETURN_MS = 1000
 /** Dock orb↔about/piles — same beat order as carousel return, shorter. */
 const ORB_DETAIL_MIX = 0.14
 const ORB_DETAIL_LERP_MS = 700
@@ -953,10 +951,7 @@ export function Orchestrator() {
       })
     }
 
-    function playOrbEntrance(
-      durationMs = 1100,
-      opts?: { solid?: boolean; bare?: boolean },
-    ) {
+    function playOrbEntrance(durationMs = 1100) {
       if (orbEntranceTimer) {
         window.clearTimeout(orbEntranceTimer)
         orbEntranceTimer = 0
@@ -966,14 +961,8 @@ export function Orchestrator() {
 
       // Bridge intro frost with the veil: frost twin covers → bloom parks under
       // the stage → veil fades onto the resting wash (no raw-gradient gap).
-      // bare: no cover — used to diagnose mobile Back grow / atmosphere / logo.
-      if (!opts?.bare) {
-        if (opts?.solid) orbVeil.arm({ solid: true, cover: true })
-        else orbVeil.arm({ frost: true })
-        orbVeil.el.getBoundingClientRect()
-      } else {
-        orbVeil.clear()
-      }
+      orbVeil.arm({ frost: true })
+      orbVeil.el.getBoundingClientRect()
       resetGradeFront()
 
       syncOrbWorld()
@@ -988,11 +977,9 @@ export function Orchestrator() {
       })
       paintOrbView(false)
 
-      if (!opts?.bare) {
-        requestAnimationFrame(() => {
-          orbVeil.fadeOut(durationMs)
-        })
-      }
+      requestAnimationFrame(() => {
+        orbVeil.fadeOut(durationMs)
+      })
 
       return new Promise<void>((resolve) => {
         orbEntranceTimer = window.setTimeout(() => {
@@ -1270,19 +1257,6 @@ export function Orchestrator() {
     function waitMs(ms: number) {
       return new Promise<void>((resolve) => {
         window.setTimeout(resolve, ms)
-      })
-    }
-
-    /** Let the browser present n frames before heavy work (clears :active, paints cover). */
-    function waitFrames(count = 1) {
-      return new Promise<void>((resolve) => {
-        let left = Math.max(1, count)
-        const tick = () => {
-          left -= 1
-          if (left <= 0) resolve()
-          else requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
       })
     }
 
@@ -2040,88 +2014,7 @@ export function Orchestrator() {
       }
     }
 
-    /**
-     * Mobile carousel/chat Back: rebuild orb from scale 0, then grow in (no reverse
-     * morph). Cover stripped for viz while diagnosing atmosphere / logo hitch.
-     */
-    async function enterOrbCoveredReturn(entry: {
-      camera: OrbCamera
-      chat?: boolean
-    }) {
-      mode = 'orb'
-      markMode('orb')
-      setDetailHosts('orb')
-      if (pileExitTimer) {
-        window.clearTimeout(pileExitTimer)
-        pileExitTimer = 0
-      }
-      state.hoverPile = null
-      orbHoverId = null
-      applyHoverChrome(null, hitEls, pileEls)
-      resetGradeFront()
-
-      debugStep('  orb slots + cast', () => refreshOrbSlots(0))
-      debugStep('  attach orb stage', attachStageOrb)
-      orbCamera = { ...entry.camera }
-      orbCamTarget = { ...entry.camera }
-      orbLogoYaw = entry.camera.yaw
-      orbLogoPitch = entry.camera.pitch
-
-      const faceActors = castActors()
-      debugStep(`  orb surfaces x${faceActors.length}`, () => {
-        for (const actor of faceActors) {
-          applyCardSurface(actor.el, 'orb')
-          actor.el.style.visibility = ''
-          actor.el.style.pointerEvents = 'none'
-        }
-      })
-      debugStep('  posters', () => hydrateCardPosters(faceActors.map((actor) => actor.el)))
-
-      orbVeil.clear()
-      setOrbIntroLock(true)
-      orbEntrancePlaying = false
-      orbAtmosphere = 0
-      orbMark.classList.remove('is-in')
-      orbLogoAnim.goToAndStop(0, true)
-      stage.style.pointerEvents = 'none'
-      paintOrb(true)
-
-      if (prefersReducedMotion()) {
-        orbVeil.clear()
-        resetGradeFront()
-        orbAtmosphere = 1
-        orbMark.classList.add('is-in')
-        setOrbIntroLock(false)
-        paintOrb(true)
-        for (const actor of faceActors) actor.el.style.pointerEvents = 'auto'
-        stage.style.pointerEvents = 'auto'
-        stage.style.cursor = 'grab'
-        ensureOrbIdle()
-        finalizeOrbCarouselReturn({ chat: entry.chat })
-        orbCameraBeforeCarousel = null
-        return
-      }
-
-      await playOrbEntrance(ORB_COVERED_RETURN_MS, { bare: true })
-      if (mode !== 'orb') return
-
-      await fadeOrbAtmosphere(0, 1, ORB_ATMOS_FADE_MS)
-      if (mode !== 'orb') return
-
-      orbMark.classList.add('is-in')
-      await waitMs(ORB_LOGO_GROW_MS)
-      if (mode !== 'orb') return
-
-      for (const actor of faceActors) actor.el.style.pointerEvents = 'auto'
-      stage.style.pointerEvents = 'auto'
-      stage.style.cursor = 'grab'
-      ensureOrbIdle()
-      finalizeOrbCarouselReturn({ chat: entry.chat })
-      orbCameraBeforeCarousel = null
-      orbAtmosphere = 1
-    }
-
-    /** Inverse of orb→carousel: lerp ring poses back onto the sphere (desktop). */
+    /** Inverse of orb→carousel: lerp ring poses back onto the sphere. */
     async function returnOrbFromCarousel(opts?: { chat?: boolean }) {
       debugMark(`returnOrbFromCarousel${orbCarouselLock ? ' (locked, ignored)' : ''}`)
       if (orbCarouselLock) return
@@ -2132,31 +2025,6 @@ export function Orchestrator() {
           ? orbCameraHome()
           : (orbCameraBeforeCarousel ?? orbCameraHome())
         debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
-
-        // Narrow: hide carousel layers sync, rebuild visible. Wide: reverse morph.
-        // ?morph forces morph on mobile.
-        // Do not await rAF before hide — on iPhone rAF is gated on present, so a wedged
-        // carousel frame delayed waitFrames/setTimeout by ~12s in device timelines.
-        const covered = orbNarrowViewport() && !debugFlag('morph')
-        if (covered) {
-          debugMark('  sync hide + bare rebuild (mobile)')
-          document.querySelector<HTMLElement>('.folio-carousel-host')?.style.setProperty(
-            'display',
-            'none',
-          )
-          document.querySelector<HTMLElement>('.folio-carousel-chrome')?.style.setProperty(
-            'display',
-            'none',
-          )
-          for (const card of document.querySelectorAll<HTMLElement>('.folio-card-stage .Card')) {
-            card.style.visibility = 'hidden'
-          }
-          debugStep('release carousel', releaseCarouselForOrbReturn)
-          debugFirstFrame('first frame')
-          await enterOrbCoveredReturn({ camera, chat: opts?.chat })
-          debugMark('logo in, orb idle')
-          return
-        }
 
         const fromPoses = debugStep('snapshot poses', () => snapshotPosesForOrbWorld(camera))
         debugMark(`  ${fromPoses.size} cards morph from screen`)
@@ -2498,6 +2366,7 @@ export function Orchestrator() {
       __folioReturnOrbFromCarousel: returnOrbFromCarousel,
       __folioCastCard: castCard,
       __folioCastCards: () => castActors().map((actor) => actor.el),
+      __folioSetCast: (ids) => setCast(ids).map((actor) => actor.el),
       __folioChatCards: () => {
         // Orb chats orbit what's on the face; other views draw from the whole catalog.
         if (mode !== 'orb') setCast(actors.keys())

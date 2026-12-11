@@ -117,8 +117,10 @@ const CAROUSEL_WHEEL_LIVE_MS = 50
 
 const CAROUSEL_STIFFNESS = 420
 const CAROUSEL_DAMPING = 36
-/** Cap stepper dots only — all cards still ride the ring. */
+/** Cap stepper dots only — ring math still uses the full session. */
 const CAROUSEL_MAX_STOPS = 10
+/** Live neighbors of the focused index (radius 3 ⇒ up to 7 cards in DOM). */
+const CAROUSEL_LIVE_RADIUS = 3
 
 function stepperStopCount(cardCount: number) {
   return Math.min(Math.max(cardCount, 0), CAROUSEL_MAX_STOPS)
@@ -927,17 +929,70 @@ function applyOrbitSurfaceProgress(
   card.style.boxShadow = cardShadowForSize(size)
 }
 
+function carouselLiveRange(focus: number, total: number) {
+  if (total <= 0) return { lo: 0, hi: -1 }
+  const lo = Math.max(0, Math.floor(focus) - CAROUSEL_LIVE_RADIUS)
+  const hi = Math.min(total - 1, Math.ceil(focus) + CAROUSEL_LIVE_RADIUS)
+  return { lo, hi }
+}
+
+/**
+ * Pose/visibility window only — do not setCast/detach here.
+ * Safari flashes the orb when nodes are removed from preserve-3d mid orb→carousel.
+ */
+function syncCarouselWindow(logical: number) {
+  if (!carousel) return
+  const { cards, step, size } = carousel
+  const total = cards.length
+  if (!total) return
+  const focus = step !== 0 ? logical / step : 0
+  const { lo, hi } = carouselLiveRange(focus, total)
+  for (let i = 0; i < total; i += 1) {
+    const card = cards[i]
+    if (!card) continue
+    const live = i >= lo && i <= hi
+    if (live) {
+      if (card.style.visibility === 'hidden') {
+        card.style.visibility = ''
+        styleCarouselCard(card, size)
+      }
+      continue
+    }
+    if (card.style.visibility !== 'hidden') {
+      card.style.visibility = 'hidden'
+      card.style.pointerEvents = 'none'
+    }
+  }
+}
+
 function paintCarousel(logical: number, stepperIndex?: number) {
   if (!carousel) return
   const { cards, size, radius, step, cx, cy } = carousel
   const total = cards.length
   if (!total) return
-  
+
+  syncCarouselWindow(logical)
+
   const pose: RingPose = { cx, cy, radius, size }
+  const focus = step !== 0 ? logical / step : 0
+  const { lo, hi } = carouselLiveRange(focus, total)
   const ids = cards
     .map((card) => card.dataset.cardId)
     .filter((id): id is string => Boolean(id))
-  const poses = carouselPoses(ids, logical, pose, step, true)
+  const allPoses = carouselPoses(ids, logical, pose, step, true)
+  const poses = new Map<string, Pose>()
+  for (let i = lo; i <= hi; i += 1) {
+    const id = ids[i]
+    const next = id ? allPoses.get(id) : undefined
+    if (id && next) poses.set(id, next)
+  }
+  // Park off-window cards in place so Safari doesn't keep stale orb transforms live.
+  for (let i = 0; i < total; i += 1) {
+    if (i >= lo && i <= hi) continue
+    const id = ids[i]
+    const prev = id ? allPoses.get(id) : undefined
+    if (id && prev) poses.set(id, { ...prev, opacity: 0, scale: 0.01 })
+  }
   window.__folioSetChatPoses?.(poses)
   carousel.offset = logical
   syncCarouselStepper(stepperIndex)
@@ -1217,7 +1272,6 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     carousel.step = next.step
     carousel.cx = next.cx
     carousel.cy = next.cy
-    carousel.cards.forEach((card) => styleCarouselCard(card, next.size))
     carousel.offset = active * next.step
     carousel.rest = carousel.offset
     carousel.velocity = 0
@@ -1257,6 +1311,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
       for (const card of cards) {
         card.style.filter = 'none'
         card.style.opacity = '1'
+        card.style.visibility = ''
       }
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('pointerdown', onPointerDown)
@@ -1852,7 +1907,10 @@ export function openPileCarousel(
  */
 export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   ++motionToken
-  const ids = cardIds(sessionCards.length ? sessionCards : carousel?.cards ?? [])
+  // Prefer visible window cards — off-window poses are parked at opacity 0.
+  const session = sessionCards.length ? sessionCards : carousel?.cards ?? []
+  const live = session.filter((card) => card.style.visibility !== 'hidden')
+  const ids = cardIds(live.length ? live : session)
   const fromPoses = debugStep('  local snapshot', () => window.__folioLocalSnapshot?.(ids) ?? new Map())
   debugStep('  remove Back', removeFolioBack)
   debugStep('  dispose carousel', disposeCarousel)
