@@ -41,7 +41,7 @@ import {
 import { focusGradeFront, resetGradeFront } from './grade-front'
 import { cardAspect, primeCardAspects } from './aspect'
 import { ABOUT_CARD_IDS, aboutPoses, whenAboutSlotsReady } from './layouts/about'
-import { clearPlainCover, createOrbVeil, ensurePlainCover } from './veil'
+import { createOrbVeil } from './veil'
 import {
   buildOrbSlots,
   clampOrbPitch,
@@ -87,7 +87,7 @@ const ORB_HOVER_EASE_MS = 360
 /** Carousel→orb: atmosphere fade, then logo reveal. */
 const ORB_ATMOS_FADE_MS = 420
 const ORB_LOGO_GROW_MS = 280
-/** Mobile carousel/chat Back — covered rebuild (intro-style grow), not reverse morph. */
+/** Mobile carousel/chat Back — bare rebuild (intro-style grow), not reverse morph. */
 const ORB_COVERED_RETURN_MS = 1000
 /** Dock orb↔about/piles — same beat order as carousel return, shorter. */
 const ORB_DETAIL_MIX = 0.14
@@ -953,7 +953,10 @@ export function Orchestrator() {
       })
     }
 
-    function playOrbEntrance(durationMs = 1100, opts?: { solid?: boolean }) {
+    function playOrbEntrance(
+      durationMs = 1100,
+      opts?: { solid?: boolean; bare?: boolean },
+    ) {
       if (orbEntranceTimer) {
         window.clearTimeout(orbEntranceTimer)
         orbEntranceTimer = 0
@@ -963,10 +966,14 @@ export function Orchestrator() {
 
       // Bridge intro frost with the veil: frost twin covers → bloom parks under
       // the stage → veil fades onto the resting wash (no raw-gradient gap).
-      // Mobile carousel Back uses solid (no filter) so the cover itself is cheap.
-      if (opts?.solid) orbVeil.arm({ solid: true, cover: true })
-      else orbVeil.arm({ frost: true })
-      orbVeil.el.getBoundingClientRect()
+      // bare: no cover — used to diagnose mobile Back grow / atmosphere / logo.
+      if (!opts?.bare) {
+        if (opts?.solid) orbVeil.arm({ solid: true, cover: true })
+        else orbVeil.arm({ frost: true })
+        orbVeil.el.getBoundingClientRect()
+      } else {
+        orbVeil.clear()
+      }
       resetGradeFront()
 
       syncOrbWorld()
@@ -981,9 +988,11 @@ export function Orchestrator() {
       })
       paintOrbView(false)
 
-      requestAnimationFrame(() => {
-        orbVeil.fadeOut(durationMs)
-      })
+      if (!opts?.bare) {
+        requestAnimationFrame(() => {
+          orbVeil.fadeOut(durationMs)
+        })
+      }
 
       return new Promise<void>((resolve) => {
         orbEntranceTimer = window.setTimeout(() => {
@@ -2032,8 +2041,8 @@ export function Orchestrator() {
     }
 
     /**
-     * Mobile carousel/chat Back (after solid cover has presented): rebuild orb under
-     * the cover from scale 0, then grow in. Keeps the reverse-morph path off iPhone.
+     * Mobile carousel/chat Back: rebuild orb from scale 0, then grow in (no reverse
+     * morph). Cover stripped for viz while diagnosing atmosphere / logo hitch.
      */
     async function enterOrbCoveredReturn(entry: {
       camera: OrbCamera
@@ -2068,7 +2077,7 @@ export function Orchestrator() {
       })
       debugStep('  posters', () => hydrateCardPosters(faceActors.map((actor) => actor.el)))
 
-      orbVeil.arm({ solid: true, cover: true })
+      orbVeil.clear()
       setOrbIntroLock(true)
       orbEntrancePlaying = false
       orbAtmosphere = 0
@@ -2079,7 +2088,6 @@ export function Orchestrator() {
 
       if (prefersReducedMotion()) {
         orbVeil.clear()
-        clearPlainCover()
         resetGradeFront()
         orbAtmosphere = 1
         orbMark.classList.add('is-in')
@@ -2094,8 +2102,7 @@ export function Orchestrator() {
         return
       }
 
-      await playOrbEntrance(ORB_COVERED_RETURN_MS, { solid: true })
-      clearPlainCover()
+      await playOrbEntrance(ORB_COVERED_RETURN_MS, { bare: true })
       if (mode !== 'orb') return
 
       await fadeOrbAtmosphere(0, 1, ORB_ATMOS_FADE_MS)
@@ -2126,13 +2133,13 @@ export function Orchestrator() {
           : (orbCameraBeforeCarousel ?? orbCameraHome())
         debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
 
-        // Narrow: hide carousel layers sync, plain cover, rebuild. Wide: reverse morph.
+        // Narrow: hide carousel layers sync, rebuild visible. Wide: reverse morph.
         // ?morph forces morph on mobile.
         // Do not await rAF before hide — on iPhone rAF is gated on present, so a wedged
         // carousel frame delayed waitFrames/setTimeout by ~12s in device timelines.
         const covered = orbNarrowViewport() && !debugFlag('morph')
         if (covered) {
-          debugMark('  sync hide + plain cover (mobile)')
+          debugMark('  sync hide + bare rebuild (mobile)')
           document.querySelector<HTMLElement>('.folio-carousel-host')?.style.setProperty(
             'display',
             'none',
@@ -2145,10 +2152,8 @@ export function Orchestrator() {
             card.style.visibility = 'hidden'
           }
           debugStep('release carousel', releaseCarouselForOrbReturn)
-          ensurePlainCover()
           debugFirstFrame('first frame')
           await enterOrbCoveredReturn({ camera, chat: opts?.chat })
-          clearPlainCover()
           debugMark('logo in, orb idle')
           return
         }
