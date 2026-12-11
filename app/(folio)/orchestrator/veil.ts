@@ -2,9 +2,12 @@
 export type OrbVeil = {
   el: HTMLElement
   clear: () => void
-  arm: (opts?: { frost?: boolean }) => void
+  arm: (opts?: { frost?: boolean; cover?: boolean }) => void
   fadeOut: (durationMs: number) => void
 }
+
+/** Above carousel chrome (910) so mobile Back can cover before the orb remounts. */
+const VEIL_COVER_Z = '960'
 
 export function createOrbVeil(): OrbVeil {
   const el = document.createElement('div')
@@ -16,13 +19,16 @@ export function createOrbVeil(): OrbVeil {
     el.style.transition = ''
     el.style.opacity = ''
     el.style.display = ''
+    el.style.zIndex = ''
     el.style.background = ''
     el.style.filter = ''
     el.style.animation = ''
   }
 
-  function arm(opts?: { frost?: boolean }) {
+  function arm(opts?: { frost?: boolean; cover?: boolean }) {
     el.style.transition = 'none'
+    el.style.display = 'block'
+    el.style.zIndex = opts?.cover ? VEIL_COVER_Z : ''
     if (opts?.frost) {
       el.style.background = 'rgba(255, 255, 255, 0.75)'
       el.style.filter = 'blur(150px)'

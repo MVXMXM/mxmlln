@@ -87,6 +87,8 @@ const ORB_HOVER_EASE_MS = 360
 /** Carousel→orb: atmosphere fade, then logo reveal. */
 const ORB_ATMOS_FADE_MS = 420
 const ORB_LOGO_GROW_MS = 280
+/** Mobile carousel/chat Back — covered rebuild (intro-style grow), not reverse morph. */
+const ORB_COVERED_RETURN_MS = 1000
 /** Dock orb↔about/piles — same beat order as carousel return, shorter. */
 const ORB_DETAIL_MIX = 0.14
 const ORB_DETAIL_LERP_MS = 700
@@ -981,18 +983,21 @@ export function Orchestrator() {
         orbVeil.fadeOut(durationMs)
       })
 
-      orbEntranceTimer = window.setTimeout(() => {
-        orbEntranceTimer = 0
-        orbVeil.clear()
-        resetGradeFront()
-        // folio-in drops the CSS z:660 boost — apply only after REST is parked under.
-        document.body.classList.add('folio-in')
-        const loader = document.querySelector<HTMLElement>('.IntroLoader')
-        if (loader) loader.style.display = 'none'
-        setOrbIntroLock(false)
-        orbEntrancePlaying = false
-        paintOrb(true)
-      }, durationMs)
+      return new Promise<void>((resolve) => {
+        orbEntranceTimer = window.setTimeout(() => {
+          orbEntranceTimer = 0
+          orbVeil.clear()
+          resetGradeFront()
+          // folio-in drops the CSS z:660 boost — apply only after REST is parked under.
+          document.body.classList.add('folio-in')
+          const loader = document.querySelector<HTMLElement>('.IntroLoader')
+          if (loader) loader.style.display = 'none'
+          setOrbIntroLock(false)
+          orbEntrancePlaying = false
+          paintOrb(true)
+          resolve()
+        }, durationMs)
+      })
     }
 
     function settleOrbIntro() {
@@ -2011,18 +2016,113 @@ export function Orchestrator() {
       }
     }
 
-    /** Inverse of orb→carousel: lerp ring poses back onto the sphere. */
+    /**
+     * Mobile carousel/chat Back: cover immediately, rebuild orb under the veil from
+     * scale 0 (same staging as first load). Avoids presenting a cold full 3D tree
+     * as the first uncovered frame — the reverse morph path that stalls iPhone Safari.
+     */
+    async function enterOrbCoveredReturn(entry: {
+      camera: OrbCamera
+      chat?: boolean
+    }) {
+      mode = 'orb'
+      markMode('orb')
+      setDetailHosts('orb')
+      if (pileExitTimer) {
+        window.clearTimeout(pileExitTimer)
+        pileExitTimer = 0
+      }
+      state.hoverPile = null
+      orbHoverId = null
+      applyHoverChrome(null, hitEls, pileEls)
+      resetGradeFront()
+
+      debugStep('  orb slots + cast', () => refreshOrbSlots(0))
+      debugStep('  attach orb stage', attachStageOrb)
+      orbCamera = { ...entry.camera }
+      orbCamTarget = { ...entry.camera }
+      orbLogoYaw = entry.camera.yaw
+      orbLogoPitch = entry.camera.pitch
+
+      const faceActors = castActors()
+      debugStep(`  orb surfaces x${faceActors.length}`, () => {
+        for (const actor of faceActors) {
+          applyCardSurface(actor.el, 'orb')
+          actor.el.style.pointerEvents = 'none'
+        }
+      })
+      debugStep('  posters', () => hydrateCardPosters(faceActors.map((actor) => actor.el)))
+
+      orbVeil.arm({ frost: true, cover: true })
+      setOrbIntroLock(true)
+      orbEntrancePlaying = false
+      orbAtmosphere = 0
+      orbMark.classList.remove('is-in')
+      orbLogoAnim.goToAndStop(0, true)
+      stage.style.pointerEvents = 'none'
+      paintOrb(true)
+      orbVeil.el.getBoundingClientRect()
+
+      if (prefersReducedMotion()) {
+        orbVeil.clear()
+        resetGradeFront()
+        orbAtmosphere = 1
+        orbMark.classList.add('is-in')
+        setOrbIntroLock(false)
+        paintOrb(true)
+        for (const actor of faceActors) actor.el.style.pointerEvents = 'auto'
+        stage.style.pointerEvents = 'auto'
+        stage.style.cursor = 'grab'
+        ensureOrbIdle()
+        finalizeOrbCarouselReturn({ chat: entry.chat })
+        orbCameraBeforeCarousel = null
+        return
+      }
+
+      await playOrbEntrance(ORB_COVERED_RETURN_MS)
+      if (mode !== 'orb') return
+
+      await fadeOrbAtmosphere(0, 1, ORB_ATMOS_FADE_MS)
+      if (mode !== 'orb') return
+
+      orbMark.classList.add('is-in')
+      await waitMs(ORB_LOGO_GROW_MS)
+      if (mode !== 'orb') return
+
+      for (const actor of faceActors) actor.el.style.pointerEvents = 'auto'
+      stage.style.pointerEvents = 'auto'
+      stage.style.cursor = 'grab'
+      ensureOrbIdle()
+      finalizeOrbCarouselReturn({ chat: entry.chat })
+      orbCameraBeforeCarousel = null
+      orbAtmosphere = 1
+    }
+
+    /** Inverse of orb→carousel: lerp ring poses back onto the sphere (desktop). */
     async function returnOrbFromCarousel(opts?: { chat?: boolean }) {
       debugMark(`returnOrbFromCarousel${orbCarouselLock ? ' (locked, ignored)' : ''}`)
       if (orbCarouselLock) return
       orbCarouselLock = true
       stopOrbIdle()
       try {
-        // Screen→orb-world before teardown so the morph starts on-pixel.
         const camera = debugFlag('homecam')
           ? orbCameraHome()
           : (orbCameraBeforeCarousel ?? orbCameraHome())
         debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
+
+        // Narrow: covered rebuild. Wide: reverse morph. ?morph forces morph on mobile.
+        const covered = orbNarrowViewport() && !debugFlag('morph')
+        if (covered) {
+          debugMark('  covered rebuild (mobile)')
+          orbVeil.arm({ frost: true, cover: true })
+          orbVeil.el.getBoundingClientRect()
+          debugStep('release carousel', releaseCarouselForOrbReturn)
+          debugFirstFrame('first frame')
+          await enterOrbCoveredReturn({ camera, chat: opts?.chat })
+          debugMark('logo in, orb idle')
+          return
+        }
+
         const fromPoses = debugStep('snapshot poses', () => snapshotPosesForOrbWorld(camera))
         debugMark(`  ${fromPoses.size} cards morph from screen`)
         debugStep('release carousel', releaseCarouselForOrbReturn)
