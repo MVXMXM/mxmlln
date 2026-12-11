@@ -2019,7 +2019,10 @@ export function Orchestrator() {
       stopOrbIdle()
       try {
         // Screen→orb-world before teardown so the morph starts on-pixel.
-        const camera = orbCameraBeforeCarousel ?? orbCameraHome()
+        const camera = debugFlag('homecam')
+          ? orbCameraHome()
+          : (orbCameraBeforeCarousel ?? orbCameraHome())
+        debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
         const fromPoses = debugStep('snapshot poses', () => snapshotPosesForOrbWorld(camera))
         debugMark(`  ${fromPoses.size} cards morph from screen`)
         debugStep('release carousel', releaseCarouselForOrbReturn)

@@ -109,7 +109,8 @@ export function startFolioDebug() {
   }
   raf = requestAnimationFrame(tick)
   const sha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local'
-  log(`debug on — build ${sha}${debugFlag('nomorph') ? ' — nomorph' : ''}`)
+  const flags = ['nomorph', 'homecam', 'nohost', 'novideo'].filter(debugFlag)
+  log(`debug on — build ${sha}${flags.length ? ` — ${flags.join(', ')}` : ''}`)
 
   return () => {
     cancelAnimationFrame(raf)

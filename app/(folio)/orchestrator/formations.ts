@@ -1858,6 +1858,7 @@ export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   debugStep('  dispose carousel', disposeCarousel)
   stopOrbit()
   debugStep('  dehydrate stage media', refreshPileMedia)
+  if (debugFlag('nohost')) document.querySelector('.folio-carousel-host')?.remove()
   document
     .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
     .forEach((el) => {
