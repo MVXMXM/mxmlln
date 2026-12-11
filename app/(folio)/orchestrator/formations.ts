@@ -134,6 +134,7 @@ function stopForCardIndex(cardIndex: number, cardCount: number, stopCount: numbe
 }
 
 let carousel: CarouselState | null = null
+let carouselVideoCard: HTMLElement | null = null
 let carouselChrome: HTMLElement | null = null
 let carouselHeadline: HTMLElement | null = null
 let carouselStepper: HTMLElement | null = null
@@ -518,6 +519,8 @@ function disposeCarousel() {
   carouselHeadline = null
   carouselStepper = null
   removeChatOrCarouselBack()
+  if (carouselVideoCard) dehydrateCard(carouselVideoCard)
+  carouselVideoCard = null
   if (!carousel) return
   carousel.dispose()
   carousel = null
@@ -785,8 +788,26 @@ function carouselMetrics(count: number) {
 }
 
 function styleCarouselCard(card: HTMLElement, size: number) {
-  hydrateCard(card)
+  if (card !== carouselVideoCard) dehydrateCard(card)
   applyCardSurface(card, 'carousel', { size })
+}
+
+function syncCarouselVideo() {
+  if (!carousel) return
+  const index = activeCarouselIndex()
+  const focused = carousel.cards[index] ?? null
+  if (carouselVideoCard && carouselVideoCard !== focused) {
+    dehydrateCard(carouselVideoCard)
+    carouselVideoCard = null
+  }
+  const resting =
+    !carousel.drag &&
+    !carousel.springFrame &&
+    Math.abs(carousel.offset - index * carousel.step) < 1e-3
+  if (focused && resting && !carouselVideoCard) {
+    carouselVideoCard = focused
+    hydrateCard(focused)
+  }
 }
 
 function clampCarouselIndex(index: number, total = carousel?.cards.length ?? 0) {
@@ -918,6 +939,7 @@ function paintCarousel(logical: number, stepperIndex?: number) {
   window.__folioSetChatPoses?.(poses)
   carousel.offset = logical
   syncCarouselStepper(stepperIndex)
+  syncCarouselVideo()
 }
 
 function stopCarouselSpring() {
