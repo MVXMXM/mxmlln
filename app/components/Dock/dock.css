@@ -263,24 +263,17 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Press: brighter glass + quick shrink — same lightness cue as the chat bar. */
-.mx-dock .dockOrbButton:has(.dockOrbHit:active) {
-  transform: scale(0.92);
+/* Press cue on the icon only — tint/scale on the frosted host forced a multi-second
+   composite over the carousel on iPhone and delayed `click` until the frame presented. */
+.mx-dock .dockOrbHit .dockInfoIcon {
   transition:
-    width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    min-width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.08s,
-    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.1s ease,
+    transform 0.1s ease;
 }
 
-.mx-dock .dockOrbButton:has(.dockOrbHit:active) .dockGlassTint {
-  background-color: rgba(255, 255, 255, 0.95);
-  transition-duration: 0.08s;
-}
-
-.mx-dock .dockOrbButton:has(.dockOrbHit:active) .dockGlassTint::before {
-  opacity: 1;
-  transition-duration: 0.08s;
+.mx-dock .dockOrbHit:active .dockInfoIcon {
+  opacity: 0.4;
+  transform: scale(0.88);
 }
 
 .mx-dock .dockComposerShell {

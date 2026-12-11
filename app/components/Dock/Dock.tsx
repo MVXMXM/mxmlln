@@ -121,6 +121,8 @@ export function Dock({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** iPhone can wedge a frame on :active before `click` fires — Back runs on pointerup. */
+  const backPointerHandled = useRef(false);
   const activeItem = activeItemProp ?? uncontrolledItem;
   const panelOpen = Boolean(panel) || closing;
   const showComposerGlass = !panelOpen;
@@ -272,7 +274,26 @@ export function Dock({
           >
             {showComposerGlass ? <DockGlass /> : null}
             {showBack ? (
-              <button type="button" className="dockOrbHit" onClick={onBack} aria-label="Back">
+              <button
+                type="button"
+                className="dockOrbHit"
+                aria-label="Back"
+                onPointerUp={(event) => {
+                  if (event.button > 0) return
+                  backPointerHandled.current = true
+                  onBack?.()
+                  queueMicrotask(() => {
+                    backPointerHandled.current = false
+                  })
+                }}
+                onClick={(event) => {
+                  if (backPointerHandled.current) {
+                    event.preventDefault()
+                    return
+                  }
+                  onBack?.()
+                }}
+              >
                 <ChevronLeft className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
               </button>
             ) : (
