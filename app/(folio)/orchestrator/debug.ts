@@ -54,6 +54,26 @@ export function debugStep<T>(label: string, run: () => T): T {
   return out
 }
 
+/** Rendered card boxes as the engine projects them (forces layout). */
+export function debugCards(label: string) {
+  if (!enabled) return
+  const area = window.innerWidth * window.innerHeight
+  let visible = 0
+  let max = 0
+  let maxBox = ''
+  for (const card of document.querySelectorAll<HTMLElement>('.folio-card-stage .Card')) {
+    if (Number(getComputedStyle(card).opacity) < 0.02) continue
+    visible++
+    const rect = card.getBoundingClientRect()
+    const ratio = (rect.width * rect.height) / area
+    if (ratio > max) {
+      max = ratio
+      maxBox = `${Math.round(rect.width)}x${Math.round(rect.height)}`
+    }
+  }
+  debugMark(`${label}: ${visible} visible, largest ${maxBox} (${max.toFixed(1)}x screen)`)
+}
+
 /** Waits for the next painted frame and logs how long it took. */
 export function debugFirstFrame(label: string) {
   if (!enabled) return
@@ -88,7 +108,8 @@ export function startFolioDebug() {
     raf = requestAnimationFrame(tick)
   }
   raf = requestAnimationFrame(tick)
-  log('debug on — tap Back')
+  const sha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local'
+  log(`debug on — build ${sha}${debugFlag('nomorph') ? ' — nomorph' : ''}`)
 
   return () => {
     cancelAnimationFrame(raf)

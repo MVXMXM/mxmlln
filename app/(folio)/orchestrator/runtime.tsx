@@ -20,7 +20,14 @@ import {
   unmountCardVideo,
 } from './actors'
 import { clearFolioBridge, installFolioBridge } from './bridge'
-import { debugFirstFrame, debugMark, debugStep, startFolioDebug } from './debug'
+import {
+  debugCards,
+  debugFirstFrame,
+  debugFlag,
+  debugMark,
+  debugStep,
+  startFolioDebug,
+} from './debug'
 import {
   closePileCarousel,
   finalizeOrbCarouselReturn,
@@ -1794,7 +1801,15 @@ export function Orchestrator() {
       try {
         if (from === 'orb' && isDetailMode(next)) await leaveOrbToDetail(next, token)
         else if (isDetailMode(from) && next === 'orb') {
-          await enterOrb(from, { fromPoses: snapshotPosesForOrbWorld(orbCameraHome()), token })
+          debugMark(`detail → orb from ${from}`)
+          const entered = enterOrb(from, {
+            fromPoses: snapshotPosesForOrbWorld(orbCameraHome()),
+            token,
+          })
+          debugCards('after enterOrb')
+          debugFirstFrame('first frame')
+          await entered
+          debugMark('logo in, orb idle')
         }
         else if (isDetailMode(from) && isDetailMode(next)) await crossfadeDetails(next, token)
       } finally {
@@ -2006,10 +2021,20 @@ export function Orchestrator() {
         // Screen→orb-world before teardown so the morph starts on-pixel.
         const camera = orbCameraBeforeCarousel ?? orbCameraHome()
         const fromPoses = debugStep('snapshot poses', () => snapshotPosesForOrbWorld(camera))
+        debugMark(`  ${fromPoses.size} cards morph from screen`)
         debugStep('release carousel', releaseCarouselForOrbReturn)
+        if (debugFlag('nomorph')) {
+          debugStep('enterOrb sync (nomorph)', () => enterOrb(mode, { camera, chat: opts?.chat }))
+          debugCards('after enterOrb')
+          debugFirstFrame('first frame')
+          finalizeOrbCarouselReturn({ chat: opts?.chat })
+          orbCameraBeforeCarousel = null
+          return
+        }
         const entered = debugStep('enterOrb sync', () =>
           enterOrb(mode, { fromPoses, camera, chat: opts?.chat }),
         )
+        debugCards('after enterOrb')
         debugFirstFrame('first frame')
         await entered
         debugMark('logo in, orb idle')
