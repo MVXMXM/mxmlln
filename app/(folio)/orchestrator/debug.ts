@@ -108,12 +108,18 @@ export function startFolioDebug() {
     raf = requestAnimationFrame(tick)
   }
   raf = requestAnimationFrame(tick)
+  const railStyle = document.createElement('style')
+  if (debugFlag('keeprail')) railStyle.textContent = '.mx-dock .dockModeRail { display: flex !important; }'
+  if (debugFlag('norail')) railStyle.textContent = '.mx-dock .dockModeRail { display: none !important; }'
+  document.head.append(railStyle)
+
   const sha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local'
-  const flags = ['nomorph', 'homecam', 'nohost', 'novideo'].filter(debugFlag)
+  const flags = ['nomorph', 'homecam', 'nohost', 'novideo', 'keeprail', 'norail'].filter(debugFlag)
   log(`debug on — build ${sha}${flags.length ? ` — ${flags.join(', ')}` : ''}`)
 
   return () => {
     cancelAnimationFrame(raf)
+    railStyle.remove()
     for (const type of types) window.removeEventListener(type, onInput, { capture: true })
     panel?.remove()
     panel = null
