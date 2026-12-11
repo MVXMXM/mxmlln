@@ -1,4 +1,3 @@
-/** Full-viewport wash at rest; focusGradeFront tightens into a spotlight on hover. */
 export const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   position: 'fixed',
   zIndex: '2',
@@ -16,7 +15,6 @@ export const GRADE_FRONT_REST: Partial<CSSStyleDeclaration> = {
   transition: 'all 0.5s ease',
 }
 
-/** Orb keeps the full bloom; pile rows get a soft rectangle over the whole row. */
 const GRADE_FOCUS_SIZE = 600
 const GRADE_FOCUS_BLUR = 50
 const GRADE_FOCUS_RADIUS = 400
@@ -28,7 +26,6 @@ const GRADE_FOCUS_ROW_BLUR = 40
 export function resetGradeFront() {
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
   if (!gradeFront) return
-  // Kill leftover intro/focus transitions so REST geometry & opacity snap cleanly.
   gradeFront.style.transition = 'none'
   Object.assign(gradeFront.style, GRADE_FRONT_REST)
   gradeFront.style.transition = ''

@@ -32,7 +32,6 @@ function refreshPileMedia() {
   if (stage) window.dehydratePileMedia?.(stage)
 }
 
-/** Cards attached for the current view — the rest of the catalog is detached. */
 function orchestratorCards() {
   return window.__folioCastCards?.() ?? []
 }
@@ -117,19 +116,7 @@ const CAROUSEL_WHEEL_LIVE_MS = 50
 
 const CAROUSEL_STIFFNESS = 420
 const CAROUSEL_DAMPING = 36
-/** Cap stepper dots only — ring math still uses the full session. */
-const CAROUSEL_MAX_STOPS = 10
-/** Live neighbors of the focused index (radius 3 ⇒ up to 7 cards in DOM). */
 const CAROUSEL_LIVE_RADIUS = 3
-
-function stepperStopCount(cardCount: number) {
-  return Math.min(Math.max(cardCount, 0), CAROUSEL_MAX_STOPS)
-}
-
-function cardIndexForStop(stop: number, cardCount: number, stopCount: number) {
-  if (stopCount <= 1 || cardCount <= 1) return 0
-  return Math.round((stop * (cardCount - 1)) / (stopCount - 1))
-}
 
 function stopForCardIndex(cardIndex: number, cardCount: number, stopCount: number) {
   if (stopCount <= 1 || cardCount <= 1) return 0
@@ -149,13 +136,10 @@ let carouselGlassDispose: (() => void) | null = null
 
 export const ORBIT_INTRO_MS = 700
 export const ORBIT_HOLD_MS = 2000
-/** Shorter hold for pile browse — chat keeps ORBIT_HOLD_MS. */
 export const PILE_ORBIT_HOLD_MS = 450
 export const ORBIT_TRAVEL_MS = 1100
-/** Carousel→orb reverse morph (forward orb/pile→carousel shares ORBIT_INTRO_MS). */
-export const ORB_CAROUSEL_INTRO_MS = ORBIT_INTRO_MS * 2
-/** Presenter mix for carousel→orb (forward uses presenter default 0.18). */
-export const ORB_CAROUSEL_MIX = 0.09
+export const ORB_CAROUSEL_INTRO_MS = ORBIT_INTRO_MS
+export const ORB_CAROUSEL_MIX = 0.14
 
 const ORBIT_REORBIT_CULL_MS = 160
 const ORBIT_REORBIT_MS = 400
@@ -202,7 +186,6 @@ export function chatSessionOpen() {
 }
 
 export function orbitRevealWaitMs() {
-    // After a reveal the clock is stale; don't treat an old start as "hold already done".
   const orbiting = document.querySelector('.folio-masonry.is-orbit')
   if (!orbitStartedAt || !orbiting) return ORBIT_INTRO_MS + ORBIT_HOLD_MS
   return Math.max(0, orbitStartedAt + ORBIT_INTRO_MS + ORBIT_HOLD_MS - performance.now())
@@ -223,7 +206,6 @@ function stopOrbit() {
   orbitFrame = 0
 }
 
-/** Edge-to-edge along the arc — 1.25 ⇒ a 0.25-card gutter between neighbors. */
 const ORBIT_PACK = 1.25
 
 function clampRingRadius(count: number, radius: number, cardSize: number) {
@@ -246,8 +228,7 @@ function orbitMetrics(count: number) {
   const logoHalf = 150
   const tight = (logoHalf + 20) / Math.max(0.35, 1 - 0.55 * ratio)
   const uncapped = wide + (tight - wide) * orbitTighten
-  // Size from the uncapped ring — clamping radius must not shrink cards or the
-  // first submit packs larger than later ones that share the same angular step.
+  // Size from the uncapped ring: clamping radius must not shrink cards.
   let size = Math.max(28, uncapped * ratio)
   const radius = clampRingRadius(count, uncapped, size)
   
@@ -295,7 +276,6 @@ function thumbCard(card: HTMLElement) {
   applyCardSurface(card, 'orbit', metrics)
 }
 
-/** Resolve meta URLs → catalog ids (Orchestrator actors). */
 export function cardIdsForAnswer(urls: string[]): string[] {
   const seen = new Set<string>()
   const ids: string[] = []
@@ -330,15 +310,13 @@ function markChatSession() {
   page()?.classList.add('is-chat-session')
 }
 
-/** Keyboard-latch shell before submit. Skipped in about/work — is-chat-session
- *  collapses their headers & chrome, which is only right once a session starts. */
+// Skipped in about/work: is-chat-session collapses their chrome, only right once a session starts.
 export function enterChatSessionMobile() {
   const mode = document.body.dataset.folioMode
   if (mode === 'about' || mode === 'piles') return
   markChatSession()
 }
 
-/** Drop mobile shell chrome when composer blurs before a real chat session starts. */
 export function leaveChatSessionMobile() {
   if (chatSessionActive) return
   page()?.classList.remove('is-chat-session')
@@ -369,7 +347,6 @@ function endChatSessionChrome(grid: HTMLElement) {
   page()?.classList.remove('is-chat-session')
   delete document.body.dataset.folioCarouselSource
   const marked = document.body.dataset.folioMode
-  // About/piles own the stage — don't yank back to orb after a dock mode switch.
   if (marked === 'about' || marked === 'piles') {
     window.__folioUnlockStageOffset?.()
     refreshPileMedia()
@@ -422,7 +399,6 @@ export function beginFolioSession(grid: HTMLElement) {
   }
   if (hidePoses.size) window.__folioSetChatPoses?.(hidePoses, { snap: true, lerp: false })
 
-  // Pile poses are already in viewport/stage space — no stack offset conversion.
   const fromPoses = new Map<string, Pose>()
   for (const card of orbitCards) {
     const id = card.dataset.cardId
@@ -473,7 +449,6 @@ export function folioBackSource() {
   return folioBack
 }
 
-/** Dock swaps Info for Back while a source is set. */
 export function onFolioBackChange(listener: () => void) {
   window.addEventListener(FOLIO_BACK_EVENT, listener)
   return () => window.removeEventListener(FOLIO_BACK_EVENT, listener)
@@ -504,7 +479,6 @@ function detailBackActive() {
   return (mode === 'about' || mode === 'piles') && folioBack === 'detail'
 }
 
-/** Chat/carousel teardown must not steal the about/piles Back control. */
 function removeChatOrCarouselBack() {
   if (detailBackActive()) return
   removeFolioBack()
@@ -635,17 +609,7 @@ function syncCarouselStepper(activeOverride?: number) {
   }
 }
 
-function lockCarouselPillWidth(pill: HTMLElement, count: number) {
-  const dot = 10
-  const active = 40
-  const gap = 10
-  const padX = 44
-  const width = padX + (count - 1) * dot + active + Math.max(0, count - 1) * gap
-  pill.style.width = `${width}px`
-  pill.style.minWidth = `${width}px`
-}
-
-function mountCarouselStepper(cardCount: number) {
+function mountCarouselStepper() {
   cancelCarouselProgress()
   carouselChrome?.remove()
   carouselChrome = null
@@ -662,42 +626,6 @@ function mountCarouselStepper(cardCount: number) {
   headline.className = 'folio-carousel-headline'
   chrome.appendChild(headline)
 
-  // Stepper paused while we test dense carousels (e.g. full orb catalog).
-  // const stops = stepperStopCount(cardCount)
-  // if (stops >= 2) {
-  //   const root = document.createElement('div')
-  //   root.className = 'folio-carousel-stepper'
-  //
-  //   const pill = document.createElement('div')
-  //   pill.className = 'folio-carousel-pill'
-  //   pill.setAttribute('role', 'tablist')
-  //   pill.setAttribute('aria-label', 'Card pages')
-  //   for (let i = 0; i < stops; i++) {
-  //     const cardIndex = cardIndexForStop(i, cardCount, stops)
-  //     const dot = document.createElement('button')
-  //     dot.type = 'button'
-  //     dot.className = 'folio-carousel-dot'
-  //     dot.setAttribute('role', 'tab')
-  //     dot.setAttribute('aria-label', `Show card ${cardIndex + 1}`)
-  //     const fill = document.createElement('span')
-  //     fill.className = 'folio-carousel-dot-fill'
-  //     fill.setAttribute('aria-hidden', 'true')
-  //     dot.appendChild(fill)
-  //     dot.addEventListener('click', (event) => {
-  //       event.preventDefault()
-  //       pauseCarouselAutoplay()
-  //       snapCarousel(cardIndexForStop(i, cardCount, stops))
-  //     })
-  //     pill.appendChild(dot)
-  //   }
-  //   lockCarouselPillWidth(pill, stops)
-  //   root.appendChild(pill)
-  //   chrome.appendChild(root)
-  //   carouselStepper = root
-  //   carouselPlaying = !motion()
-  // }
-  void cardCount
-
   document.body.appendChild(chrome)
   carouselChrome = chrome
   carouselHeadline = headline
@@ -708,7 +636,7 @@ function mountCarouselStepper(cardCount: number) {
   carouselGlassDispose = () => {
     for (const dispose of glassDisposers) dispose()
   }
-    // After paint — otherwise the expand transition never runs.
+  // After paint, or the expand transition never runs.
   requestAnimationFrame(() => {
     chrome.classList.add('is-in')
     syncCarouselStepperPos()
@@ -716,7 +644,7 @@ function mountCarouselStepper(cardCount: number) {
   if (carouselStepper) syncCarouselStepper()
 }
 
-/** Matches FolioEngine’s 16px lattice (background dots / title shift). */
+// Matches FolioEngine’s 16px lattice.
 export const FOLIO_GRID = 16
 
 export function snapFolioGrid(
@@ -731,7 +659,7 @@ export function snapFolioGrid(
 
 export function folioFocusMetrics() {
   const { width: vw, height: vh, top, left } = folioViewport()
-    // Even grid units so size/2 stays on-lattice (edges + center share the grid).
+  // Even grid units so size/2 stays on-lattice.
   let size = snapFolioGrid(Math.min(336, Math.max(256, vw * 0.38)))
   if ((size / FOLIO_GRID) % 2 !== 0) size -= FOLIO_GRID
   const cardTop = snapFolioGrid(top + vh / 2 - size / 2)
@@ -780,13 +708,10 @@ function orbitThumbSize(count: number) {
 
 function carouselMetrics(count: number) {
   const { size, focusX, focusY } = folioFocusMetrics()
-  // Pack to the loading-orbit step so chat answers and pile opens share circumference.
-  // Chat: orbitCards ≈ ORBIT_LOADING_LIMIT. Pile open skips orbit — fall back to that limit
-  // instead of session/pile length (e.g. 8), which widens step to ~45° and drops neighbors.
+  // Pile open skips orbit: fall back to ORBIT_LOADING_LIMIT, or the step widens to ~45° and drops neighbors.
   const packCount = Math.max(orbitCards.length || ORBIT_LOADING_LIMIT, count, 1)
   const step = (Math.PI * 2) / packCount
   const n = Math.max(packCount, 2)
-  // Exact ORBIT_PACK chord (0.25-card gutter) at every screen size.
   const radius = (size * ORBIT_PACK) / (2 * Math.sin(Math.PI / n))
   return { size, radius, step, cx: focusX, cy: focusY + radius, focusX, focusY }
 }
@@ -854,10 +779,7 @@ function openArcContains(from: number, delta: number, barrier: number) {
   return t > 1e-9 && t < -delta - 1e-9
 }
 
-/**
- * Slide along the shortest arc that does not cross the focused card.
- * Shortest-path alone lets right-side cards hop through the top.
- */
+// Shortest-path alone lets right-side cards hop through the top.
 function arcAvoidingBarrier(from: number, to: number, barrier: number) {
   const tau = Math.PI * 2
   const short = angleDelta(from, to)
@@ -920,7 +842,6 @@ function applyOrbitSurfaceProgress(
   sizeWide: number,
   t: number,
 ) {
-  // t=0 orbit thumb → t=1 carousel/pile chrome
   const orbitT = size / Math.max(sizeWide, 1)
   const radius = lerp(Math.max(2, 16 * orbitT), ORCH.radius, t)
   const border = lerp(0, ORCH.border, t)
@@ -936,10 +857,7 @@ function carouselLiveRange(focus: number, total: number) {
   return { lo, hi }
 }
 
-/**
- * Pose/visibility window only — do not setCast/detach here.
- * Safari flashes the orb when nodes are removed from preserve-3d mid orb→carousel.
- */
+// Never setCast/detach here: Safari flashes the orb when nodes leave preserve-3d mid orb→carousel.
 function syncCarouselWindow(logical: number) {
   if (!carousel) return
   const { cards, step, size } = carousel
@@ -986,7 +904,7 @@ function paintCarousel(logical: number, stepperIndex?: number) {
     const next = id ? allPoses.get(id) : undefined
     if (id && next) poses.set(id, next)
   }
-  // Park off-window cards in place so Safari doesn't keep stale orb transforms live.
+  // Park in place; Safari keeps stale orb transforms live otherwise.
   for (let i = 0; i < total; i += 1) {
     if (i >= lo && i <= hi) continue
     const id = ids[i]
@@ -1032,11 +950,7 @@ function resolveGestureSnapIndex(fromOffset: number, originIndex: number, veloci
   return clampCarouselIndex(next, cards.length)
 }
 
-/**
- * After nearly landing on a neighbor, further input is a new interaction — slide the ±1
- * window so keep-scrolling / flick-flick can walk the arc without waiting for settle.
- * Crossing halfway alone must not open the next page (that would let one flick skip).
- */
+// Crossing halfway alone must not open the next page, or one flick skips a card.
 function advanceGestureOriginIfNeeded() {
   if (!carousel) return
   const { step, cards } = carousel
@@ -1138,7 +1052,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
   const metrics = carouselMetrics(cards.length)
   grid.classList.add('is-carousel')
   cards.forEach((card) => styleCarouselCard(card, metrics.size))
-  mountCarouselStepper(cards.length)
+  mountCarouselStepper()
   const origin = cards.length
     ? ((Math.round(startIndex) % cards.length) + cards.length) % cards.length
     : 0
@@ -1146,7 +1060,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
 
   const onWheel = (event: WheelEvent) => {
     if (!carousel) return
-    // Masonry is pointer-events:none — listen on window so wheel works off-card.
+    // Masonry is pointer-events:none, so wheel listens on window.
     if (event.target instanceof Element) {
       if (event.target.closest('textarea, input, select, [contenteditable="true"]')) return
     }
@@ -1154,9 +1068,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     pauseCarouselAutoplay()
     const delta = (event.deltaY + event.deltaX) * CAROUSEL_WHEEL_GAIN
     const now = performance.now()
-    // New interaction once the live window lapses — re-arm even mid-spring so flick-flick isn’t blocked.
     if (now >= carousel.inputUntil) {
-      // Normalize so origin stays near [0, n) while offset may sit past the seam.
       settleCarouselBounds()
       carousel.gestureOrigin = activeCarouselIndex()
     }
@@ -1205,7 +1117,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     if (Math.hypot(dx, dy) > 3) drag.moved = true
     const now = performance.now()
     const dt = Math.max(1, now - drag.lastT)
-    // Negate so content follows the finger (swipe left → next). Wheel path stays as-is.
+    // Negated vs wheel: content follows the finger.
     const instant = -(event.clientX - drag.lastX + (event.clientY - drag.lastY)) / dt
     drag.velocity = drag.velocity * 0.65 + instant * 0.35
     drag.lastX = event.clientX
@@ -1240,8 +1152,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     const card = drag.card
     if (!card || !carousel.cards.includes(card)) return
     const index = carousel.cards.indexOf(card)
-    // Pointer capture suppresses the natural click — synthesize one so off-state
-    // taps both slide into focus and open (same path as the focused card).
+    // Pointer capture suppresses the natural click.
     if (index !== activeCarouselIndex()) {
       pauseCarouselAutoplay()
       snapCarousel(index)
@@ -1258,7 +1169,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     if (!card || !carousel.cards.includes(card)) return
     const index = carousel.cards.indexOf(card)
     if (index === activeCarouselIndex()) return
-    // Bring off-state cards into focus; leave the event alone so openCard still runs.
+    // Leave the event alone so openCard still runs.
     pauseCarouselAutoplay()
     snapCarousel(index)
   }
@@ -1575,7 +1486,6 @@ export function revealSessionCards(
     for (const card of sessionCards) {
       const id = card.dataset.cardId
       if (!id) continue
-      // hide via presenter
     }
     const hide = new Map<string, Pose>()
     for (const card of sessionCards) {
@@ -1645,7 +1555,6 @@ export function revealSessionCards(
       kept[i] === focusCard ? 0 : arcAvoidingBarrier(from, toAngles[i]!, barrier),
     )
 
-    // One continuous expand: grow ring + focus spin + slide into slots + cull.
     await animateMs(motion() ? 0 : ORBIT_TRAVEL_MS, token, (t) => {
       const radius = lerp(startRing.radius, endRing.radius, t)
       const size = radius * lerp(startRatio, endRatio, t)
@@ -1729,12 +1638,10 @@ function ensureCarouselHost(): HTMLElement {
   return host
 }
 
-/** Carousel/chat exit, or detail (about/piles) → orb. Rendered by the dock. */
 export function mountFolioBack(source: FolioBackSource = 'pile') {
   setFolioBack(source)
 }
 
-/** Direct pile/orb → carousel lerp (no orbit bridge). */
 export function openPileCarousel(
   cards: HTMLElement[],
   opts?: { source?: 'pile' | 'orb'; startIndex?: number },
@@ -1753,7 +1660,7 @@ export function openPileCarousel(
   window.scrollTo(0, 0)
   window.__folioUnlockStageOffset?.()
 
-  // Orb: screen centers for place, logical pose boxes for size (skip perspective AABBs).
+  // Orb: screen centers for place, logical pose boxes for size; perspective AABBs are wrong here.
   const focusCard = cards[startIndex]
   const focusId = focusCard?.dataset.cardId
   const preSnapshots =
@@ -1790,7 +1697,7 @@ export function openPileCarousel(
 
     const keep = new Set(cards)
     const ids = cardIds(cards)
-    // Stage-local poses — avoids viewport↔stage conversion drift after scroll.
+    // Stage-local poses avoid viewport↔stage drift after scroll.
     const stageEl = document.querySelector<HTMLElement>('.folio-card-stage')
     const sr = stageEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
     const snapshots = preSnapshots ?? window.__folioLocalSnapshot?.() ?? new Map()
@@ -1858,7 +1765,7 @@ export function openPileCarousel(
       if (hero) hero.z = 60
     }
 
-    // mountCarousel / paintCarousel speak viewport — keep those metrics in viewport space.
+    // mountCarousel / paintCarousel speak viewport space.
     const viewportRing: RingPose = {
       cx: metrics.cx,
       cy: metrics.cy,
@@ -1872,7 +1779,6 @@ export function openPileCarousel(
     const finish = () => {
       if (token !== motionToken) return
       window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
-      // Seed carousel state with viewport metrics; first paint converts via live stage offset.
       mountCarousel(host, cards, startIndex)
       if (carousel) {
         carousel.cx = viewportRing.cx
@@ -1901,13 +1807,9 @@ export function openPileCarousel(
   requestAnimationFrame(() => requestAnimationFrame(run))
 }
 
-/**
- * Stop carousel physics/chrome but leave cards where they are (for orb reverse morph).
- * Returns a local pose snapshot of the session cards.
- */
 export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   ++motionToken
-  // Prefer visible window cards — off-window poses are parked at opacity 0.
+  // Off-window poses are parked at opacity 0.
   const session = sessionCards.length ? sessionCards : carousel?.cards ?? []
   const live = session.filter((card) => card.style.visibility !== 'hidden')
   const ids = cardIds(live.length ? live : session)
@@ -1926,7 +1828,6 @@ export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   return fromPoses
 }
 
-/** Finish orb←carousel after the reverse morph settles. */
 export function finalizeOrbCarouselReturn(opts?: { chat?: boolean }) {
   sessionCards = []
   orbitCards = []
@@ -1938,7 +1839,6 @@ export function finalizeOrbCarouselReturn(opts?: { chat?: boolean }) {
   }
 }
 
-/** Direct carousel → piles handoff (surface restore; runtime lerps poses). */
 export function closePileCarousel(): Promise<void> {
   const token = ++motionToken
   removeFolioBack()
@@ -1973,7 +1873,6 @@ export function exitChatSession(opts?: { restoreStage?: boolean }) {
   const keepStage = !restoreStage || detailMode
   const inResult =
     marked === 'carousel' || Boolean(document.querySelector('.folio-masonry.is-result'))
-  // Same reverse morph as orb carousel Back — avoid snapping to overview.
   if (inResult && window.__folioReturnOrbFromCarousel && restoreStage) {
     page()?.classList.remove('is-chat-session')
     void window.__folioReturnOrbFromCarousel({ chat: true })
@@ -1996,7 +1895,6 @@ export function exitChatSession(opts?: { restoreStage?: boolean }) {
     orbitCards = []
     delete document.body.dataset.folioCarouselSource
     window.__folioUnlockStageOffset?.()
-    // Dock about/work already owns the stage — don't default "about" → orb.
     if (!keepStage) {
       const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
       for (const card of orchestratorCards()) {

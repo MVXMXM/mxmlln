@@ -54,7 +54,7 @@ export function debugStep<T>(label: string, run: () => T): T {
   return out
 }
 
-/** Rendered card boxes as the engine projects them (forces layout). */
+// Forces layout.
 export function debugCards(label: string) {
   if (!enabled) return
   const area = window.innerWidth * window.innerHeight
@@ -74,7 +74,6 @@ export function debugCards(label: string) {
   debugMark(`${label}: ${visible} visible, largest ${maxBox} (${max.toFixed(1)}x screen)`)
 }
 
-/** Waits for the next painted frame and logs how long it took. */
 export function debugFirstFrame(label: string) {
   if (!enabled) return
   const start = performance.now()

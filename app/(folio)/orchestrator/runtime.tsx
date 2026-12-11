@@ -69,25 +69,18 @@ import type { FolioMode, FolioPileName, PileLayoutState, Pose } from './types'
 const ORB_LOGO_PATH = '/assets/LogoSpin2026.json'
 const ORB_LOGO_PAUSE_MS = 120
 const ORB_CAM_MIX = 0.22
-/** Deg/frame at 60fps — ~1.2°/s turntable drift when idle. */
 const ORB_IDLE_SPIN = 0.02
-/** Per-frame mix toward aim frame (was 0.32; /1.5 for slower face turns). */
 const ORB_LOGO_AIM_MIX = 0.213
-/** Wait before facing the user again — bridges gaps between nearby cards. */
 const ORB_LOGO_RETURN_DELAY_MS = 280
-/** Orb click: rotate selected card to center + fade logo before carousel. */
 const ORB_CENTER_MS = 1040
-/** Hover-off ease; hover-on is ~2× slower (half mix / double fade). */
 const ORB_HOVER_OFF_MIX = 0.35
 const ORB_HOVER_ON_MIX = ORB_HOVER_OFF_MIX / 2
 const ORB_HOVER_OFF_FADE_MS = 300
 const ORB_HOVER_ON_FADE_MS = ORB_HOVER_OFF_FADE_MS * 2
 /** Keep idle spin from stop()ing the hover-off lerp. */
 const ORB_HOVER_EASE_MS = 360
-/** Carousel→orb: atmosphere fade, then logo reveal. */
-const ORB_ATMOS_FADE_MS = 420
+const ORB_ATMOS_FADE_MS = 280
 const ORB_LOGO_GROW_MS = 280
-/** Dock orb↔about/piles — same beat order as carousel return, shorter. */
 const ORB_DETAIL_MIX = 0.14
 const ORB_DETAIL_LERP_MS = 700
 const ORB_DETAIL_ATMOS_MS = 320
@@ -118,7 +111,6 @@ function stackHoverEnabled() {
   return window.matchMedia('(min-width: 769px)').matches
 }
 
-/** Ignore quick passovers before committing hover chrome (piles, orb, etc.). */
 const HOVER_INTENT_MS = 200
 
 function mediaUrl(path: string | undefined) {
@@ -265,18 +257,13 @@ export function Orchestrator() {
     let orbIdleRaf = 0
     let orbCamTarget: OrbCamera = { ...orbCamera }
     let orbHoverId: string | null = null
-    /** performance.now() until idle may spin again after hover clear. */
     let orbHoverEaseUntil = 0
     let orbEntranceTimer = 0
     let orbIntroLocked = false
-    /** True while park→entrance grow is running (cards no longer held at scale 0). */
     let orbEntrancePlaying = false
-    /** Blocks re-entry while center→carousel prelude runs. */
     let orbCarouselLock = false
     let orbCenterRaf = 0
-    /** Camera after orb→carousel prelude — restored on reverse morph. */
     let orbCameraBeforeCarousel: OrbCamera | null = null
-    /** 0 = clear cards; 1 = full Prefer atmosphere (ramped on carousel return). */
     let orbAtmosphere = 1
 
     const workPane = document.createElement('div')
@@ -315,7 +302,7 @@ export function Orchestrator() {
     const content = document.createElement('div')
     content.className = 'ContentContainer'
     Object.assign(content.style, {
-      // relative so title/chrome contribute page height (absolute collapsed scroll).
+      // relative: absolute collapses scroll height.
       position: 'relative',
       zIndex: '500',
       width: '100%',
@@ -381,7 +368,6 @@ export function Orchestrator() {
         orbLogoAimTarget = null
         return
       }
-      // Cap step so large retargets ease in instead of leaping.
       const step = Math.max(-2.2, Math.min(2.2, delta * ORB_LOGO_AIM_MIX))
       let next = cur + step
       if (next < 0) next += frames
@@ -390,7 +376,6 @@ export function Orchestrator() {
       orbLogoAimRaf = requestAnimationFrame(tickOrbLogoAim)
     }
 
-    /** Retarget without canceling the RAF — interruptions keep current velocity. */
     function startOrbLogoAim(target: number) {
       orbLogoAimTarget = target
       if (!orbLogoAimRaf) orbLogoAimRaf = requestAnimationFrame(tickOrbLogoAim)
@@ -402,7 +387,6 @@ export function Orchestrator() {
       orbLogoReturnTimer = null
     }
 
-    /** Same delay/ease as hover-off — face user after orb interaction settles. */
     function scheduleOrbLogoReturn() {
       cancelOrbLogoReturn()
       if (orbHoverId || orbIntroLocked || orbDrag) return
@@ -418,7 +402,6 @@ export function Orchestrator() {
       }, ORB_LOGO_RETURN_DELAY_MS)
     }
 
-    /** Scrub LogoSpin so the face aims at the card (frame 0 = toward camera). */
     function aimOrbLogoAtCard(cardId: string | null) {
       cancelOrbLogoReturn()
       if (orbLogoStop) {
@@ -457,7 +440,7 @@ export function Orchestrator() {
       const mag = Math.abs(dyaw) + Math.abs(dpitch)
       if (mag < 0.02) return
       cancelOrbLogoReturn()
-      // Invert vs camera delta so spin matches grab/scroll direction.
+      // Inverted vs camera delta so spin matches grab/scroll direction.
       const raw = (Math.abs(dyaw) >= Math.abs(dpitch) ? dyaw : -dpitch) >= 0 ? 1 : -1
       orbLogoAnim.setDirection(-raw as 1 | -1)
       orbLogoAnim.play()
@@ -513,11 +496,6 @@ export function Orchestrator() {
       orbWorld.style.transform = `rotateX(${orbCamera.pitch}deg) rotateY(${orbCamera.yaw}deg)`
     }
 
-    /**
-     * Cards the current view uses are the only ones in the document; the rest stay
-     * detached so they cost no style, layout, paint, or image fetches.
-     * Leaving cards can linger (still attached) while they fade out.
-     */
     const cast = new Set<string>()
     const lingering = new Map<string, number>()
 
@@ -544,7 +522,6 @@ export function Orchestrator() {
       actor.el.remove()
     }
 
-    /** Returns newly attached actors — parked transparent until a layout poses them. */
     function setCast(ids: Iterable<string>, opts?: { lingerMs?: number }) {
       const next = new Set(ids)
       const home = orbWorld.style.display === 'block' ? orbWorld : stage
@@ -650,7 +627,7 @@ export function Orchestrator() {
       }
     }
 
-    /** Real painted centers — math projection drifts for pitched polar cards. */
+    // Painted centers: math projection drifts for pitched polar cards.
     function orbScreenCenters() {
       const centers = new Map<string, { sx: number; sy: number }>()
       for (const slot of orbSlots) {
@@ -666,7 +643,6 @@ export function Orchestrator() {
       return centers
     }
 
-    /** Same as piles: poster until focused, one live video max. */
     function dehydrateOrbCard(id: string | null) {
       if (!id) return
       const el = actors.get(id)?.el
@@ -679,10 +655,7 @@ export function Orchestrator() {
       if (el?.dataset.videoSrc) mountCardVideo(el)
     }
 
-    /**
-     * Camera-dependent cues. `live` updates opacity/blur/z/scale during spin;
-     * at rest, presenter owns fade via geometry poses — only sync Prefer shadow.
-     */
+    // At rest the presenter owns fade via poses; only the Prefer shadow syncs.
     function paintOrbView(live = false) {
       if (mode !== 'orb') return
       const metrics = orbViewMetrics()
@@ -733,7 +706,6 @@ export function Orchestrator() {
           z: cue.z,
           scale: cue.scale,
         }
-        // Size cap follows camera — rewrite transform without a full geometry pass.
         const rx = pose.rotateX ?? 0
         const ry = pose.rotateY ?? 0
         const tz = pose.translateZ ?? 0
@@ -759,7 +731,6 @@ export function Orchestrator() {
     function paintOrbAtmosphere(amount: number) {
       orbAtmosphere = Math.max(0, Math.min(1, amount))
       paintOrbView(false)
-      // Opacity/blur live in poses — nudge targets without snapping geometry.
       const poses = orbLayoutPoses()
       for (const [id, pose] of poses) {
         const actor = actors.get(id)
@@ -800,7 +771,6 @@ export function Orchestrator() {
       })
     }
 
-    /** Park holds cards at 0 until entrance grows them in. */
     function seedOrbIntroPoses(poses: Map<string, Pose>) {
       if (!orbIntroLocked || orbEntrancePlaying) return poses
       const seeded = new Map<string, Pose>()
@@ -810,7 +780,6 @@ export function Orchestrator() {
       return seeded
     }
 
-    /** Local sphere layout via presenter — enter / resize / hover / settle. */
     function paintOrbGeometry(
       snap = false,
       ease?: { mix?: number; fadeMs?: number },
@@ -842,7 +811,6 @@ export function Orchestrator() {
       }
     }
 
-    /** Spin/pan: rotate the world; refresh fog/z/shadow without rewriting poses. */
     function spinOrbWorld(opts?: { syncLogo?: boolean }) {
       // Don't kill an in-flight hover lerp — fog-only until geometry settles.
       if (presenter.busy()) {
@@ -866,9 +834,8 @@ export function Orchestrator() {
       orbIdleRaf = 0
       if (mode !== 'orb') return
       orbIdleRaf = requestAnimationFrame(tickOrbIdle)
-      // Pause while user mix/drag/hover owns the cam — idle must not wipe
-      // orbLogoYaw ahead of syncOrbLogoSpin. Also wait out hover-off lerp:
-      // spinOrbWorld → presenter.stop(true) was snapping the off-state.
+      // Idle must not wipe orbLogoYaw ahead of syncOrbLogoSpin, or snap the hover-off lerp
+      // (spinOrbWorld → presenter.stop(true)).
       if (
         orbIntroLocked ||
         orbDrag ||
@@ -879,7 +846,6 @@ export function Orchestrator() {
       ) {
         return
       }
-      // Advance target + live cam together so wheel-mix deltas stay intact.
       orbCamTarget = {
         yaw: orbCamTarget.yaw + ORB_IDLE_SPIN,
         pitch: orbCamTarget.pitch,
@@ -888,8 +854,7 @@ export function Orchestrator() {
         yaw: orbCamera.yaw + ORB_IDLE_SPIN,
         pitch: orbCamera.pitch,
       }
-      // Orb only — LogoSpin stays put (too coarse for this rate), but absorb
-      // yaw so the next user pan still drives syncOrbLogoSpin correctly.
+      // LogoSpin stays put at this rate, but absorb yaw so the next pan still drives syncOrbLogoSpin.
       orbLogoYaw = orbCamera.yaw
       orbLogoPitch = orbCamera.pitch
       spinOrbWorld({ syncLogo: false })
@@ -922,7 +887,6 @@ export function Orchestrator() {
       stage.style.transform = 'none'
       orbHeadline.style.visibility = 'visible'
       orbHeadline.style.transform = 'none'
-      // Flat veil covers the stage; cards park at scale 0 for the grow-in.
       orbVeil.arm()
       paintOrb(true)
     }
@@ -932,7 +896,6 @@ export function Orchestrator() {
       orbLogoAnim.goToAndStop(0, true)
     }
 
-    /** Same-size face cut from WebIntro → LogoSpin (no resize). */
     function handoffOrbMark(onCovered?: () => void | Promise<void>) {
       return new Promise<void>((resolve) => {
         orbLogoAnim.goToAndStop(0, true)
@@ -959,15 +922,13 @@ export function Orchestrator() {
       setOrbIntroLock(true)
       orbEntrancePlaying = true
 
-      // Bridge intro frost with the veil: frost twin covers → bloom parks under
-      // the stage → veil fades onto the resting wash (no raw-gradient gap).
+      // Order: frost veil covers → bloom parks under the stage → veil fades (no raw-gradient gap).
       orbVeil.arm({ frost: true })
       orbVeil.el.getBoundingClientRect()
       resetGradeFront()
 
       syncOrbWorld()
-      // externalFilter: grow lerp must not overwrite orbCueFilter each frame
-      // (blur-only), or atmosphere only appears on the final paintOrb.
+      // externalFilter: the grow lerp must not overwrite orbCueFilter (blur-only) each frame.
       presenter.setTargets(orbLayoutPoses(), {
         snap: false,
         lerp: true,
@@ -1056,10 +1017,6 @@ export function Orchestrator() {
       if (!orbIntroLocked) aimOrbLogoAtCard(next)
     }
 
-    /**
-     * Cold enter delayed; once a hover is active, neighbor switches are immediate.
-     * Leave / clear stays immediate so passovers still drop cleanly.
-     */
     function requestOrbHover(next: string | null) {
       if (next === null) {
         clearOrbHoverIntent()
@@ -1070,7 +1027,6 @@ export function Orchestrator() {
         clearOrbHoverIntent()
         return
       }
-      // Already hovering — jump to the neighbor without another intent wait.
       if (orbHoverId) {
         clearOrbHoverIntent()
         setOrbHover(next)
@@ -1095,7 +1051,6 @@ export function Orchestrator() {
       const dpitch = orbCamTarget.pitch - orbCamera.pitch
       if (Math.abs(dyaw) + Math.abs(dpitch) < 0.08) {
         orbCamera = { ...orbCamTarget }
-        // One pose refresh after motion settles (z-index / occlusion).
         paintOrb(true)
         scheduleOrbLogoReturn()
         return
@@ -1159,7 +1114,7 @@ export function Orchestrator() {
           poses.set(id, slot)
           continue
         }
-        // Unmeasured about slots: hold. Non-about already snap-hidden in leaveOrb.
+        // Non-about cards are already snap-hidden in leaveOrb.
         if (aboutIdSet.has(id)) continue
         poses.set(id, {
           ...actor.current,
@@ -1201,7 +1156,7 @@ export function Orchestrator() {
       return { left: rect.left, top: rect.top }
     }
 
-    /** Hit origins in stage-local space (stable under ContentContainer intro transform). */
+    // Stage-local: stable under the ContentContainer intro transform.
     function pileOrigins(): Map<FolioPileName, PileOrigin> {
       const origins = new Map<FolioPileName, PileOrigin>()
       const origin = stageOffset()
@@ -1326,10 +1281,7 @@ export function Orchestrator() {
       else if (next === 'orb') removeFolioBack()
     }
 
-    /**
-     * Screen boxes while cards still sit in `.folio-orb-world` (3D / center origin).
-     * Convert after reparent so stage-local poses match the new top-left origin.
-     */
+    // Call before reparent: boxes are read while cards still sit in `.folio-orb-world` (center origin).
     function snapshotCardScreenBoxes() {
       const boxes = new Map<
         string,
@@ -1485,7 +1437,6 @@ export function Orchestrator() {
         paint(true)
         return
       }
-      // Tuck the full stack in first, then hide cards past the visible depth.
       paint(false, ORB_DETAIL_MIX, { revealAll: true })
       pileExitTimer = window.setTimeout(() => {
         pileExitTimer = 0
@@ -1502,8 +1453,7 @@ export function Orchestrator() {
       }
       stage.style.pointerEvents = 'none'
       shrinkOrbMark()
-      // Don't mount Back during the 3D orb prelude — preserve-3d layers (esp. WebKit)
-      // paint over position:fixed chrome and eat the control.
+      // Don't mount Back during the 3D orb prelude: preserve-3d layers (WebKit) paint over fixed chrome.
       const reduced = prefersReducedMotion()
       if (!reduced) {
         await waitMs(ORB_LOGO_GROW_MS)
@@ -1518,8 +1468,7 @@ export function Orchestrator() {
       // Flat stage first, then drop non-participants so orb AABBs can't cover Back.
       if (next === 'about') {
         setCast(aboutIdSet)
-        // Park about cards transparent at their flat poses — fade/lerp in after Back mounts
-        // so sphere AABBs don't sit on the chevron during the flight.
+        // Park transparent so sphere AABBs don't sit on Back during the flight.
         const seed = new Map<string, Pose>()
         for (const id of aboutIdSet) {
           const actor = actors.get(id)
@@ -1552,24 +1501,16 @@ export function Orchestrator() {
       content.style.transition = ''
     }
 
-    /**
-     * Flat screen poses → `.folio-orb-world` local space (origin at stage center).
-     * Lets about/piles→orb start the reverse morph from where cards actually sit.
-     */
-    /**
-     * Screen boxes → orb-world poses that project back onto the same pixels under `camera`.
-     * Without undoing the camera's yaw/pitch, flat boxes swing toward the lens and WebKit
-     * rasterizes cards tens of thousands of px wide (multi-second first frame).
-     */
+    // Must undo the camera's yaw/pitch: flat boxes swing toward the lens and WebKit rasterizes
+    // cards tens of thousands of px wide (multi-second first frame).
     function snapshotPosesForOrbWorld(camera: OrbCamera) {
-      // attachStageOrb pins the stage to the viewport, so the world origin is its center.
+      // attachStageOrb pins the stage to the viewport: world origin is its center.
       const ox = window.innerWidth / 2
       const oy = window.innerHeight / 2
       const pitch = (-camera.pitch * Math.PI) / 180
       const yaw = (-camera.yaw * Math.PI) / 180
       const poses = new Map<string, Pose>()
       for (const actor of attachedActors()) {
-        // Hidden cards keep stale boxes — let the morph fade them onto their slots instead.
         if (actor.current.opacity <= 0.05) continue
         const rect = actor.el.getBoundingClientRect()
         if (rect.width < 2 || rect.height < 2) continue
@@ -1609,7 +1550,6 @@ export function Orchestrator() {
       return poses
     }
 
-    /** Shared carousel/detail → orb card morph: fromPoses → sphere → Prefer → logo. */
     async function morphCardsIntoOrb(
       fromPoses: Map<string, Pose>,
       opts?: { token?: number; chat?: boolean },
@@ -1621,8 +1561,6 @@ export function Orchestrator() {
       const face = orbFaceIds()
       const toPoses = seedOrbIntroPoses(orbLayoutPoses())
 
-      // Visible cards outside the mobile face (e.g. chat answers) fade out in place
-      // alongside the morph — snapping them off cuts the card you were looking at.
       const leaving = new Map<string, Pose>()
       for (const [id, pose] of fromPoses) {
         if (face.has(id)) continue
@@ -1640,7 +1578,6 @@ export function Orchestrator() {
         if (el) el.style.pointerEvents = 'none'
       }
 
-      // Cards absent from the snapshot (hidden in about) fade onto their slots.
       for (const [id, pose] of toPoses) {
         if (fromPoses.has(id) || leaving.has(id)) continue
         fromPoses.set(id, { ...pose, opacity: 0, scale: pose.scale * 0.5 })
@@ -1680,7 +1617,7 @@ export function Orchestrator() {
       await fadeOrbAtmosphere(0, 1, reduced ? 0 : ORB_ATMOS_FADE_MS)
       if (!alive()) return
 
-      orbMark.classList.add('is-in')
+      growOrbMark()
       if (!reduced) await waitMs(ORB_LOGO_GROW_MS)
       if (!alive()) return
 
@@ -1697,10 +1634,6 @@ export function Orchestrator() {
       orbAtmosphere = 1
     }
 
-    /**
-     * Every way into the orb. With `fromPoses` (orb-world space, captured before the
-     * previous view tore down) cards morph onto the sphere; without, they snap.
-     */
     async function enterOrb(
       from: FolioMode,
       entry: {
@@ -1725,7 +1658,7 @@ export function Orchestrator() {
         !fromPoses && from !== 'orb' && !document.body.classList.contains('folio-in')
       // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
       if (!awaitingIntro) resetGradeFront()
-      // Cover before folio-orb-active reveals the stage (avoids a one-frame flash).
+      // Cover before folio-orb-active reveals the stage, or one frame flashes.
       if (awaitingIntro) orbVeil.arm()
       debugStep('  orb slots + cast', () => refreshOrbSlots(fromPoses ? ORB_CAROUSEL_INTRO_MS : 0))
       debugStep('  attach orb stage', attachStageOrb)
@@ -1798,7 +1731,6 @@ export function Orchestrator() {
     }
 
     async function runDetailHandoff(from: FolioMode, next: FolioMode, token: number) {
-      // Superseded before start — don't clobber a newer handoff's lock.
       if (token !== modeHandoffToken) return
       orbCarouselLock = true
       try {
@@ -1878,7 +1810,6 @@ export function Orchestrator() {
       openPileCarousel(group, { source: 'pile' })
     }
 
-    /** Screen-space error of a card vs viewport center (px). */
     function cardScreenError(cardId: string) {
       const el = actors.get(cardId)?.el
       if (!el) return null
@@ -1898,14 +1829,21 @@ export function Orchestrator() {
         orbLogoStop = null
       }
       orbLogoAnim.pause()
+      orbMark.style.transition = 'none'
       orbMark.classList.remove('is-in')
+      orbMark.getBoundingClientRect()
+      orbMark.style.transition = ''
     }
 
-    /**
-     * Fade logo out and servo the orb so the clicked card hits viewport center.
-     * Screen-space only — clicks are always on the visible front; no absolute
-     * slot facing (that was flipping to the back hemisphere).
-     */
+    function growOrbMark() {
+      orbMark.style.transition = 'none'
+      orbMark.classList.remove('is-in')
+      orbMark.getBoundingClientRect()
+      orbMark.style.transition = ''
+      orbMark.classList.add('is-in')
+    }
+
+    // Screen-space servo only: absolute slot facing flipped to the back hemisphere.
     function preludeOrbCarousel(cardId: string) {
       return new Promise<void>((resolve) => {
         stopOrbIdle()
@@ -1920,8 +1858,7 @@ export function Orchestrator() {
         setOrbHover(null)
         shrinkOrbMark()
         const t0 = performance.now()
-        // px → camera deg. Calibrate X/Y signs independently — yaw can be
-        // right while pitch is inverted, and a joint hypot check hides that.
+        // Calibrate X/Y signs independently: yaw can be right while pitch is inverted.
         const yawGain = 0.0275
         const pitchGain = 0.035
         const donePx = 3
@@ -1949,8 +1886,7 @@ export function Orchestrator() {
           const fade = 1 - Math.min(1, elapsed / ORB_CENTER_MS) * 0.45
           const gy = yawGain * fade
           const gp = pitchGain * fade
-          // No pitch clamp here — idle PITCH_MAX blocks top/bottom cards from
-          // reaching viewport center; carousel opens immediately after.
+          // No pitch clamp: idle PITCH_MAX blocks top/bottom cards from reaching center.
           orbCamera = {
             yaw: orbCamera.yaw + yawSign * err.x * gy,
             pitch: orbCamera.pitch + pitchSign * err.y * gp,
@@ -1997,7 +1933,6 @@ export function Orchestrator() {
         await preludeOrbCarousel(card.id)
         if (mode !== 'orb') return
         orbCameraBeforeCarousel = { ...orbCamera }
-        // Discipline neighbors on the mobile face only — off-budget cards stay culled.
         const face = orbFaceIds()
         const group = cardsInPile(orbCards, card.pile)
           .filter((item) => face.has(item.id))
@@ -2014,7 +1949,6 @@ export function Orchestrator() {
       }
     }
 
-    /** Inverse of orb→carousel: lerp ring poses back onto the sphere. */
     async function returnOrbFromCarousel(opts?: { chat?: boolean }) {
       debugMark(`returnOrbFromCarousel${orbCarouselLock ? ' (locked, ignored)' : ''}`)
       if (orbCarouselLock) return
@@ -2151,7 +2085,6 @@ export function Orchestrator() {
         const fromPile =
           event.relatedTarget instanceof Element &&
           Boolean(event.relatedTarget.closest('.folio-pile'))
-        // Cold enter waits; neighbor hops (or an active hover session) switch now.
         if (state.hoverPile || fromPile) {
           clearPileHoverIntent()
           applyPileHover(pile)
@@ -2171,7 +2104,6 @@ export function Orchestrator() {
           event.relatedTarget instanceof Element &&
           Boolean(event.relatedTarget.closest('.folio-pile'))
         clearPileHoverIntent()
-        // Moving to a neighbor — keep the session; enter on that row will retarget.
         if (toPile) return
         if (state.hoverPile === pile) applyPileHover(null)
       })
@@ -2203,7 +2135,6 @@ export function Orchestrator() {
     const onResize = () => {
       if (mode === 'orb') {
         refreshOrbSlots()
-        // Re-clamp pitch if we crossed the narrow breakpoint.
         orbCamera = {
           ...orbCamera,
           pitch: clampOrbPitch(orbCamera.pitch),
@@ -2220,7 +2151,7 @@ export function Orchestrator() {
     const onOrbWheel = (event: WheelEvent) => {
       if (mode !== 'orb' || orbIntroLocked) return
       event.preventDefault()
-      // Wheel pans the orb (inverted to match grab direction).
+      // Inverted to match grab direction.
       nudgeOrbCam(-event.deltaX * 0.12, event.deltaY * 0.12)
     }
     const onOrbPointerDown = (event: PointerEvent) => {
@@ -2256,7 +2187,6 @@ export function Orchestrator() {
         }
         if (!orbDrag.moved) return
         cancelOrbLogoReturn()
-        // Drag turns the camera (grab the orb / look around).
         orbCamTarget = {
           yaw: orbDrag.yaw - dx * 0.22,
           pitch: clampOrbPitch(orbDrag.pitch + dy * 0.18),
@@ -2309,13 +2239,11 @@ export function Orchestrator() {
           openCard(card, actor.el)
           return
         }
-        // Orb opens via pointerup (drag vs click). Ignore native click.
+        // Orb opens via pointerup (drag vs click).
       })
     }
 
-    // Stage sits on workPane so About + piles share one scroll-sized host.
-    // Veil is a fixed flat layer above the 3D stage (below the center mark).
-    // Raise it immediately — cards exist in the DOM while aspects probe, before intro.
+    // Raise the veil immediately: cards exist in the DOM before intro.
     content.append(title, chrome)
     workPane.append(content, aboutHost, stage)
     root.append(workPane, orbVeil.el, orbHeadline)
@@ -2368,7 +2296,6 @@ export function Orchestrator() {
       __folioCastCards: () => castActors().map((actor) => actor.el),
       __folioSetCast: (ids) => setCast(ids).map((actor) => actor.el),
       __folioChatCards: () => {
-        // Orb chats orbit what's on the face; other views draw from the whole catalog.
         if (mode !== 'orb') setCast(actors.keys())
         return castActors().map((actor) => actor.el)
       },
@@ -2381,8 +2308,7 @@ export function Orchestrator() {
     window.dehydratePileMedia = (rootEl) =>
       dehydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card[data-video-src]'))
 
-    // Enter Orb immediately so intro isn't gated on aspect probes; refresh
-    // ratios in the background (veil covers most of the first paint).
+    // Don't gate intro on aspect probes.
     let cancelled = false
     setMode('orb')
     void primeCardAspects(orbCards).then(() => {

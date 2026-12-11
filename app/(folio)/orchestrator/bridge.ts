@@ -22,7 +22,6 @@ export type FolioPoseOptions = {
   mix?: number
 }
 
-/** Typed window surface between HomeDock, intro, formations, and the orchestrator. */
 export type FolioBridge = {
   __folioReady?: boolean
   __folioBootStarted?: boolean
@@ -41,12 +40,9 @@ export type FolioBridge = {
   __folioUnlockStageOffset?: () => void
   __folioSetLocalPoses?: (targets: Map<string, Pose>, options?: FolioPoseOptions) => void
   __folioLocalSnapshot?: (ids?: string[]) => Map<string, Pose>
-  /** Attach a card to the stage (cards outside the current view are detached). */
   __folioCastCard?: (id: string) => HTMLElement | null
   __folioCastCards?: () => HTMLElement[]
-  /** Replace the live cast with these ids (detaches the rest). */
   __folioSetCast?: (ids: Iterable<string>) => HTMLElement[]
-  /** Cards a chat session may orbit — attaches the full catalog outside the orb. */
   __folioChatCards?: () => HTMLElement[]
 }
 

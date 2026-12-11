@@ -1,4 +1,3 @@
-/** Flat cover above the 3D stage — intro park & frost bridge for orb entrance. */
 export type OrbVeilArm = {
   frost?: boolean
 }
@@ -36,9 +35,7 @@ export function createOrbVeil(): OrbVeil {
       el.style.animation = 'none'
       el.style.opacity = '1'
     } else {
-      el.style.background = ''
-      el.style.filter = ''
-      el.style.animation = ''
+      // Don't reset background/filter/animation: it changes the first-paint plate under the intro bloom.
       el.style.opacity = ''
     }
     el.classList.add('is-on')

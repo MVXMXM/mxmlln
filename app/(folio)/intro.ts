@@ -4,7 +4,7 @@ function orbIntroActive() {
   return document.documentElement.classList.contains('folio-orb-active')
 }
 
-/** Match main: keep intro chrome on body so Safari filter compositing stays clean. */
+// Must live on body: Safari filter compositing breaks inside the app shell.
 function pinIntroChromeToBody() {
   const body = document.body
   for (const selector of ['.gradeBG', '.gradeFront', '.IntroLoader']) {
@@ -23,12 +23,7 @@ function settleContentForOrb() {
   content.style.visibility = 'hidden'
 }
 
-/**
- * WebIntro (~61f) time-remaps an inner Compile timeline (st=-29, sr=30/62).
- * Parent 0 / exact local 60 land on Spin B @~30 (loop seam) — hair mismatches
- * LogoSpin@0. Overlay 14 confirmed parent ≈0.056 (Spin C @~0.05) matches;
- * nudge past the B|C boundary after the signature→loop wrap.
- */
+// Lottie seam: frame 0 / local 60 land on the loop seam and mismatch LogoSpin@0; stop 0.05 past it.
 const INTRO_SIG_FRAME = 50
 const INTRO_FACE_STOP = ((60 + 0.05) * 30) / 62 - 29
 
@@ -49,7 +44,6 @@ function waitForIntroFace(anim: FolioIntroLottie) {
     const onFrame = () => {
       const frame = anim.currentFrame
       if (frame >= INTRO_SIG_FRAME) sawSig = true
-      // Loop wrap is the only reliable "back to face" signal after the sig.
       if (sawSig && frame < prev) finish()
       prev = frame
     }
@@ -65,8 +59,7 @@ async function handoffIntroLogo() {
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
   const anim = window.__folioIntroLottie
   if (anim) await waitForIntroFace(anim)
-  // Reveal the resting mark under the intro first, then cut the loader —
-  // hiding before paint leaves a blank frame.
+  // Mark must be revealed before the loader hides, or a blank frame paints.
   await window.__folioHandoffOrbMark?.(async () => {
     if (!loader) return
     loader.style.transition = 'none'
@@ -126,45 +119,38 @@ export function initIntroAnimation() {
 
   const gradeFront = document.querySelector<HTMLElement>('.gradeFront')
   if (gradeFront) {
-    // Above the orb card veil (650), below the logo/mark (700+).
     if (orb) gradeFront.style.zIndex = '660'
-    gradeFront.style.width = '100%'
-    gradeFront.style.height = '100%'
-    // Stylesheet noise filter paints a hard plate in Safari; blur only for intro.
+    // Equal-box circle: non-uniform scale of a viewport rect reads as a soft square on wide screens.
+    const mobile = window.matchMedia('(max-width: 768px)').matches
+    const circle = mobile ? 420 : 525
+    gradeFront.style.width = `${circle}px`
+    gradeFront.style.height = `${circle}px`
+    gradeFront.style.borderRadius = `${circle / 2}px`
+    // Stylesheet noise filter paints a hard plate in Safari.
     gradeFront.style.filter = 'blur(150px)'
-    // Seed scale(0) like main, then grow into the spotlight with the logo.
     gradeFront.style.transition = 'none'
     gradeFront.style.opacity = '0'
     gradeFront.style.transform = 'translate(-50%, -50%) scale(0)'
-    const mobile = window.matchMedia('(max-width: 768px)').matches
-    const sx = mobile ? 1 : 525 / Math.max(window.innerWidth, 1)
-    const sy = mobile ? 1 : 525 / Math.max(window.innerHeight, 1)
-    gradeFront.style.borderRadius = mobile ? '0px' : '400px'
     gradeFront.getBoundingClientRect()
     gradeFront.style.transition = 'transform 500ms ease, opacity 500ms ease'
-    gradeFront.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`
+    gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
     gradeFront.style.opacity = '1'
-    if (!mobile) {
-      window.setTimeout(() => {
-        gradeFront.style.transition = 'transform 500ms ease, border-radius 500ms ease'
-        gradeFront.getBoundingClientRect()
-        gradeFront.style.transform = 'translate(-50%, -50%) scale(1)'
-        gradeFront.style.borderRadius = '0px'
-        window.setTimeout(() => {
-          gradeFront.style.transition = ''
-        }, 500)
-      }, 1250)
-    } else {
+    window.setTimeout(() => {
+      gradeFront.style.transition =
+        'width 500ms ease, height 500ms ease, border-radius 500ms ease'
+      gradeFront.getBoundingClientRect()
+      gradeFront.style.width = '100%'
+      gradeFront.style.height = '100%'
+      gradeFront.style.borderRadius = '0px'
       window.setTimeout(() => {
         gradeFront.style.transition = ''
       }, 500)
-    }
+    }, 1250)
   }
 
   if (orb) {
     settleContentForOrb()
-    // After the logo lands, wait for signature→face, then cut over.
-    // playOrbEntrance adds folio-in when the bloom is parked under the stage.
+    // playOrbEntrance adds folio-in once the bloom is parked under the stage.
     window.setTimeout(() => {
       void (async () => {
         await handoffIntroLogo()
