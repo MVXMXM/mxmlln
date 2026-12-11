@@ -21,14 +21,6 @@ import {
 } from './actors'
 import { clearFolioBridge, installFolioBridge } from './bridge'
 import {
-  debugCards,
-  debugFirstFrame,
-  debugFlag,
-  debugMark,
-  debugStep,
-  startFolioDebug,
-} from './debug'
-import {
   closePileCarousel,
   finalizeOrbCarouselReturn,
   mountFolioBack,
@@ -1775,7 +1767,7 @@ export function Orchestrator() {
       if (awaitingIntro) orbVeil.arm()
 
       if (fromPoses && entry.handoff) {
-        debugStep('  attach orb stage', attachStageOrb)
+        attachStageOrb()
         const cam = orbCameraHome()
         orbCamera = { ...cam }
         orbCamTarget = { ...cam }
@@ -1796,8 +1788,8 @@ export function Orchestrator() {
         return
       }
 
-      debugStep('  orb slots + cast', () => refreshOrbSlots(fromPoses ? ORB_CAROUSEL_INTRO_MS : 0))
-      debugStep('  attach orb stage', attachStageOrb)
+      refreshOrbSlots(fromPoses ? ORB_CAROUSEL_INTRO_MS : 0)
+      attachStageOrb()
       if (from !== 'orb') {
         const cam = entry.camera ?? orbCameraHome()
         orbCamera = { ...cam }
@@ -1806,13 +1798,11 @@ export function Orchestrator() {
         orbLogoPitch = cam.pitch
       }
       const faceActors = castActors()
-      debugStep(`  orb surfaces x${faceActors.length}`, () => {
-        for (const actor of faceActors) {
-          applyCardSurface(actor.el, 'orb')
-          if (fromPoses) actor.el.style.pointerEvents = 'none'
-        }
-      })
-      debugStep('  posters', () => hydrateCardPosters(faceActors.map((actor) => actor.el)))
+      for (const actor of faceActors) {
+        applyCardSurface(actor.el, 'orb')
+        if (fromPoses) actor.el.style.pointerEvents = 'none'
+      }
+      hydrateCardPosters(faceActors.map((actor) => actor.el))
 
       if (!fromPoses) {
         if (awaitingIntro) {
@@ -1872,15 +1862,10 @@ export function Orchestrator() {
       try {
         if (from === 'orb' && isDetailMode(next)) await leaveOrbToDetail(next, token)
         else if (isDetailMode(from) && next === 'orb') {
-          debugMark(`detail → orb from ${from}`)
-          const entered = enterOrb(from, {
+          await enterOrb(from, {
             fromPoses: snapshotPosesForOrbWorld(orbCameraHome()),
             token,
           })
-          debugCards('after enterOrb')
-          debugFirstFrame('first frame')
-          await entered
-          debugMark('logo in, orb idle')
         }
         else if (isDetailMode(from) && isDetailMode(next)) await crossfadeDetails(next, token)
       } finally {
@@ -2089,38 +2074,19 @@ export function Orchestrator() {
     }
 
     async function returnOrbFromCarousel(opts?: { chat?: boolean }) {
-      debugMark(`returnOrbFromCarousel${orbCarouselLock ? ' (locked, ignored)' : ''}`)
       if (orbCarouselLock) return
       orbCarouselLock = true
       stopOrbIdle()
       try {
         const camera = orbCameraHome()
-        debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
-
-        const fromPoses = debugStep('snapshot poses', () => snapshotPosesForOrbWorld(camera))
-        debugMark(`  ${fromPoses.size} cards morph from screen`)
-        debugStep('release carousel', releaseCarouselForOrbReturn)
-        if (debugFlag('nomorph')) {
-          debugStep('enterOrb sync (nomorph)', () =>
-            enterOrb(mode, { camera, chat: opts?.chat }),
-          )
-          debugCards('after enterOrb')
-          debugFirstFrame('first frame')
-          finalizeOrbCarouselReturn({ chat: opts?.chat })
-          return
-        }
-        const entered = debugStep('enterOrb sync', () =>
-          enterOrb(mode, {
-            fromPoses,
-            camera,
-            chat: opts?.chat,
-            handoff: true,
-          }),
-        )
-        debugCards('after enterOrb')
-        debugFirstFrame('first frame')
-        await entered
-        debugMark('logo in, orb idle')
+        const fromPoses = snapshotPosesForOrbWorld(camera)
+        releaseCarouselForOrbReturn()
+        await enterOrb(mode, {
+          fromPoses,
+          camera,
+          chat: opts?.chat,
+          handoff: true,
+        })
       } finally {
         orbCarouselLock = false
       }
@@ -2392,7 +2358,6 @@ export function Orchestrator() {
     root.append(workPane, orbVeil.el, orbHeadline)
     orbVeil.el.style.display = 'block'
     orbVeil.arm()
-    const stopDebug = startFolioDebug()
 
     installFolioBridge({
       __folioSetMode: setMode,
@@ -2482,7 +2447,6 @@ export function Orchestrator() {
       window.removeEventListener('pointercancel', onOrbPointerUp)
       document.documentElement.classList.remove('folio-orb-active')
       root.replaceChildren()
-      stopDebug()
       clearFolioBridge()
       delete window.collapseExpandedPile
       delete window.mountCardVideo

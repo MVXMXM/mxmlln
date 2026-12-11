@@ -10,7 +10,6 @@ import {
 } from '../folio-viewport'
 import { boxForLongEdge, cardAspect } from './aspect'
 import { carouselPoses, orbitPoses } from './layouts/chat'
-import { debugFlag, debugMark, debugStep } from './debug'
 import { ORCH } from './metrics'
 
 export {
@@ -456,7 +455,6 @@ export function onFolioBackChange(listener: () => void) {
 
 export function runFolioBack() {
   const source = folioBack
-  debugMark(`runFolioBack source=${source}`)
   if (!source) return
   if (source === 'chat') {
     window.__folioDismissChat?.()
@@ -733,7 +731,7 @@ function syncCarouselVideo() {
     !carousel.drag &&
     !carousel.springFrame &&
     Math.abs(carousel.offset - index * carousel.step) < 1e-3
-  if (focused && resting && !carouselVideoCard && !debugFlag('novideo')) {
+  if (focused && resting && !carouselVideoCard) {
     carouselVideoCard = focused
     hydrateCard(focused)
   }
@@ -1807,12 +1805,11 @@ export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   const session = sessionCards.length ? sessionCards : carousel?.cards ?? []
   const live = session.filter((card) => card.style.visibility !== 'hidden')
   const ids = cardIds(live.length ? live : session)
-  const fromPoses = debugStep('  local snapshot', () => window.__folioLocalSnapshot?.(ids) ?? new Map())
-  debugStep('  remove Back', removeFolioBack)
-  debugStep('  dispose carousel', disposeCarousel)
+  const fromPoses = window.__folioLocalSnapshot?.(ids) ?? new Map()
+  removeFolioBack()
+  disposeCarousel()
   stopOrbit()
-  debugStep('  dehydrate stage media', refreshPileMedia)
-  if (debugFlag('nohost')) document.querySelector('.folio-carousel-host')?.remove()
+  refreshPileMedia()
   document
     .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
     .forEach((el) => {
@@ -1860,7 +1857,6 @@ export function closePileCarousel(): Promise<void> {
 }
 
 export function exitChatSession(opts?: { restoreStage?: boolean }) {
-  debugMark('exitChatSession')
   const restoreStage = opts?.restoreStage ?? true
   const marked = document.body.dataset.folioMode
   const detailMode = marked === 'about' || marked === 'piles'
