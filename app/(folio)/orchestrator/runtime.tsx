@@ -1546,25 +1546,50 @@ export function Orchestrator() {
      * Flat screen poses → `.folio-orb-world` local space (origin at stage center).
      * Lets about/piles→orb start the reverse morph from where cards actually sit.
      */
-    function snapshotPosesForOrbWorld() {
-      const stageRect = stage.getBoundingClientRect()
-      const ox = stageRect.left + stageRect.width / 2
-      const oy = stageRect.top + stageRect.height / 2
+    /**
+     * Screen boxes → orb-world poses that project back onto the same pixels under `camera`.
+     * Without undoing the camera's yaw/pitch, flat boxes swing toward the lens and WebKit
+     * rasterizes cards tens of thousands of px wide (multi-second first frame).
+     */
+    function snapshotPosesForOrbWorld(camera: OrbCamera) {
+      // attachStageOrb pins the stage to the viewport, so the world origin is its center.
+      const ox = window.innerWidth / 2
+      const oy = window.innerHeight / 2
+      const pitch = (-camera.pitch * Math.PI) / 180
+      const yaw = (-camera.yaw * Math.PI) / 180
       const poses = new Map<string, Pose>()
       for (const actor of attachedActors()) {
         // Hidden cards keep stale boxes — let the morph fade them onto their slots instead.
         if (actor.current.opacity <= 0.05) continue
         const rect = actor.el.getBoundingClientRect()
         if (rect.width < 2 || rect.height < 2) continue
+        const margin = Math.max(rect.width, rect.height)
+        if (
+          rect.right < -margin ||
+          rect.bottom < -margin ||
+          rect.left > window.innerWidth + margin ||
+          rect.top > window.innerHeight + margin
+        ) {
+          continue
+        }
+        const width = actor.current.width * actor.current.scale
+        const height = actor.current.height * actor.current.scale
+        const cx = rect.left + rect.width / 2 - ox
+        const cy = rect.top + rect.height / 2 - oy
+        // rotateY(-yaw) · rotateX(-pitch) inverts the world's rotateX(pitch) rotateY(yaw).
+        const y1 = cy * Math.cos(pitch)
+        const z1 = cy * Math.sin(pitch)
+        const x2 = cx * Math.cos(yaw) + z1 * Math.sin(yaw)
+        const z2 = -cx * Math.sin(yaw) + z1 * Math.cos(yaw)
         poses.set(actor.id, {
-          x: rect.left - ox,
-          y: rect.top - oy,
-          width: rect.width,
-          height: rect.height,
+          x: x2 - width / 2,
+          y: y1 - height / 2,
+          width,
+          height,
           rotate: actor.current.rotate,
-          rotateX: 0,
-          rotateY: 0,
-          translateZ: 0,
+          rotateX: -camera.pitch,
+          rotateY: -camera.yaw,
+          translateZ: z2,
           scale: 1,
           opacity: actor.current.opacity,
           blur: 0,
@@ -1769,7 +1794,7 @@ export function Orchestrator() {
       try {
         if (from === 'orb' && isDetailMode(next)) await leaveOrbToDetail(next, token)
         else if (isDetailMode(from) && next === 'orb') {
-          await enterOrb(from, { fromPoses: snapshotPosesForOrbWorld(), token })
+          await enterOrb(from, { fromPoses: snapshotPosesForOrbWorld(orbCameraHome()), token })
         }
         else if (isDetailMode(from) && isDetailMode(next)) await crossfadeDetails(next, token)
       } finally {
@@ -1979,14 +2004,11 @@ export function Orchestrator() {
       stopOrbIdle()
       try {
         // Screen→orb-world before teardown so the morph starts on-pixel.
-        const fromPoses = debugStep('snapshot poses', snapshotPosesForOrbWorld)
+        const camera = orbCameraBeforeCarousel ?? orbCameraHome()
+        const fromPoses = debugStep('snapshot poses', () => snapshotPosesForOrbWorld(camera))
         debugStep('release carousel', releaseCarouselForOrbReturn)
         const entered = debugStep('enterOrb sync', () =>
-          enterOrb(mode, {
-            fromPoses,
-            camera: orbCameraBeforeCarousel ?? undefined,
-            chat: opts?.chat,
-          }),
+          enterOrb(mode, { fromPoses, camera, chat: opts?.chat }),
         )
         debugFirstFrame('first frame')
         await entered
