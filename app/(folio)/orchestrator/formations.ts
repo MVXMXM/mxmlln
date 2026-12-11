@@ -10,6 +10,7 @@ import {
 } from '../folio-viewport'
 import { boxForLongEdge, cardAspect } from './aspect'
 import { carouselPoses, orbitPoses } from './layouts/chat'
+import { debugMark, debugStep } from './debug'
 import { ORCH } from './metrics'
 
 export {
@@ -478,6 +479,7 @@ export function onFolioBackChange(listener: () => void) {
 
 export function runFolioBack() {
   const source = folioBack
+  debugMark(`runFolioBack source=${source}`)
   if (!source) return
   if (source === 'chat') {
     window.__folioDismissChat?.()
@@ -1851,11 +1853,11 @@ export function openPileCarousel(
 export function releaseCarouselForOrbReturn(): Map<string, Pose> {
   ++motionToken
   const ids = cardIds(sessionCards.length ? sessionCards : carousel?.cards ?? [])
-  const fromPoses = window.__folioLocalSnapshot?.(ids) ?? new Map()
-  removeFolioBack()
-  disposeCarousel()
+  const fromPoses = debugStep('  local snapshot', () => window.__folioLocalSnapshot?.(ids) ?? new Map())
+  debugStep('  remove Back', removeFolioBack)
+  debugStep('  dispose carousel', disposeCarousel)
   stopOrbit()
-  refreshPileMedia()
+  debugStep('  dehydrate stage media', refreshPileMedia)
   document
     .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
     .forEach((el) => {
@@ -1905,6 +1907,7 @@ export function closePileCarousel(): Promise<void> {
 }
 
 export function exitChatSession(opts?: { restoreStage?: boolean }) {
+  debugMark('exitChatSession')
   const restoreStage = opts?.restoreStage ?? true
   const marked = document.body.dataset.folioMode
   const detailMode = marked === 'about' || marked === 'piles'

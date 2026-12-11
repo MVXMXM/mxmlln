@@ -1,0 +1,94 @@
+const enabled =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
+
+let panel: HTMLElement | null = null
+const lines: string[] = []
+let t0 = 0
+
+function render() {
+  if (!panel) {
+    panel = document.createElement('pre')
+    Object.assign(panel.style, {
+      position: 'fixed',
+      top: '8px',
+      left: '8px',
+      right: '8px',
+      zIndex: '100000',
+      margin: '0',
+      padding: '8px',
+      maxHeight: '45vh',
+      overflow: 'hidden',
+      font: '10px/1.35 ui-monospace, monospace',
+      color: 'var(--slate-50, #fff)',
+      background: 'rgb(0 0 0 / 0.78)',
+      borderRadius: '8px',
+      pointerEvents: 'none',
+      whiteSpace: 'pre-wrap',
+    })
+    document.body.append(panel)
+  }
+  panel.textContent = lines.slice(-28).join('\n')
+}
+
+function log(text: string) {
+  lines.push(text)
+  render()
+}
+
+export function debugMark(label: string) {
+  if (!enabled) return
+  const now = performance.now()
+  log(`${t0 ? `+${Math.round(now - t0)}`.padStart(6) : '      '} ${label}`)
+}
+
+export function debugStep<T>(label: string, run: () => T): T {
+  if (!enabled) return run()
+  const start = performance.now()
+  const out = run()
+  debugMark(`${label} ${Math.round(performance.now() - start)}ms`)
+  return out
+}
+
+/** Waits for the next painted frame and logs how long it took. */
+export function debugFirstFrame(label: string) {
+  if (!enabled) return
+  const start = performance.now()
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => debugMark(`${label} ${Math.round(performance.now() - start)}ms`))
+  })
+}
+
+export function startFolioDebug() {
+  if (!enabled) return () => {}
+
+  const onInput = (event: Event) => {
+    if (!(event.target instanceof Element)) return
+    if (!event.target.closest('[aria-label="Back"]')) return
+    const now = performance.now()
+    if (event.type === 'pointerdown') {
+      t0 = event.timeStamp
+      log('--- Back ---')
+    }
+    debugMark(`${event.type} queued ${Math.round(now - event.timeStamp)}ms`)
+  }
+  const types = ['pointerdown', 'touchstart', 'touchend', 'pointerup', 'click']
+  for (const type of types) window.addEventListener(type, onInput, { capture: true, passive: true })
+
+  let raf = 0
+  let last = performance.now()
+  const tick = (now: number) => {
+    const gap = now - last
+    if (gap > 100) debugMark(`frame gap ${Math.round(gap)}ms (mode ${document.body.dataset.folioMode})`)
+    last = now
+    raf = requestAnimationFrame(tick)
+  }
+  raf = requestAnimationFrame(tick)
+  log('debug on — tap Back')
+
+  return () => {
+    cancelAnimationFrame(raf)
+    for (const type of types) window.removeEventListener(type, onInput, { capture: true })
+    panel?.remove()
+    panel = null
+  }
+}

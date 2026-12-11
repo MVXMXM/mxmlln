@@ -20,6 +20,7 @@ import {
   unmountCardVideo,
 } from './actors'
 import { clearFolioBridge, installFolioBridge } from './bridge'
+import { debugFirstFrame, debugMark, debugStep, startFolioDebug } from './debug'
 import {
   closePileCarousel,
   finalizeOrbCarouselReturn,
@@ -1691,8 +1692,8 @@ export function Orchestrator() {
       if (!awaitingIntro) resetGradeFront()
       // Cover before folio-orb-active reveals the stage (avoids a one-frame flash).
       if (awaitingIntro) orbVeil.arm()
-      refreshOrbSlots(fromPoses ? ORB_CAROUSEL_INTRO_MS : 0)
-      attachStageOrb()
+      debugStep('  orb slots + cast', () => refreshOrbSlots(fromPoses ? ORB_CAROUSEL_INTRO_MS : 0))
+      debugStep('  attach orb stage', attachStageOrb)
       if (from !== 'orb') {
         const cam = entry.camera ?? orbCameraHome()
         orbCamera = { ...cam }
@@ -1701,11 +1702,13 @@ export function Orchestrator() {
         orbLogoPitch = cam.pitch
       }
       const faceActors = castActors()
-      for (const actor of faceActors) {
-        applyCardSurface(actor.el, 'orb')
-        if (fromPoses) actor.el.style.pointerEvents = 'none'
-      }
-      hydrateCardPosters(faceActors.map((actor) => actor.el))
+      debugStep(`  orb surfaces x${faceActors.length}`, () => {
+        for (const actor of faceActors) {
+          applyCardSurface(actor.el, 'orb')
+          if (fromPoses) actor.el.style.pointerEvents = 'none'
+        }
+      })
+      debugStep('  posters', () => hydrateCardPosters(faceActors.map((actor) => actor.el)))
 
       if (!fromPoses) {
         if (awaitingIntro) {
@@ -1970,18 +1973,24 @@ export function Orchestrator() {
 
     /** Inverse of orb→carousel: lerp ring poses back onto the sphere. */
     async function returnOrbFromCarousel(opts?: { chat?: boolean }) {
+      debugMark(`returnOrbFromCarousel${orbCarouselLock ? ' (locked, ignored)' : ''}`)
       if (orbCarouselLock) return
       orbCarouselLock = true
       stopOrbIdle()
       try {
         // Screen→orb-world before teardown so the morph starts on-pixel.
-        const fromPoses = snapshotPosesForOrbWorld()
-        releaseCarouselForOrbReturn()
-        await enterOrb(mode, {
-          fromPoses,
-          camera: orbCameraBeforeCarousel ?? undefined,
-          chat: opts?.chat,
-        })
+        const fromPoses = debugStep('snapshot poses', snapshotPosesForOrbWorld)
+        debugStep('release carousel', releaseCarouselForOrbReturn)
+        const entered = debugStep('enterOrb sync', () =>
+          enterOrb(mode, {
+            fromPoses,
+            camera: orbCameraBeforeCarousel ?? undefined,
+            chat: opts?.chat,
+          }),
+        )
+        debugFirstFrame('first frame')
+        await entered
+        debugMark('logo in, orb idle')
       } finally {
         orbCarouselLock = false
       }
@@ -2259,6 +2268,7 @@ export function Orchestrator() {
     root.append(workPane, orbVeil.el, orbHeadline)
     orbVeil.el.style.display = 'block'
     orbVeil.arm()
+    const stopDebug = startFolioDebug()
 
     installFolioBridge({
       __folioSetMode: setMode,
@@ -2349,6 +2359,7 @@ export function Orchestrator() {
       window.removeEventListener('pointercancel', onOrbPointerUp)
       document.documentElement.classList.remove('folio-orb-active')
       root.replaceChildren()
+      stopDebug()
       clearFolioBridge()
       delete window.collapseExpandedPile
       delete window.mountCardVideo
