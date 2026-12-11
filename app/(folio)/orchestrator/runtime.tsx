@@ -41,7 +41,7 @@ import {
 import { focusGradeFront, resetGradeFront } from './grade-front'
 import { cardAspect, primeCardAspects } from './aspect'
 import { ABOUT_CARD_IDS, aboutPoses, whenAboutSlotsReady } from './layouts/about'
-import { createOrbVeil } from './veil'
+import { clearPlainCover, createOrbVeil, ensurePlainCover } from './veil'
 import {
   buildOrbSlots,
   clampOrbPitch,
@@ -2062,6 +2062,7 @@ export function Orchestrator() {
       debugStep(`  orb surfaces x${faceActors.length}`, () => {
         for (const actor of faceActors) {
           applyCardSurface(actor.el, 'orb')
+          actor.el.style.visibility = ''
           actor.el.style.pointerEvents = 'none'
         }
       })
@@ -2075,10 +2076,10 @@ export function Orchestrator() {
       orbLogoAnim.goToAndStop(0, true)
       stage.style.pointerEvents = 'none'
       paintOrb(true)
-      orbVeil.el.getBoundingClientRect()
 
       if (prefersReducedMotion()) {
         orbVeil.clear()
+        clearPlainCover()
         resetGradeFront()
         orbAtmosphere = 1
         orbMark.classList.add('is-in')
@@ -2094,6 +2095,7 @@ export function Orchestrator() {
       }
 
       await playOrbEntrance(ORB_COVERED_RETURN_MS, { solid: true })
+      clearPlainCover()
       if (mode !== 'orb') return
 
       await fadeOrbAtmosphere(0, 1, ORB_ATMOS_FADE_MS)
@@ -2124,20 +2126,29 @@ export function Orchestrator() {
           : (orbCameraBeforeCarousel ?? orbCameraHome())
         debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
 
-        // Narrow: solid cover → yield a frame → rebuild. Wide: reverse morph.
+        // Narrow: hide carousel layers sync, plain cover, rebuild. Wide: reverse morph.
         // ?morph forces morph on mobile.
+        // Do not await rAF before hide — on iPhone rAF is gated on present, so a wedged
+        // carousel frame delayed waitFrames/setTimeout by ~12s in device timelines.
         const covered = orbNarrowViewport() && !debugFlag('morph')
         if (covered) {
-          debugMark('  solid cover (mobile)')
-          // Cheap opaque plate only — no blur/turbulence. Lets :active clear & cover paint
-          // before the orb remount, which was wedging the first present on iPhone.
-          orbVeil.arm({ solid: true, cover: true })
-          orbVeil.el.getBoundingClientRect()
-          await waitFrames(2)
-          debugMark('  cover presented')
+          debugMark('  sync hide + plain cover (mobile)')
+          document.querySelector<HTMLElement>('.folio-carousel-host')?.style.setProperty(
+            'display',
+            'none',
+          )
+          document.querySelector<HTMLElement>('.folio-carousel-chrome')?.style.setProperty(
+            'display',
+            'none',
+          )
+          for (const card of document.querySelectorAll<HTMLElement>('.folio-card-stage .Card')) {
+            card.style.visibility = 'hidden'
+          }
           debugStep('release carousel', releaseCarouselForOrbReturn)
+          ensurePlainCover()
           debugFirstFrame('first frame')
           await enterOrbCoveredReturn({ camera, chat: opts?.chat })
+          clearPlainCover()
           debugMark('logo in, orb idle')
           return
         }

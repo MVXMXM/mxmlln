@@ -14,6 +14,31 @@ export type OrbVeil = {
   fadeOut: (durationMs: number) => void
 }
 
+/** Bare fixed plate — no `.folio-orb-veil` filters/animation. */
+export function ensurePlainCover(): HTMLElement {
+  let el = document.querySelector<HTMLElement>('.folio-back-cover')
+  if (el) {
+    el.style.display = 'block'
+    return el
+  }
+  el = document.createElement('div')
+  el.className = 'folio-back-cover'
+  el.setAttribute('aria-hidden', 'true')
+  Object.assign(el.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: VEIL_COVER_Z,
+    background: VEIL_SOLID_BG,
+    pointerEvents: 'none',
+  })
+  document.body.append(el)
+  return el
+}
+
+export function clearPlainCover() {
+  document.querySelector('.folio-back-cover')?.remove()
+}
+
 /** Above carousel chrome (910), below the dock cluster (960) so Back stays visible. */
 const VEIL_COVER_Z = '955'
 
