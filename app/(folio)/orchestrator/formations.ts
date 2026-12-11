@@ -287,12 +287,6 @@ export function cardIdsForAnswer(urls: string[]): string[] {
   return ids
 }
 
-export function cardsForAnswer(urls: string[]): HTMLElement[] {
-  return cardIdsForAnswer(urls)
-    .map((id) => cardElement(id))
-    .filter((card): card is HTMLElement => Boolean(card))
-}
-
 export function cardsFromIds(ids: string[]): HTMLElement[] {
   const seen = new Set<string>()
   const cards: HTMLElement[] = []

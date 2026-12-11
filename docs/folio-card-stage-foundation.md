@@ -40,7 +40,7 @@ One user submit. One user-facing **loading** state until the answer is ready. Sy
    - System prompt from [`content/prompts/folio-system2.ts`](../content/prompts/folio-system2.ts) (new): Maximillian voice + short instructions for the blurb schema only.
    - Context: **only the shortlisted records** (header, description).
    - Output: `{ blurb }` (chrome fields mapped from catalog by `cardIds`) — model does not invent URLs or scrape knowledge walls.
-6. **Only when System 2 succeeds:** exit loading → answer formation (carousel / selected cards) + show blurb. `cardsForAnswer(urls)` and `folio-card-map` title matching go away.
+6. **Only when System 2 succeeds:** exit loading → answer formation (carousel / selected cards) + show blurb. `cardIdsForAnswer(urls)` and `folio-card-map` title matching go away.
 
 Two routes exist so selection and narration can fail/retry/cache independently — not so the UI shows two waiting states. System 2 never sees the full deck. Chat response *look* stays aligned with main (loading orbit → blurb + cards); this path changes how selection and narration are produced.
 
@@ -98,7 +98,7 @@ Once selection is by `cardIds` and the URL bridge is gone, strip this migration 
 
 - **`FolioCard.urls`** — per-card alias arrays (and the field on the type). Chat stops round-tripping URLs; media/href/slug cover real links.
 - **`byUrl` map**, **`normUrl`**, **`folioCardForUrl`** — only exist to resolve those aliases.
-- **`cardIdsForAnswer`**, **`cardsForAnswer`** in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts) — URL → id client bridge; HomeDock should pass System 1 ids straight into `revealSessionCardIds`.
+- **`cardIdsForAnswer`** in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts) — URL → id client bridge; HomeDock should pass System 1 ids straight into `revealSessionCardIds`.
 - ~~**`PILE_ONLY_URLS`**~~ — **removed.** Unique pieces from former collection pages are normal catalog records (archive assets live under `public/assets/img` & `public/assets/id` like other work). System 1 should never answer with the old collection page URLs; pick card ids instead.
 - **`FolioTarget`** type — legacy scrape shape (`pile` / `title` / `badge`).
 - **`targetForCardUrl`** — URL → `FolioTarget` bridge.
