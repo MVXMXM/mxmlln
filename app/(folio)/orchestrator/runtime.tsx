@@ -953,7 +953,7 @@ export function Orchestrator() {
       })
     }
 
-    function playOrbEntrance(durationMs = 1100) {
+    function playOrbEntrance(durationMs = 1100, opts?: { solid?: boolean }) {
       if (orbEntranceTimer) {
         window.clearTimeout(orbEntranceTimer)
         orbEntranceTimer = 0
@@ -963,7 +963,9 @@ export function Orchestrator() {
 
       // Bridge intro frost with the veil: frost twin covers → bloom parks under
       // the stage → veil fades onto the resting wash (no raw-gradient gap).
-      orbVeil.arm({ frost: true })
+      // Mobile carousel Back uses solid (no filter) so the cover itself is cheap.
+      if (opts?.solid) orbVeil.arm({ solid: true, cover: true })
+      else orbVeil.arm({ frost: true })
       orbVeil.el.getBoundingClientRect()
       resetGradeFront()
 
@@ -1259,6 +1261,19 @@ export function Orchestrator() {
     function waitMs(ms: number) {
       return new Promise<void>((resolve) => {
         window.setTimeout(resolve, ms)
+      })
+    }
+
+    /** Let the browser present n frames before heavy work (clears :active, paints cover). */
+    function waitFrames(count = 1) {
+      return new Promise<void>((resolve) => {
+        let left = Math.max(1, count)
+        const tick = () => {
+          left -= 1
+          if (left <= 0) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
       })
     }
 
@@ -2017,9 +2032,8 @@ export function Orchestrator() {
     }
 
     /**
-     * Mobile carousel/chat Back: cover immediately, rebuild orb under the veil from
-     * scale 0 (same staging as first load). Avoids presenting a cold full 3D tree
-     * as the first uncovered frame — the reverse morph path that stalls iPhone Safari.
+     * Mobile carousel/chat Back (after solid cover has presented): rebuild orb under
+     * the cover from scale 0, then grow in. Keeps the reverse-morph path off iPhone.
      */
     async function enterOrbCoveredReturn(entry: {
       camera: OrbCamera
@@ -2053,7 +2067,7 @@ export function Orchestrator() {
       })
       debugStep('  posters', () => hydrateCardPosters(faceActors.map((actor) => actor.el)))
 
-      orbVeil.arm({ frost: true, cover: true })
+      orbVeil.arm({ solid: true, cover: true })
       setOrbIntroLock(true)
       orbEntrancePlaying = false
       orbAtmosphere = 0
@@ -2079,7 +2093,7 @@ export function Orchestrator() {
         return
       }
 
-      await playOrbEntrance(ORB_COVERED_RETURN_MS)
+      await playOrbEntrance(ORB_COVERED_RETURN_MS, { solid: true })
       if (mode !== 'orb') return
 
       await fadeOrbAtmosphere(0, 1, ORB_ATMOS_FADE_MS)
@@ -2110,12 +2124,17 @@ export function Orchestrator() {
           : (orbCameraBeforeCarousel ?? orbCameraHome())
         debugMark(`  camera pitch ${camera.pitch.toFixed(1)} yaw ${camera.yaw.toFixed(1)}`)
 
-        // Narrow: covered rebuild. Wide: reverse morph. ?morph forces morph on mobile.
+        // Narrow: solid cover → yield a frame → rebuild. Wide: reverse morph.
+        // ?morph forces morph on mobile.
         const covered = orbNarrowViewport() && !debugFlag('morph')
         if (covered) {
-          debugMark('  covered rebuild (mobile)')
-          orbVeil.arm({ frost: true, cover: true })
+          debugMark('  solid cover (mobile)')
+          // Cheap opaque plate only — no blur/turbulence. Lets :active clear & cover paint
+          // before the orb remount, which was wedging the first present on iPhone.
+          orbVeil.arm({ solid: true, cover: true })
           orbVeil.el.getBoundingClientRect()
+          await waitFrames(2)
+          debugMark('  cover presented')
           debugStep('release carousel', releaseCarouselForOrbReturn)
           debugFirstFrame('first frame')
           await enterOrbCoveredReturn({ camera, chat: opts?.chat })
