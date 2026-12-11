@@ -6,8 +6,8 @@ export type OrbVeil = {
   fadeOut: (durationMs: number) => void
 }
 
-/** Above carousel chrome (910) so mobile Back can cover before the orb remounts. */
-const VEIL_COVER_Z = '960'
+/** Above carousel chrome (910), below the dock cluster (960) so Back stays visible. */
+const VEIL_COVER_Z = '955'
 
 export function createOrbVeil(): OrbVeil {
   const el = document.createElement('div')
