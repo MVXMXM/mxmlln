@@ -1933,9 +1933,13 @@ export function Orchestrator() {
         await preludeOrbCarousel(card.id)
         if (mode !== 'orb') return
         orbCameraBeforeCarousel = { ...orbCamera }
-        const face = orbFaceIds()
-        const group = cardsInPile(orbCards, card.pile)
-          .filter((item) => face.has(item.id))
+        // Mobile face is a stratified sample — carousel needs the whole pile; windowing culls paint.
+        const pileCards = cardsInPile(orbCards, card.pile)
+        const pileIds = pileCards.map((item) => item.id)
+        const added = setCast(pileIds)
+        for (const actor of added) applyCardSurface(actor.el, 'orb')
+        hydrateCardPosters(added.map((actor) => actor.el))
+        const group = pileCards
           .map((item) => actors.get(item.id)?.el)
           .filter((el): el is HTMLElement => Boolean(el))
         if (!group.length) return

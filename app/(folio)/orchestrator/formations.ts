@@ -872,6 +872,7 @@ function syncCarouselWindow(logical: number) {
     if (live) {
       if (card.style.visibility === 'hidden') {
         card.style.visibility = ''
+        card.style.pointerEvents = ''
         styleCarouselCard(card, size)
       }
       continue
