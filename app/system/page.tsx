@@ -19,6 +19,7 @@ import { SettingsPanelDemo } from './components/SettingsPanelDemo';
 import { SliderGeneralDemo } from './components/SliderGeneralDemo';
 import { SliderScaleDemo } from './components/SliderScaleDemo';
 import { ChatDemo } from './components/ChatDemos';
+import { CarouselStepperDemo } from './components/CarouselStepperDemo';
 import './system.css';
 
 // Unlisted reference page: live at /system, but kept out of search + AI crawlers.
@@ -63,6 +64,7 @@ const mdxComponents: MDXComponents = {
   Badge,
   CardDemo,
   ChatDemo,
+  CarouselStepperDemo,
   LLMLoader,
   SettingsPanelDemo,
 };

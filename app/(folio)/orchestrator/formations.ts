@@ -1,4 +1,3 @@
-import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
 import { applyCardSurface, cardShadowForSize } from './actors'
 import './bridge'
@@ -24,11 +23,6 @@ function dehydrateCard(card: HTMLElement) {
 
 function hydrateCard(card: HTMLElement) {
   window.mountCardVideo?.(card)
-}
-
-function refreshPileMedia() {
-  const stage = document.querySelector('.folio-card-stage')
-  if (stage) window.dehydratePileMedia?.(stage)
 }
 
 function orchestratorCards() {
@@ -115,7 +109,6 @@ type RingPose = {
   size: number
 }
 
-const CAROUSEL_AUTOPLAY_MS = 4500
 const CAROUSEL_WHEEL_GAIN = 0.005
 
 const CAROUSEL_DRAG_GAIN = 0.01
@@ -131,21 +124,11 @@ const CAROUSEL_DAMPING = 36
 const CAROUSEL_LIVE_RADIUS = 3
 const CAROUSEL_CAST_RADIUS = 2
 
-function stopForCardIndex(cardIndex: number, cardCount: number, stopCount: number) {
-  if (stopCount <= 1 || cardCount <= 1) return 0
-  return Math.round((cardIndex * (stopCount - 1)) / (cardCount - 1))
-}
-
 let carousel: CarouselState | null = null
 let carouselVideoCard: HTMLElement | null = null
 let carouselChrome: HTMLElement | null = null
 let carouselHeadline: HTMLElement | null = null
-let carouselStepper: HTMLElement | null = null
-let carouselPlaying = false
-let carouselStepperIndex = -1
-let carouselProgress: Animation | null = null
 let headlineFadeTimer = 0
-let carouselGlassDispose: (() => void) | null = null
 /** Last `__folioSetCast` key while carousel is mounted — skip redundant cast churn. */
 let carouselCastKey = ''
 
@@ -402,11 +385,6 @@ export function enterOrbit(grid: HTMLElement) {
   })
 }
 
-function cancelCarouselProgress() {
-  carouselProgress?.cancel()
-  carouselProgress = null
-}
-
 function setFolioBack(source: FolioBackSource | null) {
   if (folioBack === source) return
   folioBack = source
@@ -455,18 +433,12 @@ function removeFormationBack() {
 }
 
 function disposeCarousel() {
-  cancelCarouselProgress()
-  carouselPlaying = false
-  carouselStepperIndex = -1
   carouselCastKey = ''
   if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
   headlineFadeTimer = 0
-  carouselGlassDispose?.()
-  carouselGlassDispose = null
   carouselChrome?.remove()
   carouselChrome = null
   carouselHeadline = null
-  carouselStepper = null
   removeFormationBack()
   if (carouselVideoCard) dehydrateCard(carouselVideoCard)
   carouselVideoCard = null
@@ -503,91 +475,10 @@ function syncCarouselHeadline(activeOverride?: number) {
   }, 160)
 }
 
-function fillActiveDot() {
-  cancelCarouselProgress()
-  const fill = carouselStepper?.querySelector<HTMLElement>('.folio-carousel-dot.is-active .folio-carousel-dot-fill')
-  if (fill) fill.style.width = '100%'
-}
-
-function pauseCarouselAutoplay() {
-  if (!carouselPlaying) {
-    fillActiveDot()
-    return
-  }
-  carouselPlaying = false
-  fillActiveDot()
-}
-
-function advanceCarouselAutoplay() {
-  if (!carousel?.cards.length || !carouselPlaying) return
-  const next = activeCarouselIndex() + 1
-  if (next >= carousel.cards.length) {
-    pauseCarouselAutoplay()
-    return
-  }
-  snapCarousel(next)
-}
-
-function restartCarouselProgress() {
-  cancelCarouselProgress()
-  if (!carouselStepper || !carousel || !carouselPlaying) return
-  const active = carouselStepper.querySelector<HTMLElement>('.folio-carousel-dot.is-active')
-  const fill = active?.querySelector<HTMLElement>('.folio-carousel-dot-fill')
-  if (!active || !fill) return
-  
-  const circle = `${active.clientHeight || 10}px`
-  fill.style.width = circle
-  const animation = new Animation(
-    new KeyframeEffect(fill, [{ width: circle }, { width: '100%' }], {
-      duration: CAROUSEL_AUTOPLAY_MS,
-      fill: 'forwards',
-      easing: 'linear',
-    }),
-  )
-  animation.onfinish = () => {
-    if (carouselProgress !== animation) return
-    advanceCarouselAutoplay()
-  }
-  carouselProgress = animation
-  animation.play()
-}
-
-function syncCarouselStepper(activeOverride?: number) {
-  if (!carousel) return
-  const active = activeOverride ?? activeCarouselIndex()
-  syncCarouselHeadline(active)
-  syncCarouselStepperPos()
-  if (!carouselStepper) return
-  const dots = carouselStepper.querySelectorAll<HTMLElement>('.folio-carousel-dot')
-  const stopCount = dots.length
-  const stop = stopForCardIndex(active, carousel.cards.length, stopCount)
-  dots.forEach((dot, index) => {
-    const on = index === stop
-    dot.classList.toggle('is-active', on)
-    dot.setAttribute('aria-selected', on ? 'true' : 'false')
-    if (!on) {
-      const fill = dot.querySelector<HTMLElement>('.folio-carousel-dot-fill')
-      if (fill) fill.style.width = '0%'
-    }
-  })
-  if (stop !== carouselStepperIndex) {
-    carouselStepperIndex = stop
-    cancelCarouselProgress()
-    if (carouselPlaying) restartCarouselProgress()
-    else fillActiveDot()
-  } else if (!carouselPlaying) {
-    fillActiveDot()
-  }
-}
-
-function mountCarouselStepper() {
-  cancelCarouselProgress()
+function mountCarouselChrome() {
   carouselChrome?.remove()
   carouselChrome = null
   carouselHeadline = null
-  carouselStepper = null
-  carouselStepperIndex = -1
-  carouselPlaying = false
 
   const chrome = document.createElement('div')
   chrome.className = 'folio-carousel-chrome'
@@ -600,19 +491,12 @@ function mountCarouselStepper() {
   document.body.appendChild(chrome)
   carouselChrome = chrome
   carouselHeadline = headline
-  syncCarouselStepperPos()
-  carouselGlassDispose?.()
-  const glassHosts = [...chrome.querySelectorAll<HTMLElement>('.folio-carousel-pill')]
-  const glassDisposers = glassHosts.map((host) => attachLiquidGlass(host))
-  carouselGlassDispose = () => {
-    for (const dispose of glassDisposers) dispose()
-  }
+  syncCarouselHeadlinePos()
   // After paint, or the expand transition never runs.
   requestAnimationFrame(() => {
     chrome.classList.add('is-in')
-    syncCarouselStepperPos()
+    syncCarouselHeadlinePos()
   })
-  if (carouselStepper) syncCarouselStepper()
 }
 
 export const FOLIO_GRID = 16
@@ -654,16 +538,10 @@ function dockTopY() {
   )
 }
 
-function syncCarouselStepperPos() {
+function syncCarouselHeadlinePos() {
   if (!carousel || !carouselHeadline) return
   const { cardBottom } = folioFocusMetrics()
-  const bottomAnchor = carouselStepper
-    ? dockTopY() - 24 - (carouselStepper.offsetHeight || 60)
-    : dockTopY() - 24
-  if (carouselStepper) {
-    carouselStepper.style.top = `${bottomAnchor}px`
-    carouselStepper.style.bottom = 'auto'
-  }
+  const bottomAnchor = dockTopY() - 24
   const headlineH = carouselHeadline.offsetHeight || 28
   const mid = (cardBottom + bottomAnchor) / 2
   carouselHeadline.style.top = `${mid - headlineH / 2}px`
@@ -880,7 +758,7 @@ function syncCarouselCast(logical: number) {
   }
 }
 
-function paintCarousel(logical: number, stepperIndex?: number) {
+function paintCarousel(logical: number) {
   if (!carousel) return
   const { cards, size, radius, step, cx, cy } = carousel
   const total = cards.length
@@ -911,7 +789,8 @@ function paintCarousel(logical: number, stepperIndex?: number) {
   }
   window.__folioSetViewportPoses?.(poses)
   carousel.offset = logical
-  syncCarouselStepper(stepperIndex)
+  syncCarouselHeadline()
+  syncCarouselHeadlinePos()
   syncCarouselVideo()
 }
 
@@ -1028,7 +907,7 @@ function snapCarousel(index?: number) {
     carousel.velocity = 0
     carousel.offset = target
     settleCarouselBounds()
-    paintCarousel(carousel.offset, toIndex)
+    paintCarousel(carousel.offset)
     return
   }
   ensureCarouselSpring()
@@ -1050,7 +929,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
   const metrics = carouselMetrics(cards.length)
   grid.classList.add('is-carousel')
   cards.forEach((card) => styleCarouselCard(card, metrics.size))
-  mountCarouselStepper()
+  mountCarouselChrome()
   const origin = cards.length
     ? ((Math.round(startIndex) % cards.length) + cards.length) % cards.length
     : 0
@@ -1063,7 +942,6 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
       if (event.target.closest('textarea, input, select, [contenteditable="true"]')) return
     }
     event.preventDefault()
-    pauseCarouselAutoplay()
     const delta = (event.deltaY + event.deltaX) * CAROUSEL_WHEEL_GAIN
     const now = performance.now()
     if (now >= carousel.inputUntil) {
@@ -1085,7 +963,6 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     const card = event.target.closest('.Card') as HTMLElement | null
     const hit = card && carousel.cards.includes(card) ? card : null
     if (!hit) return
-    pauseCarouselAutoplay()
     settleCarouselBounds()
     carousel.gestureOrigin = activeCarouselIndex()
     carousel.velocity = 0
@@ -1152,7 +1029,6 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     const index = carousel.cards.indexOf(card)
     // Pointer capture suppresses the natural click.
     if (index !== activeCarouselIndex()) {
-      pauseCarouselAutoplay()
       snapCarousel(index)
     }
     event.preventDefault()
@@ -1168,7 +1044,6 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     const index = carousel.cards.indexOf(card)
     if (index === activeCarouselIndex()) return
     // Leave the event alone so openCard still runs.
-    pauseCarouselAutoplay()
     snapCarousel(index)
   }
 
@@ -1185,7 +1060,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     carousel.rest = carousel.offset
     carousel.velocity = 0
     paintCarousel(carousel.offset)
-    syncCarouselStepperPos()
+    syncCarouselHeadlinePos()
   }
 
   window.addEventListener('wheel', onWheel, { passive: false })
@@ -1233,7 +1108,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
       grid.classList.remove('is-carousel')
     },
   }
-  paintCarousel(startOffset, origin)
+  paintCarousel(startOffset)
 }
 
 export function reorbitSession(grid: HTMLElement): Promise<void> {
@@ -1786,7 +1661,7 @@ export function openFolioCarousel(
         carousel.radius = viewportRing.radius
         carousel.size = viewportRing.size
         carousel.step = metrics.step
-        paintCarousel(startOffset, startIndex)
+        paintCarousel(startOffset)
       }
       mountFolioBack(backSourceForCarouselOrigin(source))
     }
@@ -1813,7 +1688,6 @@ export function leaveCarouselFormation() {
   removeFolioBack()
   disposeCarousel()
   stopOrbit()
-  refreshPileMedia()
   document
     .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
     .forEach((el) => {
