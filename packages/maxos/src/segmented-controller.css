@@ -78,17 +78,6 @@
   color: var(--slate-950, #020618);
 }
 
-.segmented-controller[data-icons] .segmented-controller-label,
-.segmented-controller[data-icons] .segmented-controller-button {
-  padding: 12px 14px;
-}
-
-.segmented-controller[data-icons] .segmented-controller-label svg,
-.segmented-controller[data-icons] .segmented-controller-button svg {
-  display: block;
-  flex: none;
-}
-
 .segmented-controller-button::before {
   content: '';
   position: absolute;

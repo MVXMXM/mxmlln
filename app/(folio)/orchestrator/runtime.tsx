@@ -1549,7 +1549,7 @@ export function Orchestrator() {
         mode === 'orb' && (token === undefined || token === modeHandoffToken)
 
       const face = orbFaceIds()
-      const toPoses = seedOrbIntroPoses(orbLayoutPoses())
+      const toPoses = orbLayoutPoses()
 
       const leaving = new Map<string, Pose>()
       for (const [id, pose] of fromPoses) {
@@ -1623,7 +1623,6 @@ export function Orchestrator() {
       orbAtmosphere = 1
     }
 
-    /** Visible carousel cards morph in; fillers bare-grow in parallel. No frost. */
     async function morphHandoffIntoOrb(
       fromPoses: Map<string, Pose>,
       opts?: { token?: number; chat?: boolean },
@@ -1649,23 +1648,17 @@ export function Orchestrator() {
       const face = orbFaceIds()
       const fillerIds = [...face].filter((id) => !fromPoses.has(id))
 
-      const added = setCast([...face])
-      for (const actor of added) {
-        applyCardSurface(actor.el, 'orb')
-        actor.el.style.pointerEvents = 'none'
-      }
+      setCast([...face])
+      const faceEls: HTMLElement[] = []
       for (const id of face) {
         const actor = actors.get(id)
         if (!actor) continue
         applyCardSurface(actor.el, 'orb')
         actor.el.style.pointerEvents = 'none'
         if (actor.el.parentElement !== orbWorld) orbWorld.append(actor.el)
+        faceEls.push(actor.el)
       }
-      hydrateCardPosters(
-        [...face]
-          .map((id) => actors.get(id)?.el)
-          .filter((el): el is HTMLElement => Boolean(el)),
-      )
+      hydrateCardPosters(faceEls)
 
       syncOrbWorld()
       syncOrbLogoSpin()
@@ -2078,12 +2071,10 @@ export function Orchestrator() {
       orbCarouselLock = true
       stopOrbIdle()
       try {
-        const camera = orbCameraHome()
-        const fromPoses = snapshotPosesForOrbWorld(camera)
+        const fromPoses = snapshotPosesForOrbWorld(orbCameraHome())
         releaseCarouselForOrbReturn()
         await enterOrb(mode, {
           fromPoses,
-          camera,
           chat: opts?.chat,
           handoff: true,
         })
