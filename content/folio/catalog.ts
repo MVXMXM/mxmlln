@@ -21,7 +21,7 @@ export type FolioCard = {
   header: string
   /** Short retrieval blurb for System 1 / System 2. */
   description?: string
-  /** URL aliases for legacy meta + folio-card-map lookups. */
+  /** URL aliases for legacy meta lookups until System 1 returns card ids. */
   urls: string[]
 }
 
@@ -1109,21 +1109,4 @@ export function folioCatalogCompact() {
     description: card.description ?? card.title,
     tags: { pile: card.pile, badge: card.badge },
   }))
-}
-
-export type FolioTarget = {
-  pile: FolioPile
-  title?: string
-  badge?: string
-}
-
-/** Bridge for reveal-card until it resolves by id. */
-export function targetForCardUrl(cardURL: string | undefined): FolioTarget | null {
-  const card = folioCardForUrl(cardURL)
-  if (!card) return null
-  return {
-    pile: card.pile,
-    title: card.title.toLowerCase(),
-    badge: card.badge.toLowerCase(),
-  }
 }

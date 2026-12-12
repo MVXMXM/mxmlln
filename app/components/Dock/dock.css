@@ -15,9 +15,7 @@
   pointer-events: none;
 }
 
-.mx-dock-frame .dockDynamicContainer,
-.mx-dock-frame .dockTray,
-.mx-dock-frame .dockModeRail {
+.mx-dock-frame .dockDynamicContainer {
   pointer-events: auto;
 }
 
@@ -59,103 +57,28 @@
   right: 0;
   margin-inline: auto;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  width: max-content;
-  max-width: calc(100dvw - 24px);
-  pointer-events: none;
-  /* Panel host is absolutely positioned inside the tray stack. */
-  isolation: isolate;
-}
-
-.mx-dock .dockModeRail {
-  display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: min(calc(100dvw - 24px), 700px);
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
+  align-items: flex-end;
+  width: max-content;
   pointer-events: none;
-  visibility: hidden;
-  transform: translateY(10px) scale(0.96);
-  transition:
-    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.42s;
 }
 
-.mx-dock[data-composer-focus='true'] .dockModeRail {
-  max-height: 48px;
-  opacity: 1;
-  overflow: visible;
-  pointer-events: auto;
-  visibility: visible;
-  transform: none;
-  transition:
-    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.14s,
-    transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
-    max-height 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.06s,
-    visibility 0s linear 0s;
-}
-
-/* Hide suggestion chips in carousel / orbit — not the mobile keyboard shell
-   (is-chat-session alone), or focus never gets a chance to show Work/About. */
-body[data-folio-mode='carousel'] .mx-dock .dockModeRail,
-body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
-  display: none;
-}
-
-.mx-dock .dockModeChip {
-  flex: none;
-  height: 40px;
-  border-radius: 999px;
-}
-
-.mx-dock .dockModeButton {
-  position: relative;
-  z-index: 3;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  height: 100%;
-  padding: 0 16px;
-  border-radius: inherit;
-  color: var(--slate-700);
-  font-family: var(--font-inter), sans-serif;
-  font-size: var(--text-label);
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1;
-  white-space: nowrap;
-  transition: transform 0.1s ease;
-}
-
-.mx-dock .dockModeChip:hover .dockGlassTint {
-  background-color: rgba(255, 255, 255, 0.72);
-}
-
-.mx-dock .dockModeChip:has(.dockModeButton[data-active='true']) .dockGlassTint {
-  background-color: rgba(255, 255, 255, 0.88);
-}
-
-.mx-dock .dockModeButton:active {
-  transform: translateY(1px);
-}
-
-/* Shared liquid-glass plate (composer pill, orb buttons, expand host). */
-.mx-dock .dockGlassHost,
-.mx-dock .dockModeChip,
-.mx-dock .dockOrbButton,
 .mx-dock .dockDynamicContainer {
   position: relative;
+  z-index: 1;
+  flex: none;
+  align-items: center;
+  width: var(--dock-collapsed-width, max-content);
+  min-width: var(--dock-collapsed-width, max-content);
+  height: 64px;
+  interpolate-size: allow-keywords;
+  border-radius: 40px;
+  transition:
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    min-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+  border: 0;
   isolation: isolate;
   overflow: hidden;
   box-sizing: border-box;
@@ -170,9 +93,6 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
     0 4px 12px oklch(0.25 0.04 260 / 0.12);
 }
 
-.mx-dock .dockGlassHost::after,
-.mx-dock .dockModeChip::after,
-.mx-dock .dockOrbButton::after,
 .mx-dock .dockDynamicContainer::after {
   position: absolute;
   inset: 0;
@@ -207,135 +127,6 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   mask-composite: exclude;
 }
 
-.mx-dock .dockTray {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: min(calc(100dvw - 24px), 700px);
-  max-width: calc(100dvw - 24px);
-  pointer-events: none;
-  transition:
-    width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    gap 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.mx-dock[data-composer-focus='true'] .dockTray {
-  gap: 0;
-}
-
-.mx-dock .dockTray > * {
-  pointer-events: auto;
-}
-
-.mx-dock .dockOrbButton {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  min-width: 64px;
-  height: 64px;
-  border-radius: 999px;
-  overflow: hidden;
-  transition:
-    width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    min-width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.08s,
-    transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.06s;
-}
-
-.mx-dock .dockOrbHit {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Press cue on the icon only — tint/scale on the frosted host forced a multi-second
-   composite over the carousel on iPhone and delayed `click` until the frame presented. */
-.mx-dock .dockOrbHit .dockInfoIcon {
-  transition:
-    opacity 0.1s ease,
-    transform 0.1s ease;
-}
-
-.mx-dock .dockOrbHit:active .dockInfoIcon {
-  opacity: 0.4;
-  transform: scale(0.88);
-}
-
-.mx-dock .dockComposerShell {
-  flex: 0 0 auto;
-  width: min(300px, calc(100dvw - 24px - 152px));
-  min-width: 0;
-  height: 64px;
-  border-radius: 40px;
-  transition:
-    width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    min-width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.58s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.mx-dock[data-composer-focus='true'] .dockComposerShell {
-  width: min(700px, calc(100dvw - 24px));
-}
-
-.mx-dock[data-composer-focus='true'] .dockOrbButton {
-  width: 0;
-  min-width: 0;
-  opacity: 0;
-  transform: scale(0.72);
-  pointer-events: none;
-  transition:
-    width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    min-width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.42s cubic-bezier(0.33, 1, 0.68, 1),
-    transform 0.48s cubic-bezier(0.33, 1, 0.68, 1);
-}
-
-/* Expand host — collapsed until a panel opens. */
-.mx-dock .dockDynamicContainer {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  bottom: 0;
-  flex: none;
-  align-items: center;
-  width: 64px;
-  min-width: 64px;
-  height: 64px;
-  border-radius: 999px;
-  interpolate-size: allow-keywords;
-  transform: translateX(-50%) scale(0.6);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    min-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.32s,
-    box-shadow 0.56s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .mx-dock .dockGlassDefs {
   position: absolute;
   width: 0;
@@ -363,7 +154,7 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   transition: background-color 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.mx-dock[data-panel] .dockDynamicContainer .dockGlassTint {
+.mx-dock[data-panel] .dockGlassTint {
   background-color: rgba(255, 255, 255, 0.8);
 }
 
@@ -387,37 +178,30 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   transition-duration: 0.32s;
 }
 
-.mx-dock .dockGlassHost[data-dock-moving='true'] .dockGlassTint,
 .mx-dock .dockDynamicContainer[data-dock-moving='true'] .dockGlassTint {
   background-color: rgba(255, 255, 255, 0.95);
   transition-duration: 0.05s;
 }
 
-.mx-dock .dockGlassHost[data-dock-scrolling='true'] .dockGlassTint,
 .mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .dockGlassTint {
   background-color: rgba(255, 255, 255, 0.75);
   transition-duration: 0.32s;
 }
 
-.mx-dock .dockGlassHost[data-dock-moving='true'] .dockGlassTint::before,
 .mx-dock .dockDynamicContainer[data-dock-moving='true'] .dockGlassTint::before {
   opacity: 1;
   transition-duration: 0.05s;
 }
 
-.mx-dock .dockGlassHost[data-dock-scrolling='true'] .dockGlassTint::before,
 .mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .dockGlassTint::before {
   opacity: 1;
   transition-duration: 0.32s;
 }
 
-.mx-dock .dockGlassHost[data-dock-scrolling='true'],
 .mx-dock .dockDynamicContainer[data-dock-scrolling='true'] {
   pointer-events: none;
 }
 
-.mx-dock .dockGlassHost[data-dock-moving='true'],
-.mx-dock .dockGlassHost[data-dock-scrolling='true'],
 .mx-dock .dockDynamicContainer[data-dock-moving='true'],
 .mx-dock .dockDynamicContainer[data-dock-scrolling='true'] {
   box-shadow:
@@ -426,81 +210,95 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
     0 4px 12px oklch(0.25 0.04 260 / 0.12);
 }
 
-.mx-dock .dockGlassHost[data-dock-native='true'],
 .mx-dock .dockDynamicContainer[data-dock-native='true'] {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-.mx-dock .dockGlassHost[data-dock-glass='live']:not([data-dock-moving='true']):not([data-dock-scrolling='true']):not([data-dock-paging='true']),
 .mx-dock .dockDynamicContainer[data-dock-glass='live']:not([data-dock-moving='true']):not([data-dock-scrolling='true']):not([data-dock-paging='true']) {
   backdrop-filter: saturate(1.6);
   -webkit-backdrop-filter: saturate(1.6);
 }
 
-/* Frost — blur only; Safari/FF/mobile. Chromium keeps the SVG lens. */
-.mx-dock .dockGlassHost[data-dock-glass='frost'],
-.mx-dock .dockDynamicContainer[data-dock-glass='frost'] {
-  backdrop-filter: blur(12px) saturate(1.6);
-  -webkit-backdrop-filter: blur(12px) saturate(1.6);
-}
-
-.mx-dock .dockGlassHost[data-dock-glass='frost'] .dockGlassBackdrop,
-.mx-dock .dockGlassHost[data-dock-glass='frost'] .dockGlassDefs,
-.mx-dock .dockDynamicContainer[data-dock-glass='frost'] .dockGlassBackdrop,
-.mx-dock .dockDynamicContainer[data-dock-glass='frost'] .dockGlassDefs {
-  display: none !important;
-}
-
-.mx-dock .dockGlassHost[data-dock-capture='true'] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs),
 .mx-dock .dockDynamicContainer[data-dock-capture='true'] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs) {
   pointer-events: auto;
 }
 
-.mx-dock .dockGlassHost[data-dock-scrolling='true'] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs),
 .mx-dock .dockDynamicContainer[data-dock-scrolling='true'] > :not(.dockGlassTint):not(.dockGlassBackdrop):not(.dockGlassDefs) {
   pointer-events: none;
 }
 
-.mx-dock .dockGlassHost[data-dock-native='true'] .dockGlassBackdrop,
 .mx-dock .dockDynamicContainer[data-dock-native='true'] .dockGlassBackdrop {
   display: block;
 }
 
-.mx-dock.mx-dock--contained .dockTray {
-  width: min(calc(100cqw - 24px), 700px);
+.mx-dock .dockBar {
+  position: relative;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
-.mx-dock.mx-dock--contained .dockComposerShell {
-  width: min(300px, calc(100cqw - 24px - 152px));
+.mx-dock .dockBarSegController {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  /* Clears the capsule ends. A flush 40px mark gets clipped by the 32px radius. */
+  padding-inline: 12px;
+  transition: opacity 0.28s ease 0.06s, visibility 0s linear 0s;
 }
 
-.mx-dock.mx-dock--contained[data-composer-focus='true'] .dockComposerShell {
-  width: min(700px, calc(100cqw - 24px));
+.mx-dock[data-composer] .dockBarSegController {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease, visibility 0s linear 0.16s;
 }
 
-.mx-dock.mx-dock--contained .dockDynamicContainer {
-  width: min(calc(100cqw - 24px), 700px);
+.mx-dock[data-composer] .dockDynamicContainer {
+  width: min(calc(100dvw - 24px), 600px);
+  min-width: 0;
 }
 
+.mx-dock.mx-dock--contained[data-composer] .dockDynamicContainer {
+  width: min(calc(100cqw - 24px), 600px);
+}
 
 .mx-dock .dockComposer {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 3;
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
   margin: 0;
-  padding: 0 24px;
+  padding: 0 16px 0 28px;
   box-sizing: border-box;
-  transition: padding 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s ease 0.1s;
 }
 
-.mx-dock[data-composer-focus='true'] .dockComposer {
-  padding: 0 17px 0 28px;
+.mx-dock[data-composer] .dockComposer {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mx-dock[data-composer-closing] .dockComposer {
+  transition-delay: 0s;
+  transition-duration: 0.14s;
+}
+
+.mx-dock .dockComposer .closeButton {
+  flex: none;
 }
 
 .mx-dock .dockComposerField {
@@ -518,29 +316,19 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   outline: none;
   appearance: none;
   -webkit-appearance: none;
-  font-family: var(--font-inter), sans-serif;
-  font-size: var(--text-body);
+  font-family: var(--font-archivo), 'Archivo', sans-serif;
+  font-size: 16px;
   font-weight: 400;
-  line-height: var(--leading-body);
-  letter-spacing: 0;
+  line-height: 28px;
+  letter-spacing: 0.1px;
   color: #1a1a1a;
-  text-align: center;
   caret-color: #00bbff;
   cursor: text;
 }
 
-.mx-dock[data-composer-focus='true'] .dockComposerField {
-  text-align: left;
-}
-
 .mx-dock .dockComposerField::placeholder {
-  color: #1a1a1a;
+  color: rgba(60, 60, 67, 0.48);
   opacity: 1;
-  transition: color 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.mx-dock[data-composer-focus='true'] .dockComposerField::placeholder {
-  color: rgba(60, 60, 67, 0.6);
 }
 
 .mx-dock .dockComposer:has(.dockComposerField:placeholder-shown) .dockComposerField {
@@ -570,61 +358,54 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   50% { opacity: 0; }
 }
 
-.mx-dock .dockInfoIcon {
-  position: relative;
-  z-index: 3;
-  width: 26px;
-  height: 26px;
-  color: #1a1a1a;
+.mx-dock .dockBarSegController > button:first-child {
+  margin-right: 4px;
 }
 
-.mx-dock .dockComposerSend {
-  flex: none;
+.mx-dock .dockBarSegController > button:last-child {
+  margin-left: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 0;
-  height: 30px;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
+  width: 40px;
+  height: 40px;
+}
+
+.mx-dock .dockBarSegController > button:first-child,
+.mx-dock .dockBarSegController > button:last-child {
+  position: relative;
+}
+
+.mx-dock .dockBarSegController > button:first-child::before,
+.mx-dock .dockBarSegController > button:last-child::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 40px;
+  background: var(--slate-100);
   opacity: 0;
-  color: #1a1a1a;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.35s ease;
   pointer-events: none;
-  transition:
-    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.mx-dock[data-composer-focus='true'] .dockComposerSend {
-  width: 30px;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.mx-dock .dockComposerSend:disabled {
-  color: var(--subtle);
-  opacity: 0.55;
-  cursor: default;
-}
-
-.mx-dock .dockComposerSend:not(:disabled):hover {
-  opacity: 0.72;
-}
-
-.mx-dock .dockComposerSend:not(:disabled):active {
-  transform: translateY(1px);
-}
-
-.mx-dock .dockComposerSendIcon {
-  display: block;
-  width: 30px;
-  height: 30px;
+.mx-dock .dockBarSegController > button:first-child:hover::before,
+.mx-dock .dockBarSegController > button:last-child:hover::before {
+  opacity: 0.5;
 }
 
 .mx-dock .lottieMark {
   position: relative;
   filter: brightness(0);
+}
+
+.mx-dock .lottieMark--dock {
+  z-index: 1;
+  width: 40px;
+  height: 40px;
 }
 
 .mx-dock .lottieMark--sig {
@@ -642,16 +423,15 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mx-dock .dockOrbButton,
-  .mx-dock .dockTray,
-  .mx-dock .dockModeButton {
+  .mx-dock .dockBarSegController > button:first-child::before,
+  .mx-dock .dockBarSegController > button:last-child::before {
     transition: none;
   }
 }
 
 .mx-dock .openDockContactView {
   position: relative;
-  z-index: 3;
+  z-index: 1;
   display: block;
   width: 36px;
   height: 36px;
@@ -908,60 +688,27 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   }
 }
 
-/* Tray exits while the panel host takes center stage. */
-.mx-dock[data-panel] .dockTray {
-  opacity: 0;
-  transform: scale(0.84);
-  pointer-events: none;
-}
-
-.mx-dock[data-panel] .dockTray > * {
-  pointer-events: none;
-}
-
-.mx-dock[data-origin='info'][data-panel] .dockTray {
-  transform: translateX(12%) scale(0.84);
-}
-
-.mx-dock[data-origin='contact'][data-panel] .dockTray {
-  transform: translateX(-12%) scale(0.84);
-}
-
-.mx-dock[data-panel] .dockDynamicContainer,
-.mx-dock[data-closing='true'] .dockDynamicContainer {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(-50%) scale(1);
-  transition:
-    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    min-width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0s,
-    box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .mx-dock[data-panel] .dockDynamicContainer {
-  width: min(458px, calc(100dvw - 24px));
-  min-width: 0;
-  border-radius: 40px;
+  width: max(458px, var(--dock-collapsed-width, 0px));
+  min-width: var(--dock-collapsed-width, max-content);
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.mx-dock[data-origin='info'][data-panel] .dockDynamicContainer {
-  transform: translateX(-50%) scale(1);
-}
-
-.mx-dock[data-origin='contact'][data-panel] .dockDynamicContainer {
-  transform: translateX(-50%) scale(1);
-}
-
-.mx-dock[data-panel] .dockModeRail {
+.mx-dock[data-panel] .dockBarSegController {
+  transition: opacity 0.25s;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
+  visibility: hidden;
+}
+
+.mx-dock[data-panel] .dockBar {
+  position: absolute;
+  bottom: -40px;
+  left: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .mx-dock[data-panel='info'] .dockDynamicContainer {
@@ -979,31 +726,6 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
   height: 360px;
 }
 
-/* Two rows of three 136px icons outgrow the panel — reflow to 2 cols × 3 rows. */
-@media (max-width: 480px) {
-  .mx-dock .contactViewContent {
-    display: grid;
-    grid-template-columns: repeat(2, 136px);
-    justify-content: center;
-    align-content: center;
-    row-gap: 16px;
-    padding-top: 48px;
-    box-sizing: border-box;
-  }
-
-  .mx-dock .contactRow {
-    display: contents;
-  }
-
-  .mx-dock .contactViewIconContainer {
-    height: 100px;
-  }
-
-  .mx-dock[data-panel='contact'] .dockDynamicContainer {
-    height: 440px;
-  }
-}
-
 .mx-dock[data-panel='contact'] .contactViewContent {
   visibility: visible;
   opacity: 1;
@@ -1013,71 +735,56 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
 
 .mx-dock[data-closing='true'] .dockDynamicContainer {
   transition:
-    width 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-    min-width 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.06s,
-    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.48s,
-    box-shadow 0.48s cubic-bezier(0.22, 1, 0.36, 1);
-  width: 64px;
-  min-width: 64px;
+    width 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  width: var(--dock-collapsed-width, max-content);
+  min-width: var(--dock-collapsed-width, max-content);
   height: 64px;
-  border-radius: 999px;
-  opacity: 0;
-  transform: translateX(-50%) scale(0.72);
-  pointer-events: none;
+  border-radius: 40px;
   animation: none;
-}
-
-.mx-dock[data-origin='info'][data-closing='true'] .dockDynamicContainer {
-  transform: translateX(calc(-50% - 10%)) scale(0.72);
-}
-
-.mx-dock[data-origin='contact'][data-closing='true'] .dockDynamicContainer {
-  transform: translateX(calc(-50% + 10%)) scale(0.72);
-}
-
-.mx-dock[data-closing='true'] .dockTray,
-.mx-dock[data-origin][data-closing='true'] .dockTray {
-  opacity: 1;
-  transform: none;
-  pointer-events: none;
-  transition:
-    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.14s,
-    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
-}
-
-.mx-dock[data-closing='true'] .dockTray > * {
-  pointer-events: auto;
 }
 
 .mx-dock[data-closing='true'] .infoViewContent,
 .mx-dock[data-closing='true'] .contactViewContent {
-  transition: visibility 0.2s, opacity 0.2s;
+  transition: visibility 0.15s, opacity 0.15s;
   visibility: hidden;
   opacity: 0;
   z-index: -1;
 }
 
-.mx-dock .dockGlassHost[data-dock-scrolling='true'],
-.mx-dock .dockComposerShell[data-dock-scrolling='true'] {
+.mx-dock[data-closing='true'] .dockBar {
+  position: relative;
+  bottom: auto;
+  width: max-content;
+  height: 64px;
+}
+
+.mx-dock[data-closing='true'] .dockBarSegController {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 1.5s;
+}
+
+/* min-width has to ease with the size. If it jumps back to the full minimum, the grow snaps. */
+.mx-dock .segmented-controller,
+.mx-dock .dockBarSegController > button:last-child {
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'],
+.mx-dock[data-panel] .dockDynamicContainer[data-dock-scrolling='true'],
+.mx-dock[data-closing='true'] .dockDynamicContainer[data-dock-scrolling='true'] {
   width: 48px;
   min-width: 48px;
-  max-width: 48px;
   height: 48px;
-  flex: none;
-  border-radius: 999px;
   transition:
     width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     min-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.mx-dock .dockGlassHost[data-dock-expanding='true'],
 .mx-dock .dockDynamicContainer[data-dock-expanding='true'],
 .mx-dock[data-panel] .dockDynamicContainer[data-dock-expanding='true'],
 .mx-dock[data-closing='true'] .dockDynamicContainer[data-dock-expanding='true'] {
@@ -1088,84 +795,34 @@ body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
     box-shadow 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.mx-dock .dockTray:has(.dockGlassHost[data-dock-scrolling='true']) .dockOrbButton,
-.mx-dock .dockTray:has(.dockComposerShell[data-dock-scrolling='true']) .dockOrbButton {
-  opacity: 0;
-  transform: scale(0.6);
-  pointer-events: none;
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .dockBar,
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .dockBarSegController {
+  width: 48px;
+  height: 48px;
+  gap: 0;
+  padding-inline: 4px;
+  justify-content: flex-start;
+  overflow: hidden;
 }
 
-.mx-dock .dockGlassHost[data-dock-scrolling='true'] .dockComposer,
-.mx-dock .dockComposerShell[data-dock-scrolling='true'] .dockComposer {
-  opacity: 0;
-  pointer-events: none;
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .dockBarSegController > button:first-child {
+  flex: none;
+  margin-right: 0;
 }
 
-.mx-dock .dockCluster:has(.dockGlassHost[data-dock-scrolling='true']) .dockModeRail,
-.mx-dock .dockCluster:has(.dockComposerShell[data-dock-scrolling='true']) .dockModeRail,
-.mx-dock .dockCluster:has(.dockDynamicContainer[data-dock-scrolling='true']) .dockModeRail {
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .segmented-controller,
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .dockBarSegController > button:last-child,
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'] .dockComposer {
+  flex: none;
   opacity: 0;
   pointer-events: none;
-}
-
-/* Narrow: Info/Back & @ pin to the top corners; the composer owns the bottom.
-   Fixed corners resolve against the viewport only while no ancestor is
-   transformed — the folio rise animation moves to the composer for that reason. */
-@media (max-width: 768px) {
-  .mx-dock:not(.mx-dock--contained) .dockTray {
-    width: calc(100dvw - 24px);
-  }
-
-  .mx-dock:not(.mx-dock--contained) .dockComposerShell,
-  .mx-dock:not(.mx-dock--contained)[data-composer-focus='true'] .dockComposerShell {
-    width: calc(100dvw - 24px);
-  }
-
-  .mx-dock:not(.mx-dock--contained) .dockOrbButton,
-  .mx-dock:not(.mx-dock--contained)[data-composer-focus='true'] .dockOrbButton {
-    position: fixed;
-    top: calc(16px + env(safe-area-inset-top, 0px));
-    width: 64px;
-    min-width: 64px;
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-
-  .mx-dock:not(.mx-dock--contained) .dockOrbButton:first-child {
-    left: calc(16px + env(safe-area-inset-left, 0px));
-  }
-
-  .mx-dock:not(.mx-dock--contained) .dockOrbButton:last-child {
-    right: calc(16px + env(safe-area-inset-right, 0px));
-  }
-
-  .mx-dock:not(.mx-dock--contained)[data-panel] .dockTray,
-  .mx-dock:not(.mx-dock--contained)[data-origin][data-panel] .dockTray {
-    transform: none;
-  }
-
-  .mx-dock:not(.mx-dock--contained)[data-panel] .dockDynamicContainer,
-  .mx-dock:not(.mx-dock--contained)[data-closing='true'] .dockDynamicContainer {
-    position: fixed;
-    top: calc(16px + env(safe-area-inset-top, 0px));
-    bottom: auto;
-    transform-origin: top center;
-  }
-
-  .mx-dock:not(.mx-dock--contained)[data-origin][data-closing='true'] .dockDynamicContainer {
-    transform: translateX(-50%) scale(0.72);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mx-dock .dockComposer,
+  .mx-dock .dockBarSegController,
   .mx-dock .dockComposerCaret,
-  .mx-dock .dockComposerShell,
-  .mx-dock .dockOrbButton,
-  .mx-dock .dockTray,
-  .mx-dock .dockDynamicContainer,
-  .mx-dock .dockModeButton {
+  .mx-dock .dockDynamicContainer {
     animation: none;
     transition: none;
   }

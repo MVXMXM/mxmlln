@@ -1,19 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import lottie from 'lottie-web';
-import { ChevronLeft, CircleArrowUp, Info } from 'lucide-react';
 import folioVersion from '@/folio-version.json';
 import { DockGlass } from './DockGlass';
+import { SegmentedController } from '@mvxmxm/maxos';
+import '@mvxmxm/maxos/segmented-controller.css';
 import './dock.css';
 
-export type DockItem = 'about' | 'work' | 'orb' | 'chat';
+export type DockItem = 'about' | 'work' | 'chat';
 type Panel = 'info' | 'contact';
-type ModeItem = 'about' | 'work';
 
-const MODE_ITEMS: { id: ModeItem; label: string }[] = [
-  { id: 'about', label: 'Tell me about yourself' },
-  { id: 'work', label: 'Give me a work overview' },
+const ITEMS: { id: DockItem; label: string }[] = [
+  { id: 'about', label: 'About' },
+  { id: 'work', label: 'Work' },
+  { id: 'chat', label: 'Chat' },
 ];
 
 const CONTACT_ROWS = [
@@ -28,9 +30,6 @@ const CONTACT_ROWS = [
     { label: 'DRIBBBLE', href: 'https://dribbble.com/MaximillianNYC', icon: '/assets/contact/DribbbleButton.svg', alt: 'Dribbble' },
   ],
 ];
-
-/** Sig2026 holds the signature between face morphs (~frames 45–90). */
-const SIG_HOLD_FRAME = 66;
 
 function CloseMark() {
   return (
@@ -51,14 +50,11 @@ function LottieMark({
   fallback,
   className,
   label,
-  holdFrame,
 }: {
   path: string;
   fallback: string;
   className: string;
   label: string;
-  /** Freeze on this frame instead of looping. */
-  holdFrame?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -66,24 +62,22 @@ function LottieMark({
   useEffect(() => {
     const container = ref.current;
     if (!container) return;
-    const hold = holdFrame != null;
+    // Lottie owns this node. The fallback image stays a sibling so React
+    // never removes a child Lottie already detached.
     const anim = lottie.loadAnimation({
       container,
       path,
       renderer: 'svg',
-      loop: !hold,
-      autoplay: !hold,
+      loop: true,
+      autoplay: true,
     });
-    const onReady = () => {
-      if (hold) anim.goToAndStop(holdFrame, true);
-      setReady(true);
-    };
+    const onReady = () => setReady(true);
     anim.addEventListener('DOMLoaded', onReady);
     return () => {
       anim.removeEventListener('DOMLoaded', onReady);
       anim.destroy();
     };
-  }, [path, holdFrame]);
+  }, [path]);
 
   return (
     <div className={className}>
@@ -98,53 +92,72 @@ export function Dock({
   activeItem: activeItemProp,
   onActiveItemChange,
   onSend,
-  onComposerFocus,
-  onComposerBlur,
-  onBack,
 }: {
   contained?: boolean;
   activeItem?: DockItem;
   onActiveItemChange?: (item: DockItem) => void;
   onSend?: (value: string) => void;
-  onComposerFocus?: () => void;
-  onComposerBlur?: () => void;
-  /** Swaps the Info orb for a Back chevron in the same slot. */
-  onBack?: () => void;
 }) {
-  const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('orb');
+  const [uncontrolledItem, setUncontrolledItem] = useState<DockItem>('work');
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [panelOrigin, setPanelOrigin] = useState<Panel | null>(null);
   const [closing, setClosing] = useState(false);
   const [contactSettled, setContactSettled] = useState(false);
+  const [composer, setComposer] = useState(false);
+  const [composerClosing, setComposerClosing] = useState(false);
   const [draft, setDraft] = useState('');
-  const [composerFocused, setComposerFocused] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const composerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const activeItem = activeItemProp ?? uncontrolledItem;
-  const panelOpen = Boolean(panel) || closing;
-  const showComposerGlass = !panelOpen;
-  const composerExpanded = composerFocused && !panelOpen;
-  const canSend = draft.trim().length > 0;
-  // Skip the chip that would open the view you're already on.
-  const modeSuggestions = MODE_ITEMS.filter((item) => item.id !== activeItem);
+
+  const closeComposer = useCallback(() => {
+    setComposer(false);
+    setComposerClosing(true);
+    setUncontrolledItem('work');
+    onActiveItemChange?.('work');
+    if (composerTimer.current) clearTimeout(composerTimer.current);
+    // Outlasts the bar fade. Clearing sooner lets the indicator travel while the labels are still invisible.
+    composerTimer.current = setTimeout(() => setComposerClosing(false), 480);
+  }, [onActiveItemChange]);
+
+  const openComposer = useCallback(() => {
+    if (composerTimer.current) clearTimeout(composerTimer.current);
+    setComposerClosing(false);
+    // Chat stays full-width — drop any idle-dock minify left over from page scroll.
+    const shell = clusterRef.current?.querySelector<HTMLElement>('.dockDynamicContainer');
+    if (shell) {
+      delete shell.dataset.dockScrolling;
+      delete shell.dataset.dockExpanding;
+    }
+    // Commit before focus so `inert` clears in the same tap (iOS needs the gesture).
+    flushSync(() => setComposer(true));
+    inputRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    const cluster = clusterRef.current;
+    const container = cluster?.querySelector<HTMLElement>('.dockDynamicContainer');
+    const content = cluster?.querySelector<HTMLElement>('.dockBarSegController');
+    if (!container || !content) return;
+    // The open transition swaps the bar to absolute, so max-content drops to 0
+    // and the panel appears to grow from nothing. A measured floor stays put.
+    const apply = () => {
+      const width = Math.ceil(content.getBoundingClientRect().width);
+      if (width) container.style.setProperty('--dock-collapsed-width', `${width}px`);
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
 
   const closePanel = useCallback(() => {
     setPanel(null);
     setContactSettled(false);
     setClosing(true);
-    const host = clusterRef.current?.querySelector<HTMLElement>('.dockDynamicContainer');
-    if (host) {
-      host.dataset.dockMoving = 'true';
-      window.setTimeout(() => {
-        delete host.dataset.dockMoving;
-      }, 520);
-    }
     if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => {
-      setClosing(false);
-      setPanelOrigin(null);
-    }, 560);
+    closeTimer.current = setTimeout(() => setClosing(false), 1000);
   }, []);
 
   useEffect(() => {
@@ -154,6 +167,7 @@ export function Dock({
       if (!(target instanceof Node) || clusterRef.current?.contains(target)) return;
       closePanel();
     }
+    // Minify is bar chrome only — tall panels fight the 48px shell.
     function onScroll(event: Event) {
       if (event.target instanceof Node && clusterRef.current?.contains(event.target)) return;
       closePanel();
@@ -167,65 +181,37 @@ export function Dock({
   }, [panel, closePanel]);
 
   useEffect(() => {
+    if (!composer) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') closeComposer();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [composer, closeComposer]);
+
+  useEffect(() => {
     if (panel !== 'contact') return;
     const id = window.setTimeout(() => setContactSettled(true), 1450);
     return () => window.clearTimeout(id);
   }, [panel]);
 
   useEffect(() => {
-    if (!panel) return;
-    const host = clusterRef.current?.querySelector<HTMLElement>('.dockDynamicContainer');
-    if (!host) return;
-    host.dataset.dockMoving = 'true';
-    const id = window.setTimeout(() => {
-      delete host.dataset.dockMoving;
-    }, 360);
-    return () => {
-      window.clearTimeout(id);
-      delete host.dataset.dockMoving;
-    };
-  }, [panel]);
-
-  const composerFocusReady = useRef(false);
-  useEffect(() => {
-    if (!composerFocusReady.current) {
-      composerFocusReady.current = true;
-      return;
-    }
-    const host = clusterRef.current?.querySelector<HTMLElement>('.dockComposerShell');
-    if (!host || panelOpen) return;
-    host.dataset.dockMoving = 'true';
-    const id = window.setTimeout(() => {
-      delete host.dataset.dockMoving;
-    }, 620);
-    return () => {
-      window.clearTimeout(id);
-      delete host.dataset.dockMoving;
-    };
-  }, [composerExpanded, panelOpen]);
-
-  useEffect(() => {
     return () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
+      if (composerTimer.current) clearTimeout(composerTimer.current);
     };
   }, []);
 
-  const showBack = Boolean(onBack);
-
-  function selectMode(item: ModeItem) {
-    const next: DockItem = activeItem === item ? 'orb' : item;
-    setComposerFocused(false);
-    inputRef.current?.blur();
-    setUncontrolledItem(next);
-    onActiveItemChange?.(next);
+  function selectItem(item: DockItem) {
+    if (item === 'chat') openComposer();
+    setUncontrolledItem(item);
+    onActiveItemChange?.(item);
   }
 
   function openPanel(next: Panel) {
     if (closeTimer.current) clearTimeout(closeTimer.current);
-    setComposerFocused(false);
     setClosing(false);
     setContactSettled(false);
-    setPanelOrigin(next);
     setPanel(next);
   }
 
@@ -233,202 +219,125 @@ export function Dock({
     <div
       className={contained ? 'mx-dock mx-dock--contained' : 'mx-dock'}
       data-panel={panel ?? undefined}
-      data-origin={panelOrigin ?? undefined}
       data-closing={closing ? 'true' : undefined}
       data-settled={contactSettled ? 'true' : undefined}
-      data-composer="true"
-      data-composer-focus={composerExpanded ? 'true' : undefined}
+      data-composer={composer ? 'true' : undefined}
+      data-composer-closing={composerClosing ? 'true' : undefined}
     >
       <div className="dockCluster" ref={clusterRef}>
-        <div
-          className="dockModeRail"
-          role="toolbar"
-          aria-label="Portfolio sections"
-          aria-hidden={!composerExpanded || modeSuggestions.length === 0}
-        >
-          {modeSuggestions.map((item) => (
-            <div key={item.id} className="dockModeChip dockGlassHost">
-              {composerExpanded ? <DockGlass /> : null}
-              <button
-                type="button"
-                className="dockModeButton"
-                aria-pressed={activeItem === item.id}
-                data-active={activeItem === item.id ? 'true' : undefined}
-                tabIndex={composerExpanded ? 0 : -1}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => selectMode(item.id)}
-              >
-                {item.label}
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div className="dockTray" data-expanded={panelOpen ? 'true' : undefined}>
-          <div
-            className="dockOrbButton dockGlassHost"
-            data-orb={showBack ? 'back' : 'info'}
-            data-active={!showBack && panel === 'info' ? 'true' : undefined}
-          >
-            {showComposerGlass ? <DockGlass /> : null}
-            {showBack ? (
-              <button
-                type="button"
-                className="dockOrbHit"
-                aria-label="Back"
-                onClick={() => onBack?.()}
-              >
-                <ChevronLeft className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="dockOrbHit"
-                onClick={() => openPanel('info')}
-                aria-label="Open info menu"
-                aria-expanded={panel === 'info'}
-              >
-                <Info className="dockInfoIcon" size={26} strokeWidth={1.75} aria-hidden />
-              </button>
-            )}
-          </div>
-
-          <div className="dockComposerShell dockGlassHost">
-            {showComposerGlass ? <DockGlass /> : null}
-            <form
-              className="dockComposer"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const value = draft.trim();
-                if (!value) return;
-                setDraft('');
-                onSend?.(value);
-              }}
-            >
-              <span className="dockComposerCaret" aria-hidden="true" />
-              <input
-                ref={inputRef}
-                className="dockComposerField"
-                value={draft}
-                placeholder="Ask me about design"
-                aria-label="Message"
-                autoComplete="off"
-                spellCheck={false}
-                enterKeyHint="send"
-                onFocus={() => {
-                  setComposerFocused(true);
-                  onComposerFocus?.();
-                }}
-                onBlur={() => {
-                  setComposerFocused(false);
-                  onComposerBlur?.();
-                }}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }}
+      <div className="dockDynamicContainer">
+        <DockGlass />
+        <div className="dockBar">
+          <div className="dockBarSegController" inert={composer || undefined}>
+            <button type="button" onClick={() => openPanel('info')} aria-label="Open info menu">
+              <LottieMark
+                path="/assets/LogoSpin2026.json"
+                fallback="/assets/LogoMark.fallback.png"
+                className="lottieMark lottieMark--dock"
+                label="Open info menu"
               />
-              <button
-                type="submit"
-                className="dockComposerSend"
-                disabled={!canSend}
-                tabIndex={composerExpanded ? 0 : -1}
-                aria-hidden={!composerExpanded}
-                aria-label="Send message"
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                <CircleArrowUp className="dockComposerSendIcon" size={30} strokeWidth={1.75} aria-hidden />
-              </button>
-            </form>
-          </div>
-
-          <div
-            className="dockOrbButton dockGlassHost"
-            data-orb="contact"
-            data-active={panel === 'contact' ? 'true' : undefined}
-          >
-            {showComposerGlass ? <DockGlass /> : null}
-            <button
-              type="button"
-              className="dockOrbHit"
-              onClick={() => openPanel('contact')}
-              aria-label="Open contact menu"
-              aria-expanded={panel === 'contact'}
-            >
+            </button>
+            <SegmentedController
+              label="Portfolio sections"
+              items={ITEMS.map((item) => item.id === 'chat' ? { ...item, expanded: composer } : item)}
+              value={activeItem}
+              onChange={selectItem}
+              animate={!composerClosing}
+              bordered={false}
+            />
+            <button type="button" onClick={() => openPanel('contact')} aria-label="Open contact menu">
               <img className="openDockContactView" src="/assets/ContactSML.png" alt="" />
             </button>
           </div>
+          <form
+            className="dockComposer"
+            inert={!composer || undefined}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = draft.trim();
+              if (!value) return;
+              setDraft('');
+              onSend?.(value);
+            }}
+          >
+            <span className="dockComposerCaret" aria-hidden="true" />
+            <input
+              ref={inputRef}
+              className="dockComposerField"
+              value={draft}
+              placeholder="Ask me about design..."
+              aria-label="Message"
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="send"
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }}
+            />
+            <button type="button" className="closeButton" onClick={closeComposer} aria-label="Close chat">
+              <CloseMark />
+            </button>
+          </form>
         </div>
 
-        <div className="dockDynamicContainer" aria-hidden={!panelOpen}>
-          {panelOpen ? <DockGlass /> : null}
-          <div className="infoViewContent">
-            <div className="viewHeader">
-              <span className="viewHeaderText">MaxOS v{folioVersion.version}</span>
-              <button type="button" className="closeButton" onClick={closePanel} aria-label="Close panel">
-                <CloseMark />
-              </button>
-            </div>
-            <div className="infoLogo">
-              <LottieMark
-                path="/assets/Sig2026.json"
-                fallback="/assets/Sig2026.fallback.png"
-                className="lottieMark lottieMark--sig"
-                label="MXMLLN logo"
-                holdFrame={SIG_HOLD_FRAME}
-              />
-            </div>
-            <div className="dockInfoActions">
-              <a
-                className="dockInfoAction dockInfoButton dockInfoButton--secondary"
-                href="https://github.com/MVXMXM/mxmlln"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Source code
-              </a>
-              <a className="dockInfoAction dockInfoButton dockInfoButton--secondary" href="/system">
-                Design system
-              </a>
-            </div>
+        <div className="infoViewContent">
+          <div className="viewHeader">
+            <span className="viewHeaderText">MaxOS v{folioVersion.version}</span>
+            <button type="button" className="closeButton" onClick={closePanel} aria-label="Close panel">
+              <CloseMark />
+            </button>
           </div>
+          <div className="infoLogo">
+            <LottieMark
+              path="/assets/Sig2026.json"
+              fallback="/assets/LogoMark.fallback.png"
+              className="lottieMark lottieMark--sig"
+              label="MXMLLN logo"
+            />
+          </div>
+          <div className="dockInfoActions">
+            <a className="dockInfoAction dockInfoButton dockInfoButton--secondary" href="https://github.com/MVXMXM/mxmlln" target="_blank" rel="noreferrer">
+              Source code
+            </a>
+            <a className="dockInfoAction dockInfoButton dockInfoButton--secondary" href="/system">
+              Design system
+            </a>
+          </div>
+        </div>
 
-          <div className="contactViewContent">
-            <div className="viewHeader">
-              <span className="viewHeaderText">Connect with me</span>
-              <button type="button" className="closeButton" onClick={closePanel} aria-label="Close panel">
-                <CloseMark />
-              </button>
-            </div>
-            {CONTACT_ROWS.map((row, rowIndex) => (
-              <div key={row[0].label} className="contactRow">
-                {row.map((link, index) => (
-                  <div key={link.label} className="contactViewIconContainer">
-                    <div className="ToolTip">
-                      <div className="ToolTipBadge">
-                        <div className="BadgeText">{link.label}</div>
-                      </div>
+        <div className="contactViewContent">
+          <div className="viewHeader">
+            <span className="viewHeaderText">Connect with me</span>
+            <button type="button" className="closeButton" onClick={closePanel} aria-label="Close panel">
+              <CloseMark />
+            </button>
+          </div>
+          {CONTACT_ROWS.map((row, rowIndex) => (
+            <div key={row[0].label} className="contactRow">
+              {row.map((link, index) => (
+                <div key={link.label} className="contactViewIconContainer">
+                  <div className="ToolTip">
+                    <div className="ToolTipBadge">
+                      <div className="BadgeText">{link.label}</div>
                     </div>
-                    <a
-                      href={link.href}
-                      target={link.href.startsWith('mailto:') ? undefined : '_blank'}
-                      rel="noreferrer"
-                    >
-                      <img
-                        src={link.icon}
-                        className="CircleButton"
-                        alt={link.alt}
-                        style={{ animationDelay: `${(rowIndex * row.length + index + 1) * 75}ms` }}
-                      />
-                    </a>
                   </div>
-                ))}
-              </div>
-            ))}
-          </div>
+                  <a href={link.href} target={link.href.startsWith('mailto:') ? undefined : '_blank'} rel="noreferrer">
+                    <img
+                      src={link.icon}
+                      className="CircleButton"
+                      alt={link.alt}
+                      style={{ animationDelay: `${(rowIndex * row.length + index + 1) * 75}ms` }}
+                    />
+                  </a>
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
+      </div>
       </div>
     </div>
   );

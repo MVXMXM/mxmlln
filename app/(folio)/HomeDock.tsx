@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import lottie from 'lottie-web'
-import { Dock, type DockItem } from '@/app/components/Dock/Dock'
+import { FolioDock, type DockItem } from './FolioDock'
 import {
   bindFolioVisualViewport,
   folioKeyboardLatched,
@@ -688,7 +688,7 @@ export function HomeDock() {
         </p>
       ) : null}
       <div className="folio-dock">
-        <Dock
+        <FolioDock
           activeItem={dockItem}
           onActiveItemChange={selectItem}
           onSend={send}
