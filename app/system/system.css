@@ -175,6 +175,11 @@
 .system-prose a:hover {
   opacity: 0.6;
 }
+.system-prose .folio-card-demo__link,
+.system-prose .folio-card-demo__link:hover {
+  opacity: 1;
+  text-decoration: none;
+}
 .system-prose strong {
   font-weight: 600;
 }
@@ -392,8 +397,7 @@
 
 /* ─── Component preview ──────────────────────────────────── */
 .component-preview,
-.dock-demo-stage,
-.card-stack-demo-frame {
+.dock-demo-stage {
   margin: 24px 0 40px;
   border-radius: 16px;
   background: var(--surface);
@@ -596,13 +600,84 @@
 .dock-skel-bubble:nth-child(3n) { width: 44%; }
 .dock-skel-bubble:nth-child(4n) { width: 76%; }
 
-/* Card stack — the production FolioEngine rendered in an isolated viewport so
-   full-stack expansion stays inside the specimen. */
-.card-stack-demo-frame {
-  display: block;
+/* Folio card — StyleMatters 2021 specimen (30px radius, soft shadow, hover grow). */
+.folio-card-demo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 450px;
+  max-width: 100%;
+  height: 450px;
+  max-height: min(450px, 100cqi);
+  overflow: hidden;
+}
+.folio-card-demo__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  height: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+.folio-card-demo__face {
+  box-shadow: 0 3px 10px 0 rgba(0, 0, 0, 0.15);
+  background-color: #f5f5f5;
+  background-size: cover;
+  background-position: center;
+  width: 400px;
+  max-width: calc(100% - 50px);
   aspect-ratio: 1;
-  min-height: 720px;
+  height: auto;
+  border-radius: 30px;
+  display: flex;
+  align-content: flex-end;
+  transition: box-shadow 0.25s, width 0.25s, height 0.25s, max-width 0.25s;
+}
+.folio-card-demo__link:hover .folio-card-demo__face {
+  box-shadow: 0 3px 20px 0 rgba(0, 0, 0, 0.15);
+  width: 415px;
+  max-width: calc(100% - 35px);
+  cursor: pointer;
+}
+.folio-card-demo__content {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  max-height: 175px;
+  margin: 30px;
+}
+.folio-card-demo__badge {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  box-sizing: content-box;
+  height: 15px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  color: #fff;
+  /* backdrop-filter is set inline — LightningCSS strips it from this file. */
+  background-color: rgba(0, 255, 255, 0.25);
+}
+.folio-card-demo__badge-text {
+  padding-left: 2px;
+  font-family: var(--font-archivo), Archivo, sans-serif;
+  font-weight: 600;
+  letter-spacing: 2px;
+  font-size: 14px;
+  line-height: 1;
+}
+.folio-card-demo__title {
+  color: #fff;
+  font-family: var(--font-archivo), Archivo, sans-serif;
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.15;
+  text-align: left;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  text-wrap: balance;
 }
 
 /* Logo demo: live Lottie mark with a segmented control to swap faces.
@@ -816,8 +891,5 @@
   }
   .type-family-set {
     font-size: calc(14px * var(--family-scale, 1));
-  }
-  .card-stack-demo-frame {
-    min-height: 600px;
   }
 }
