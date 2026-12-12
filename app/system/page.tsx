@@ -14,7 +14,7 @@ import { ComponentPreview } from './components/ComponentPreview';
 import { AnchorHeading } from './components/AnchorHeading';
 import { LogoDemo, DockDemo, SegmentedControllerDemo, MenuDemo } from './components/ChromeDemos';
 import { ButtonDemo, KbdDemo, SwitchDemo } from './components/FormDemos';
-import { CardStackDemo } from './components/CardStackDemos';
+import { CardDemo } from './components/CardDemo';
 import { SettingsPanelDemo } from './components/SettingsPanelDemo';
 import { SliderGeneralDemo } from './components/SliderGeneralDemo';
 import { SliderScaleDemo } from './components/SliderScaleDemo';
@@ -61,7 +61,7 @@ const mdxComponents: MDXComponents = {
   SwitchDemo,
   KbdDemo,
   Badge,
-  CardStackDemo,
+  CardDemo,
   ChatDemo,
   LLMLoader,
   SettingsPanelDemo,

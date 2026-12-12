@@ -3,13 +3,13 @@ body:has(.folio-page) {
   display: block;
   align-items: stretch;
   max-width: none;
-  background-color: oklch(0.86 0.04 260);
+  background-color: oklch(0.86 0.027 260);
   background-image: linear-gradient(
     10deg,
-    oklch(0.86 0.063 220),
-    oklch(0.82 0.059 275),
-    oklch(0.84 0.048 345),
-    oklch(0.93 0.034 285)
+    oklch(0.86 0.042 220),
+    oklch(0.82 0.04 275),
+    oklch(0.84 0.032 345),
+    oklch(0.93 0.023 285)
   );
   background-size: 400% 400%;
 }
@@ -17,7 +17,7 @@ body:has(.folio-page) {
 @media (max-width: 768px) {
   html:has(.folio-page),
   body:has(.folio-page) {
-    background-color: oklch(0.93 0.034 285);
+    background-color: oklch(0.93 0.023 285);
   }
 }
 
@@ -34,6 +34,125 @@ html:has(.folio-page.is-chat-session) body {
   overscroll-behavior: none;
   height: var(--folio-vv-height, 100%);
   max-height: var(--folio-vv-height, 100dvh);
+}
+
+/* Orb mode: pan owns the viewport; pile chrome is hidden via runtime. */
+html.folio-orb-active,
+html.folio-orb-active body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  height: var(--folio-vv-height, 100%);
+  max-height: var(--folio-vv-height, 100dvh);
+}
+
+html.folio-orb-active .folio-card-stage {
+  touch-action: none;
+  cursor: grab;
+  perspective: 900px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
+}
+
+html.folio-orb-active .folio-card-stage:active {
+  cursor: grabbing;
+}
+
+html.folio-orb-active .folio-orb-world {
+  transform-style: preserve-3d;
+  pointer-events: auto;
+}
+
+html.folio-orb-active .folio-orb-world .Card {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+
+/* Flat veil over the orb (outside the 3D stage). Match .gradeBG so intro
+   wash stays continuous; fading opacity on the 3D world would flatten it. */
+.folio-orb-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 650;
+  display: none;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+  background: linear-gradient(
+    10deg,
+    oklch(0.86 0.042 220),
+    oklch(0.82 0.04 275),
+    oklch(0.84 0.032 345),
+    oklch(0.93 0.023 285)
+  );
+  background-size: 400% 400%;
+  animation: gradient 5s ease infinite;
+  filter: contrast(1.1) brightness(1.1)
+    url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxmaWx0ZXIgaWQ9Im4iPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjU1IiBudW1PY3RhdmVzPSIzIiBzdGl0Y2hUaWxlcz0ic3RpdGNoIj48L2ZlVHVyYnVsZW5jZT48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWx0ZXI9InVybCgjbikiIG9wYWNpdHk9IjAuMzMiLz48L3N2Zz4=);
+  will-change: background-position;
+}
+
+html.folio-orb-active .folio-orb-veil {
+  display: block;
+}
+
+.folio-orb-veil.is-on {
+  opacity: 1;
+  transition: none;
+}
+
+/* Frosted intro bloom above the card veil, below the logo/mark. */
+html.folio-orb-active body:not(.folio-in) .gradeFront {
+  z-index: 660;
+}
+
+html.folio-orb-active .folio-work-pane {
+  pointer-events: none;
+}
+
+/* Fixed center spin mark over the orb; cards blur when they pass under it.
+   Same box as WebIntro (.IntroLoader) so the handoff is a face cut, not a resize. */
+.folio-orb-headline {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+html.folio-orb-active .folio-orb-headline {
+  display: flex;
+}
+
+.folio-orb-mark {
+  width: 300px;
+  height: 300px;
+  filter: brightness(0);
+  opacity: 1;
+  transform: scale(0);
+  transform-origin: center center;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.folio-orb-mark.is-in {
+  transform: scale(1);
+}
+
+@media (max-width: 768px) {
+  /* ~25% smaller; IntroLoader matches so mobile handoff stays 1:1.
+     Loader is pinned to body for Safari compositing — include that path. */
+  .folio-page .IntroLoader,
+  body > .IntroLoader,
+  .folio-orb-mark {
+    width: 225px;
+    height: 225px;
+  }
+}
+
+.folio-page {
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 .folio-page.is-chat-session {
@@ -54,7 +173,7 @@ html:has(.folio-page.is-chat-session) body {
   max-width: none;
 }
 
-/* Also inlined in content/folio/portfolio.html for first paint. */
+/* Keep this with the stage runtime's first-paint background treatment. */
 .folio-page .bottomFade,
 .folio-page .topFade {
   display: none;
@@ -97,79 +216,208 @@ html:has(.folio-page.is-chat-session) body {
   }
 }
 
-.folio-stage {
+.folio-about-host {
   position: relative;
-  display: grid;
-  justify-items: center;
-  width: 100%;
-}
-
-.folio-stage > .AllStacks,
-.folio-about-slot {
-  grid-area: 1 / 1;
+  z-index: 500;
   width: 100%;
 }
 
 .folio-about {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   width: 100%;
-  margin: 80px 0 200px;
+  max-width: 700px;
+  margin: 0 auto 200px;
+  padding: 0 24px;
 }
 
-.folio-about-slot {
-  display: flex;
-  justify-content: center;
-}
-
-.folio-page:not([data-folio-view='about']) .folio-about-slot,
-.folio-page[data-folio-view='about'] .folio-stage > .AllStacks {
-  position: absolute;
-  top: 0;
-  left: 0;
+.folio-about > .folio-detail-header {
+  max-width: none;
   width: 100%;
-  /* Absolute panes still extend scrollable overflow — collapse them when hidden. */
-  height: 0;
-  overflow: hidden;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.folio-page[data-folio-fade] .folio-stage > .AllStacks,
-.folio-page[data-folio-fade] .folio-about-slot {
-  transition:
-    opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.4s !important;
-}
-
-.folio-page[data-folio-fade][data-folio-view='about'] .folio-about-slot,
-.folio-page[data-folio-fade]:not([data-folio-view='about']) .folio-stage > .AllStacks {
-  transition:
-    opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0s !important;
-}
-
-.folio-page .folio-about .timeline {
-  background-color: transparent;
-  border-radius: 0;
+  margin-left: 0;
+  margin-right: 0;
   padding: 0;
 }
 
-/* The app reset drops the browser's auto margins, which held this rule under the icons. */
-.folio-page .folio-about hr {
-  margin: 0.5em auto;
+.folio-page .folio-about .timeline {
+  --timeline-node: 40px;
+  --timeline-stroke: 1.75px;
+  box-sizing: border-box;
+  background-color: transparent;
+  border-radius: 0;
+  padding: 0;
+  max-width: none;
+  width: 100%;
+}
+
+.folio-page .folio-about .timelineBlock {
+  /* Stretch so the rail segment fills the block under each icon. */
+  gap: 32px;
+}
+
+.folio-page .folio-about .timelineRuler {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  width: var(--timeline-node);
+  min-width: var(--timeline-node);
+}
+
+.folio-page .folio-about .timeline-rail-segment {
+  flex: 1 1 auto;
+  width: 0;
+  min-height: 12px;
+  margin: 0;
+  border: 0;
+  border-left: 1px solid var(--hairline);
+}
+
+.folio-page .folio-about .timelineIcon {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--timeline-node);
+  height: var(--timeline-node);
+  min-width: var(--timeline-node);
+  min-height: var(--timeline-node);
+  margin: 0;
+  padding: 0;
+  color: var(--subtle);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  overflow: visible;
+}
+
+.folio-page .folio-about .timelineIcon-glyph {
+  display: block;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+.folio-page .folio-about .timelineContent {
+  width: calc(100% - var(--timeline-node) - 32px);
+}
+
+.folio-page .folio-about .timelineCopy {
+  margin-top: 0;
+}
+
+.folio-about .folio-about-era {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: var(--timeline-node);
+  font-family: var(--font-handwritten);
+  font-weight: 500;
+  font-size: var(--text-scrawl);
+  letter-spacing: 0;
+  line-height: var(--leading-scrawl);
+  text-transform: none;
+  color: var(--subtle);
+  margin: 0 0 8px;
+}
+
+.folio-about .timelineCopy h2 {
+  font-family: var(--font-sans);
+  font-size: var(--text-h2);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: var(--leading-h2);
+  text-wrap: balance;
+  margin: 0 0 16px;
+  color: #1a1a1a;
+}
+
+.folio-about .timelineCopy p {
+  margin: 0 0 24px;
+  text-align: left;
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+  color: var(--slate-700);
+}
+
+.folio-about .timelineCopy p:last-child {
+  margin-bottom: 0;
+}
+
+.folio-about .timelineCopy a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 0.2s;
+}
+
+.folio-about .timelineCopy a:hover {
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .folio-about .timelineCopy h2 {
+    font-size: var(--text-h2-sm);
+  }
+}
+
+/* Album shell — absolute slots need a sized relative host (StyleMatters mirror). */
+.folio-about .timelinePhotoAlbum {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 400px;
+}
+
+/* Empty anchors — width like legacy timeline photos; height from media aspect. */
+.about-card-slot {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  width: 35%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 24px;
+  pointer-events: none;
+}
+
+.about-card-slot:nth-child(2) {
+  transform: translateX(80%);
+}
+
+.about-card-slot:nth-child(3) {
+  transform: translateX(160%);
+}
+
+.about-card-slot.is-wide {
+  width: 400px;
+  max-width: 90%;
+}
+
+.IntroLoader,
+.folio-page .IntroLoader {
+  background: transparent;
 }
 
 .folio-page .IntroLoader svg,
-.folio-page .IntroLoader img {
+.folio-page .IntroLoader img,
+body > .IntroLoader svg,
+body > .IntroLoader img {
   width: 100%;
   height: 100%;
   max-width: none;
+  background: transparent;
 }
 
-.folio-page .IntroLoader svg {
+.folio-page .IntroLoader svg,
+body > .IntroLoader svg {
   filter: brightness(0);
 }
 
@@ -189,16 +437,39 @@ html:has(.folio-page.is-chat-session) body {
   to { transform: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (max-width: 768px) {
+  .folio-dock:not(.is-in) .dockCluster,
   .folio-dock.is-in .dockCluster {
     animation: none;
     transform: none;
   }
 
-  .folio-page[data-folio-fade] .folio-stage > .AllStacks,
-  .folio-page[data-folio-fade] .folio-about-slot {
-    transition: none !important;
+  .folio-dock:not(.is-in) .dockComposerShell {
+    transform: translateY(calc(124px + env(safe-area-inset-bottom, 0px)));
   }
+
+  .folio-dock.is-in .dockComposerShell {
+    animation: folio-dock-rise 250ms ease-in-out 250ms backwards;
+  }
+
+  .folio-dock.is-in .dockOrbButton {
+    animation: folio-dock-corner-in 250ms ease-out 250ms backwards;
+  }
+}
+
+@keyframes folio-dock-corner-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-dock.is-in .dockCluster,
+  .folio-dock.is-in .dockComposerShell,
+  .folio-dock.is-in .dockOrbButton {
+    animation: none;
+    transform: none;
+  }
+
 }
 
 .folio-user-msg {
@@ -395,8 +666,99 @@ html:has(.folio-page.is-chat-session) body {
   cursor: pointer;
 }
 
-.folio-masonry.is-result.is-carousel .CardContent {
-  display: none;
+/* Blog-inspired detail headers (work piles + about). */
+.folio-detail-header {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 700px;
+  margin: 96px auto 48px;
+  padding: 0 24px;
+  text-align: left;
+}
+
+.folio-detail-header-meta {
+  font-family: var(--font-handwritten);
+  font-weight: 500;
+  font-size: var(--text-scrawl);
+  letter-spacing: 0;
+  line-height: var(--leading-scrawl);
+  color: #1a1a1a;
+  white-space: pre-wrap;
+}
+
+.folio-detail-header h1 {
+  font-family: var(--font-sans);
+  font-size: var(--text-h1);
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: var(--leading-h1);
+  text-wrap: balance;
+  margin: 8px 0 12px;
+  color: #1a1a1a;
+}
+
+/* Beat StyleMatters `p` (center / weight 500 / margin:auto) — Body specimen (Inter). */
+.folio-detail-header .folio-detail-header-lede {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+  color: var(--slate-700);
+}
+
+@media (max-width: 768px) {
+  .folio-detail-header {
+    /* Clears the top-corner dock buttons (16px inset + 64px). */
+    margin-top: 96px;
+    margin-bottom: 32px;
+  }
+  .folio-detail-header h1 {
+    font-size: var(--text-h1-sm);
+  }
+}
+
+/* Above the dock & WebKit 3D orb layers; StyleMatters 10050 isn’t enough. */
+body:has(.folio-page) .lightbox {
+  z-index: 2147483647;
+}
+
+/* Mirror app/system/system.css button primitives for the folio shell. */
+.folio-page .ui-button {
+  appearance: none;
+  font-family: 'Archivo', sans-serif;
+  font-size: var(--text-button, 14px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: normal;
+  padding: 13px 22px;
+  border-radius: 40px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease,
+    transform 0.1s ease;
+}
+.folio-page .ui-button:active {
+  transform: translateY(1px);
+}
+.folio-page .ui-button--secondary {
+  background: var(--surface);
+  border-color: var(--hairline);
+  color: var(--foreground);
+}
+.folio-page .ui-button--secondary:not(:disabled):hover {
+  background: var(--background-alt);
 }
 
 /* Headline centers between card & stepper; stepper sits 24px above the
@@ -494,6 +856,11 @@ html:has(.folio-page.is-chat-session) body {
 .folio-carousel-pill[data-dock-glass='live'] {
   backdrop-filter: saturate(1.6);
   -webkit-backdrop-filter: saturate(1.6);
+}
+
+.folio-carousel-pill[data-dock-glass='frost'] {
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
 }
 
 .folio-carousel-pill[data-dock-native='true'] {
@@ -654,13 +1021,48 @@ html:has(.folio-page.is-chat-session) body {
   }
 }
 
+/* Desktop-only wrap after "with"; mobile stays one run. */
+.folio-page .Title .titleBreak {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .folio-page .Title .titleBreak {
+    display: unset;
+  }
+}
+
+.folio-page.is-chat-session .folio-detail-header,
 .folio-page.is-chat-session .TitleBlock3 {
   animation: folio-header-out 0.55s ease forwards;
   pointer-events: none;
 }
 
-.folio-page.is-chat-session .AllStacks,
-.folio-page.is-chat-session #StackBar {
+.folio-pile-count {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: var(--font-handwritten);
+  font-weight: 500;
+  font-size: var(--text-scrawl);
+  letter-spacing: 0;
+  line-height: var(--leading-scrawl);
+  color: var(--subtle);
+  pointer-events: none;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.folio-page .folio-work-chrome .folio-work-rule {
+  box-sizing: border-box;
+  width: 100%;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+
+.folio-page.is-chat-session .folio-work-chrome {
   height: 0 !important;
   margin: 0 !important;
   overflow: hidden !important;
@@ -687,6 +1089,7 @@ html:has(.folio-page.is-chat-session) body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .folio-page.is-chat-session .folio-detail-header,
   .folio-page.is-chat-session .TitleBlock3 {
     animation: none;
     opacity: 0;
@@ -730,51 +1133,8 @@ html:has(.folio-page.is-chat-session) body {
   transition: gap 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* chatBlurb p would crush this to 16px — keep Amplifying .Title face. */
-.folio-assistant-msg .chatBlurb .folio-empty-prompt {
-  width: max-content;
-  max-width: min(560px, calc(100vw - 48px));
-  max-height: 120px;
-  margin: 0 0 40px;
-  padding: 0 12px;
-  font-family: Archivo, var(--font-sans), sans-serif;
-  font-weight: 500;
-  font-size: 28px;
-  line-height: 32px;
-  letter-spacing: 0;
-  text-align: center;
-  text-wrap: balance;
-  color: #000;
-  background: none;
-  mix-blend-mode: normal;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
-  transition:
-    opacity 0.22s ease,
-    margin-bottom 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    max-height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (min-width: 1000px) {
-  .folio-assistant-msg .chatBlurb .folio-empty-prompt {
-    font-size: 44px;
-    line-height: 48px;
-  }
-}
-
-.folio-assistant-msg.is-waiting.is-logo-in:not(.is-loading) .chatBlurb .folio-empty-prompt {
-  opacity: 1;
-}
-
 .folio-assistant-msg.is-waiting.is-loading .chatBlurb {
   gap: 0;
-}
-
-.folio-assistant-msg.is-waiting.is-loading .chatBlurb .folio-empty-prompt {
-  opacity: 0;
-  margin-bottom: 0;
-  max-height: 0;
 }
 
 .folio-assistant-msg.is-reply .chatBlurb p {
@@ -910,8 +1270,7 @@ html:has(.folio-page.is-chat-session) body {
 
 @media (prefers-reduced-motion: reduce) {
   .folio-assistant-msg .chatResponseLogoContainer,
-  .folio-assistant-msg .chatResponseLogo,
-  .folio-empty-prompt {
+  .folio-assistant-msg .chatResponseLogo {
     transition: none;
   }
 }

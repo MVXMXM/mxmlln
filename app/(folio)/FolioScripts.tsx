@@ -1,14 +1,12 @@
 'use client'
 
 import { useEffect } from 'react'
+import type { FolioIntroLottie } from './orchestrator/bridge'
+import { initIntroAnimation, skipIntroAnimation } from './intro'
+import { installLightboxGlobals } from './lightbox'
 
 declare global {
   interface Window {
-    initIntroAnimation?: () => void
-    skipIntroAnimation?: () => void
-    __folioBootStarted?: boolean
-    mountScrollThumb?: () => void
-    disposeScrollThumb?: () => void
     lottie?: {
       loadAnimation: (options: {
         container: Element
@@ -16,7 +14,7 @@ declare global {
         loop: boolean
         autoplay: boolean
         path: string
-      }) => { addEventListener: (event: string, handler: () => void) => void }
+      }) => FolioIntroLottie
     }
   }
 }
@@ -51,51 +49,69 @@ function loadIntroLottie() {
       autoplay: true,
       path: '/assets/WebIntro.json',
     })
+    window.__folioIntroLottie = anim
     anim.addEventListener('DOMLoaded', () => resolve())
     anim.addEventListener('data_failed', () => reject(new Error('intro data_failed')))
   })
 }
 
-function mountOverlayScroll() {
-  document.documentElement.classList.add('overlayScroll')
-  return loadScript('/components/ScrollThumb.js').then(() => {
-    window.mountScrollThumb?.()
+function waitForContent(timeoutMs = 8000) {
+  return new Promise<void>((resolve, reject) => {
+    const start = Date.now()
+    const tick = () => {
+      if (document.querySelector('.ContentContainer') && window.__folioReady) {
+        resolve()
+        return
+      }
+      if (Date.now() - start > timeoutMs) {
+        reject(new Error('content timeout'))
+        return
+      }
+      window.setTimeout(tick, 40)
+    }
+    tick()
   })
-}
-
-function failOpen() {
-  window.skipIntroAnimation?.()
-  document.querySelector('.folio-dock')?.classList.add('is-in')
 }
 
 export function FolioScripts() {
   useEffect(() => {
-    // overlayScroll belongs on <html>; the root layout owns that element here.
-    mountOverlayScroll()
+    installLightboxGlobals()
+    document.documentElement.classList.add('overlayScroll')
+    void loadScript('/components/ScrollThumb.js').then(() => {
+      window.mountScrollThumb?.()
+    })
 
-    const releaseScroll = () => {
-      document.documentElement.classList.remove('overlayScroll')
-      window.disposeScrollThumb?.()
+    if (window.__folioBootStarted) {
+      return () => {
+        document.documentElement.classList.remove('overlayScroll')
+        window.disposeScrollThumb?.()
+      }
     }
-
-    if (window.__folioBootStarted) return releaseScroll
     window.__folioBootStarted = true
 
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
     async function boot() {
-      await loadScript('https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js')
-      await loadScript('/components/FolioEngine.js')
+      await waitForContent()
+      if (reduced) {
+        skipIntroAnimation()
+        return
+      }
       try {
         await loadScript('https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js')
         await loadIntroLottie()
-        window.initIntroAnimation?.()
+        initIntroAnimation()
       } catch {
-        failOpen()
+        skipIntroAnimation()
       }
     }
 
-    boot().catch(failOpen)
+    boot().catch(skipIntroAnimation)
 
-    return releaseScroll
+    return () => {
+      document.documentElement.classList.remove('overlayScroll')
+      window.disposeScrollThumb?.()
+    }
   }, [])
 
   return null

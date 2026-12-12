@@ -322,8 +322,25 @@ function attachPhotoLiquidGlass(el: HTMLElement) {
 }
 
 export function attachLiquidGlass(el: HTMLElement) {
-  if (usesSvgBackdropLens(navigator.userAgent)) return attachSvgLiquidGlass(el);
-  return attachPhotoLiquidGlass(el);
+  const mq = window.matchMedia(DOCK_FROST_MQ);
+  let dispose: (() => void) | undefined;
+
+  const mount = () => {
+    dispose?.();
+    dispose = undefined;
+    if (mq.matches || !usesSvgBackdropLens(navigator.userAgent)) {
+      dispose = mountFrostGlass(el);
+      return;
+    }
+    dispose = attachSvgLiquidGlass(el);
+  };
+
+  mount();
+  mq.addEventListener('change', mount);
+  return () => {
+    mq.removeEventListener('change', mount);
+    dispose?.();
+  };
 }
 const PAGE_SCALE = 0.5;
 
@@ -1207,7 +1224,7 @@ function mountPageGlass(dock: HTMLElement) {
         ]);
         if (cancelled) return;
         glassworks({
-          target: '.dockDynamicContainer[data-dock-capture="true"]',
+          target: '.dockDynamicContainer[data-dock-capture="true"], .dockGlassHost[data-dock-capture="true"]',
           snapshot: '[data-dock-snapshot]',
           engine: createSnapdomEngine(snapdom),
           ...PAGE_GLASS_OPTS,
@@ -1509,7 +1526,7 @@ function mountCapturedGlass(dock: HTMLElement) {
       ]);
       if (cancelled) return;
       glassworks({
-        target: '.dockDynamicContainer[data-dock-capture="true"]',
+        target: '.dockDynamicContainer[data-dock-capture="true"], .dockGlassHost[data-dock-capture="true"]',
         snapshot: '[data-dock-snapshot]',
         engine: createSnapdomEngine(snapdom),
         resolution: 2,
@@ -1577,7 +1594,20 @@ function mountCapturedGlass(dock: HTMLElement) {
   };
 }
 
-// CriOS is WebKit, so iOS Chrome falls through with Safari and Firefox.
+/** CSS blur only — used on mobile and on Safari/Firefox desktop. */
+const DOCK_FROST_MQ = '(max-width: 768px)';
+
+function mountFrostGlass(dock: HTMLElement) {
+  dock.dataset.dockGlass = 'frost';
+  delete dock.dataset.dockNative;
+  delete dock.dataset.dockMoving;
+  delete dock.dataset.dockCapture;
+  return () => {
+    if (dock.dataset.dockGlass === 'frost') delete dock.dataset.dockGlass;
+  };
+}
+
+// Chromium-only SVG lens. CriOS is WebKit → frost with Safari.
 function usesSvgBackdropLens(userAgent: string) {
   return /Chrome|Chromium|Edg\//.test(userAgent);
 }
@@ -1718,7 +1748,7 @@ function mountSvgLens(
   };
 }
 
-export function DockGlass() {
+export function DockGlass({ frost = false }: { frost?: boolean } = {}) {
   const id = useId().replace(/:/g, '');
   const ref = useRef<HTMLSpanElement>(null);
   const mapRef = useRef<SVGFEImageElement>(null);
@@ -1728,11 +1758,32 @@ export function DockGlass() {
     const backdrop = ref.current;
     const dock = backdrop?.parentElement;
     if (!backdrop || !dock) return;
-    if (usesSvgBackdropLens(navigator.userAgent)) {
-      return mountSvgLens(dock, backdrop, mapRef, displacementRefs);
-    }
-    return mountCapturedGlass(dock);
-  }, []);
+
+    const mq = window.matchMedia(DOCK_FROST_MQ);
+    let dispose: (() => void) | undefined;
+
+    const mount = () => {
+      dispose?.();
+      dispose = undefined;
+      delete dock.dataset.dockGlass;
+      delete dock.dataset.dockNative;
+      delete dock.dataset.dockMoving;
+      delete dock.dataset.dockCapture;
+      if (frost || mq.matches || !usesSvgBackdropLens(navigator.userAgent)) {
+        dispose = mountFrostGlass(dock);
+        return;
+      }
+      dispose = mountSvgLens(dock, backdrop, mapRef, displacementRefs);
+    };
+
+    mount();
+    if (frost) return () => dispose?.();
+    mq.addEventListener('change', mount);
+    return () => {
+      mq.removeEventListener('change', mount);
+      dispose?.();
+    };
+  }, [frost]);
 
   return (
     <>
