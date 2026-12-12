@@ -503,12 +503,16 @@ function mountCarouselChrome() {
   carouselChrome = null
   carouselHeadline = null
 
+  const headlineMode = new URLSearchParams(window.location.search).get('headline')
+  if (headlineMode === 'off') return
+
   const chrome = document.createElement('div')
   chrome.className = 'folio-carousel-chrome'
   chrome.setAttribute('aria-label', 'Result cards')
 
   const headline = document.createElement('h2')
   headline.className = 'folio-carousel-headline'
+  if (headlineMode === 'plain') headline.style.mixBlendMode = 'normal'
   chrome.appendChild(headline)
 
   document.body.appendChild(chrome)
