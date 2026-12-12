@@ -21,6 +21,7 @@ import {
 } from './actors'
 import { clearFolioBridge, installFolioBridge } from './bridge'
 import {
+  diagnoseCarouselExit,
   leaveCarouselFormation,
   mountFolioBack,
   openFolioCarousel,
@@ -1172,7 +1173,8 @@ export function Orchestrator() {
 
     let pileExitTimer = 0
     let stageToken = 0
-    const exitBadge = new URLSearchParams(window.location.search).has('debug')
+    const query = new URLSearchParams(window.location.search)
+    const exitBadge = query.has('debug')
       ? document.createElement('div')
       : null
     if (exitBadge) {
@@ -1780,18 +1782,26 @@ export function Orchestrator() {
       to: FolioStage,
       token: number,
       animate: boolean,
-    ): Promise<Map<string, Pose> | undefined> {
+    ): Promise<Map<string, Pose> | undefined | null> {
       if (from === 'carousel') {
         stopOrbIdle()
-        if (exitBadge) {
-          await previewExitStep('1 · Dispose', '#93c5fd')
+        const detailed = exitBadge && query.has('dispose')
+        if (exitBadge && (!detailed || to === 'orb')) {
+          await previewExitStep(detailed ? '1 · Snapshot' : '1 · Dispose', '#93c5fd')
           if (token !== stageToken) return
         }
         const fromPoses =
           to === 'orb' ? snapshotPosesForOrbWorld(orbCameraHome()) : undefined
-        leaveCarouselFormation()
+        if (detailed) {
+          if (fromPoses) await waitMs(1000)
+          if (token !== stageToken) return
+          const finished = await diagnoseCarouselExit(previewExitStep, () => token === stageToken)
+          if (!finished) return null
+        } else {
+          leaveCarouselFormation()
+          if (exitBadge) await waitMs(1000)
+        }
         if (exitBadge) {
-          await waitMs(1000)
           if (token !== stageToken) return
           await previewExitStep('2 · Release', '#fdba74')
           if (token !== stageToken) return
@@ -1949,7 +1959,7 @@ export function Orchestrator() {
       try {
         const afterIntro = document.body.classList.contains('folio-in')
         const fromPoses = await leaveStage(from, opts.to, token, afterIntro)
-        if (token !== stageToken) return
+        if (token !== stageToken || fromPoses === null) return
 
         if (opts.to === 'orb') {
           const poses =

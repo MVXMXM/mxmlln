@@ -432,7 +432,7 @@ function removeFormationBack() {
   removeFolioBack()
 }
 
-function disposeCarousel() {
+function removeCarouselChrome() {
   carouselCastKey = ''
   if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
   headlineFadeTimer = 0
@@ -440,11 +440,34 @@ function disposeCarousel() {
   carouselChrome = null
   carouselHeadline = null
   removeFormationBack()
+}
+
+function releaseCarouselVideo() {
   if (carouselVideoCard) dehydrateCard(carouselVideoCard)
   carouselVideoCard = null
+}
+
+function resetCarouselCards() {
+  if (!carousel) return
+  stopCarouselSpring()
+  for (const card of carousel.cards) {
+    card.style.filter = 'none'
+    card.style.opacity = '1'
+    card.style.visibility = ''
+  }
+}
+
+function disconnectCarousel() {
   if (!carousel) return
   carousel.dispose()
   carousel = null
+}
+
+function disposeCarousel() {
+  removeCarouselChrome()
+  releaseCarouselVideo()
+  resetCarouselCards()
+  disconnectCarousel()
 }
 
 function cardHeadlineText(card: HTMLElement) {
@@ -1091,12 +1114,6 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     gestureOrigin: origin,
     drag: null,
     dispose: () => {
-      stopCarouselSpring()
-      for (const card of cards) {
-        card.style.filter = 'none'
-        card.style.opacity = '1'
-        card.style.visibility = ''
-      }
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
@@ -1687,6 +1704,10 @@ export function leaveCarouselFormation() {
   ++motionToken
   removeFolioBack()
   disposeCarousel()
+  clearCarouselSession()
+}
+
+function clearCarouselSession() {
   stopOrbit()
   document
     .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
@@ -1697,6 +1718,29 @@ export function leaveCarouselFormation() {
   orbitCards = []
   orbitStartedAt = 0
   window.__folioUnlockStageOffset?.()
+}
+
+export async function diagnoseCarouselExit(
+  preview: (label: string, color: string) => Promise<void>,
+  active: () => boolean,
+) {
+  const token = ++motionToken
+  const steps = [
+    ['1A · Back button', '#93c5fd', removeFolioBack],
+    ['1B · Headline', '#67e8f9', removeCarouselChrome],
+    ['1C · Video', '#f9a8d4', releaseCarouselVideo],
+    ['1D · Card styles', '#fde047', resetCarouselCards],
+    ['1E · Disconnect', '#5eead4', disconnectCarousel],
+    ['1F · Session', '#fca5a5', clearCarouselSession],
+  ] as const
+  for (const [label, color, run] of steps) {
+    await preview(label, color)
+    if (!active() || token !== motionToken) return false
+    run()
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 1000))
+    if (!active() || token !== motionToken) return false
+  }
+  return true
 }
 
 /** Tear down orbit/carousel without entering a view. */
