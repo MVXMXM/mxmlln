@@ -28,8 +28,8 @@ html:has(.folio-page) body {
 
 /* Chat/orbit owns vertical input — don’t let wheel/trackpad scroll the folio underneath.
    Height uses the resting layout band (keyboard only lifts the dock via inset). */
-html:has(.folio-page.is-chat-session),
-html:has(.folio-page.is-chat-session) body {
+html:has(.folio-page.is-formation),
+html:has(.folio-page.is-formation) body {
   overflow: hidden;
   overscroll-behavior: none;
   height: var(--folio-vv-height, 100%);
@@ -155,7 +155,7 @@ html.folio-orb-active .folio-orb-headline {
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
-.folio-page.is-chat-session {
+.folio-page.is-formation {
   overflow: hidden;
   overscroll-behavior: none;
   height: var(--folio-vv-height, 100%);
@@ -1032,8 +1032,8 @@ body:has(.folio-page) .lightbox {
   }
 }
 
-.folio-page.is-chat-session .folio-detail-header,
-.folio-page.is-chat-session .TitleBlock3 {
+.folio-page.is-formation .folio-detail-header,
+.folio-page.is-formation .TitleBlock3 {
   animation: folio-header-out 0.55s ease forwards;
   pointer-events: none;
 }
@@ -1062,7 +1062,7 @@ body:has(.folio-page) .lightbox {
   flex-shrink: 0;
 }
 
-.folio-page.is-chat-session .folio-work-chrome {
+.folio-page.is-formation .folio-work-chrome {
   height: 0 !important;
   margin: 0 !important;
   overflow: hidden !important;
@@ -1089,8 +1089,8 @@ body:has(.folio-page) .lightbox {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .folio-page.is-chat-session .folio-detail-header,
-  .folio-page.is-chat-session .TitleBlock3 {
+  .folio-page.is-formation .folio-detail-header,
+  .folio-page.is-formation .TitleBlock3 {
     animation: none;
     opacity: 0;
     height: 0 !important;

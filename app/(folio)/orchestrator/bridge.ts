@@ -1,7 +1,13 @@
-import type { Pose } from './types'
+import type { FolioFormation, FolioStage, FolioView, Pose } from './types'
 
 export type FolioDockItem = 'about' | 'work' | 'orb' | 'chat'
-export type FolioBridgeMode = 'piles' | 'orb' | 'about' | 'orbit' | 'carousel'
+
+export type FolioTransitionOpts = {
+  to: FolioStage
+  fromFormation?: FolioFormation
+  cards?: HTMLElement[]
+  startIndex?: number
+}
 
 export type FolioIntroLottie = {
   play: () => void
@@ -27,15 +33,18 @@ export type FolioBridge = {
   __folioBootStarted?: boolean
   __folioDismissChat?: () => void
   __folioSyncDock?: (item: FolioDockItem) => void
-  __folioReturnOrbFromCarousel?: (opts?: { chat?: boolean }) => void | Promise<void>
-  __folioSetMode?: (mode: FolioBridgeMode) => void
+  __folioTransition?: (opts: FolioTransitionOpts) => void | Promise<void>
+  __folioMarkFormation?: (
+    formation: FolioFormation | null,
+    opts?: { origin?: 'carousel-pile' | 'carousel-orb' },
+  ) => void
   __folioRevealOrbMark?: () => void
   __folioHandoffOrbMark?: (onCovered?: () => void | Promise<void>) => Promise<void>
   __folioPlayOrbEntrance?: (durationMs?: number) => void
   __folioSettleOrbIntro?: () => void
   __folioIntroLottie?: FolioIntroLottie
-  __folioSetChatPoses?: (targets: Map<string, Pose>, options?: FolioPoseOptions) => void
-  __folioPoseSnapshot?: (ids?: string[]) => Map<string, Pose>
+  __folioSetViewportPoses?: (targets: Map<string, Pose>, options?: FolioPoseOptions) => void
+  __folioViewportSnapshot?: (ids?: string[]) => Map<string, Pose>
   __folioLockStageOffset?: () => void
   __folioUnlockStageOffset?: () => void
   __folioSetLocalPoses?: (targets: Map<string, Pose>, options?: FolioPoseOptions) => void
@@ -43,14 +52,13 @@ export type FolioBridge = {
   __folioCastCard?: (id: string) => HTMLElement | null
   __folioCastCards?: () => HTMLElement[]
   __folioSetCast?: (ids: Iterable<string>) => HTMLElement[]
-  __folioChatCards?: () => HTMLElement[]
+  __folioSessionCards?: () => HTMLElement[]
 }
 
 declare global {
   interface Window extends FolioBridge {
     mountScrollThumb?: () => void
     disposeScrollThumb?: () => void
-    collapseExpandedPile?: () => void
     unmountCardVideo?: (card: HTMLElement) => void
     mountCardVideo?: (card: HTMLElement) => void
     dehydratePileMedia?: (root: Element) => void
@@ -60,23 +68,23 @@ declare global {
 
 const BRIDGE_KEYS = [
   '__folioReady',
-  '__folioSetMode',
+  '__folioTransition',
+  '__folioMarkFormation',
   '__folioRevealOrbMark',
   '__folioHandoffOrbMark',
   '__folioPlayOrbEntrance',
   '__folioSettleOrbIntro',
   '__folioIntroLottie',
-  '__folioSetChatPoses',
-  '__folioPoseSnapshot',
+  '__folioSetViewportPoses',
+  '__folioViewportSnapshot',
   '__folioLockStageOffset',
   '__folioUnlockStageOffset',
   '__folioSetLocalPoses',
   '__folioLocalSnapshot',
-  '__folioReturnOrbFromCarousel',
   '__folioCastCard',
   '__folioCastCards',
   '__folioSetCast',
-  '__folioChatCards',
+  '__folioSessionCards',
 ] as const satisfies readonly (keyof FolioBridge)[]
 
 export function installFolioBridge(partial: Partial<FolioBridge>) {
@@ -88,3 +96,5 @@ export function clearFolioBridge(keys: readonly (keyof FolioBridge)[] = BRIDGE_K
     delete window[key]
   }
 }
+
+export type { FolioView, FolioFormation, FolioStage }

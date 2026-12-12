@@ -11,19 +11,20 @@ import {
 import './orchestrator/bridge'
 import {
   armOrbitHold,
-  beginFolioSession,
+  enterOrbit,
   cardIdsForAnswer,
-  enterChatSessionMobile,
-  leaveChatSessionMobile,
+  clearFormation,
+  enterFormationMobile,
+  leaveFormationMobile,
   folioBackSource,
   folioFocusMetrics,
   onFolioBackChange,
   runFolioBack,
   type FolioBackSource,
-  chatSessionOpen,
+  formationOpen,
   ORBIT_TRAVEL_MS,
   orbitRevealWaitMs,
-  exitChatSession,
+  restoreFormationView,
   reorbitSession,
   revealSessionCardIds,
   setOrbitLoading,
@@ -79,11 +80,16 @@ function ChatResponseMark({ spinning }: { spinning: boolean }) {
       if (!stopOnFrontRef.current) return
       if (anim.currentFrame < 1) settleFront()
     }
+    const onLoop = () => {
+      if (stopOnFrontRef.current) settleFront()
+    }
     anim.addEventListener('DOMLoaded', onReady)
     anim.addEventListener('enterFrame', onFrame)
+    anim.addEventListener('loopComplete', onLoop)
     return () => {
       anim.removeEventListener('DOMLoaded', onReady)
       anim.removeEventListener('enterFrame', onFrame)
+      anim.removeEventListener('loopComplete', onLoop)
       anim.destroy()
       animRef.current = null
     }
@@ -94,6 +100,7 @@ function ChatResponseMark({ spinning }: { spinning: boolean }) {
     if (!anim) return
     if (spinning) {
       stopOnFrontRef.current = false
+      anim.loop = true
       anim.play()
       return
     }
@@ -102,7 +109,9 @@ function ChatResponseMark({ spinning }: { spinning: boolean }) {
       anim.goToAndStop(0, true)
       return
     }
+    // Keep playing until the face seam; loopComplete is the reliable land.
     stopOnFrontRef.current = true
+    if (anim.isPaused) anim.play()
   }, [spinning])
 
   return (
@@ -348,12 +357,13 @@ export function HomeDock() {
         skipBegin.current = false
         return
       }
-      if (!grid.classList.contains('is-orbit')) beginFolioSession(grid)
+      if (!grid.classList.contains('is-orbit')) enterOrbit(grid)
       setOrbitLoading(true)
       return
     }
 
     if (!frame || !answers) return
+    setOrbitLoading(false)
     const from = logoFromRef.current
     logoFromRef.current = null
     frame.classList.add('is-answered')
@@ -449,7 +459,7 @@ export function HomeDock() {
 
   function clearTurn() {
     resetTurnState()
-    exitChatSession()
+    restoreFormationView()
   }
 
   function cancelPendingShell() {
@@ -470,7 +480,7 @@ export function HomeDock() {
       if (done) return
       done = true
       cancelPendingShell()
-      enterChatSessionMobile()
+      enterFormationMobile()
     }
     const unbind = bindFolioVisualViewport(() => {
       if (folioKeyboardLatched()) finish()
@@ -482,7 +492,7 @@ export function HomeDock() {
   function releaseComposerShell() {
     cancelPendingShell()
     if (chatMountedRef.current) return
-    leaveChatSessionMobile()
+    leaveFormationMobile()
   }
 
   function dismissChatFromStage() {
@@ -510,11 +520,11 @@ export function HomeDock() {
     cancelPendingShell()
     setChatMounted(false)
     resetTurnState()
-    if (chatSessionOpen()) exitChatSession({ restoreStage: false })
-    else leaveChatSessionMobile()
-    if (item === 'orb') window.__folioSetMode?.('orb')
-    else if (item === 'work') window.__folioSetMode?.('piles')
-    else if (item === 'about') window.__folioSetMode?.('about')
+    if (formationOpen()) clearFormation()
+    else leaveFormationMobile()
+    if (item === 'orb') void window.__folioTransition?.({ to: 'orb' })
+    else if (item === 'work') void window.__folioTransition?.({ to: 'piles' })
+    else if (item === 'about') void window.__folioTransition?.({ to: 'about' })
   }
 
   async function send(value: string) {
@@ -523,9 +533,9 @@ export function HomeDock() {
     // Drop the software keyboard before loading/results reflow.
     document.querySelector<HTMLInputElement>('.dockComposerField')?.blur()
     const id = ++turnId.current
-    if (!chatSessionOpen()) {
-      const restoring = document.body.dataset.folioCarouselSource === 'pile'
-      exitChatSession()
+    if (!formationOpen()) {
+      const restoring = document.body.dataset.folioCarouselSource === 'carousel-pile'
+      clearFormation()
       if (restoring) await new Promise((resolve) => window.setTimeout(resolve, 420))
       if (turnId.current !== id) return
     }
@@ -580,7 +590,7 @@ export function HomeDock() {
       const nextFrame = column.current
       const nextGrid = masonry.current
       if (!fromResult && nextGrid && !nextGrid.classList.contains('is-orbit')) {
-        beginFolioSession(nextGrid)
+        enterOrbit(nextGrid)
         setOrbitLoading(true)
       }
       if (nextFrame) await presentLoadingTurn(nextFrame, value, origin)

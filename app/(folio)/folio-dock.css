@@ -105,9 +105,9 @@
 }
 
 /* Hide suggestion chips in carousel / orbit — not the mobile keyboard shell
-   (is-chat-session alone), or focus never gets a chance to show Work/About. */
-body[data-folio-mode='carousel'] .mx-dock .dockModeRail,
-body[data-folio-mode='orbit'] .mx-dock .dockModeRail {
+   (is-formation alone), or focus never gets a chance to show Work/About. */
+body[data-folio-formation='carousel'] .mx-dock .dockModeRail,
+body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   display: none;
 }
 

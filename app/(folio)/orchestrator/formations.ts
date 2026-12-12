@@ -2,7 +2,7 @@ import { attachLiquidGlass } from '@/app/components/Dock/DockGlass'
 import { folioCardForUrl } from '@/content/folio/catalog'
 import { applyCardSurface, cardShadowForSize } from './actors'
 import './bridge'
-import type { Pose } from './types'
+import type { FolioOrigin, FolioView, Pose } from './types'
 import {
   bindFolioVisualViewport,
   folioViewport,
@@ -48,15 +48,28 @@ function page() {
 }
 
 let motionToken = 0
-let chatSessionActive = false
 let sessionCards: HTMLElement[] = []
 let orbitCards: HTMLElement[] = []
 let orbitFrame = 0
 let orbitSpin = 0
 let orbitStartedAt = 0
-export type FolioBackSource = 'pile' | 'orb' | 'chat' | 'detail'
+export type FolioBackSource = FolioOrigin | 'chat'
+export type FolioCarouselOrigin = 'pile' | 'orb'
 const FOLIO_BACK_EVENT = 'folio:back'
 let folioBack: FolioBackSource | null = null
+
+function folioPage() {
+  return page()
+}
+
+export function markFormation(active: boolean) {
+  folioPage()?.classList.toggle('is-formation', active)
+}
+
+export function formationOpen() {
+  const formation = document.body.dataset.folioFormation
+  return formation === 'carousel' || formation === 'orbit'
+}
 
 let orbitTighten = 0
 let orbitTightenTarget = 0
@@ -115,9 +128,7 @@ const CAROUSEL_WHEEL_LIVE_MS = 50
 
 const CAROUSEL_STIFFNESS = 420
 const CAROUSEL_DAMPING = 36
-/** Visibility cull around focus (paint still parks farther cards). */
 const CAROUSEL_LIVE_RADIUS = 3
-/** Attached cast after settle: on-screen trio + one spare each side. */
 const CAROUSEL_CAST_RADIUS = 2
 
 function stopForCardIndex(cardIndex: number, cardCount: number, stopCount: number) {
@@ -185,10 +196,6 @@ function orbitStartAngles(cards: HTMLElement[], orbit: HTMLElement[], spin: numb
   return map
 }
 
-export function chatSessionOpen() {
-  return chatSessionActive
-}
-
 export function orbitRevealWaitMs() {
   const orbiting = document.querySelector('.folio-masonry.is-orbit')
   if (!orbitStartedAt || !orbiting) return ORBIT_INTRO_MS + ORBIT_HOLD_MS
@@ -253,7 +260,7 @@ function paintOrbit(spin: number) {
   const ids = cardIds(orbitCards)
   const poses = orbitPoses(ids, spin, metrics)
   for (const card of orbitCards) applyCardSurface(card, 'orbit', metrics)
-  window.__folioSetChatPoses?.(poses, { snap: true, lerp: false })
+  window.__folioSetViewportPoses?.(poses, { snap: true, lerp: false })
 }
 
 function runOrbit() {
@@ -304,59 +311,22 @@ export function cardsFromIds(ids: string[]): HTMLElement[] {
   return cards
 }
 
-function markChatSession() {
-  page()?.classList.add('is-chat-session')
+export function enterFormationMobile() {
+  const view = document.body.dataset.folioView
+  if (view === 'about' || view === 'piles') return
+  markFormation(true)
 }
 
-// Skipped in about/work: is-chat-session collapses their chrome, only right once a session starts.
-export function enterChatSessionMobile() {
-  const mode = document.body.dataset.folioMode
-  if (mode === 'about' || mode === 'piles') return
-  markChatSession()
+export function leaveFormationMobile() {
+  if (formationOpen()) return
+  markFormation(false)
 }
 
-export function leaveChatSessionMobile() {
-  if (chatSessionActive) return
-  page()?.classList.remove('is-chat-session')
-}
-
-export function enterChatSession(grid: HTMLElement) {
-  markChatSession()
-  if (chatSessionActive) return
-  chatSessionActive = true
-  sessionCards = window.__folioChatCards?.() ?? []
-  document.body.dataset.folioMode = 'orbit'
-  window.__folioSetMode?.('orbit')
+function enterOrbitFormation(grid: HTMLElement) {
+  sessionCards = window.__folioSessionCards?.() ?? []
+  window.__folioMarkFormation?.('orbit')
   for (const card of sessionCards) dehydrateCard(card)
   grid.classList.remove('is-result', 'is-carousel')
-}
-
-function endChatSessionChrome(grid: HTMLElement) {
-  disposeCarousel()
-  stopOrbit()
-  removeChatOrCarouselBack()
-  chatSessionActive = false
-  sessionCards = []
-  orbitCards = []
-  orbitStartedAt = 0
-  orbitTighten = 0
-  orbitTightenTarget = 0
-  grid.classList.remove('is-result', 'is-orbit', 'is-carousel')
-  page()?.classList.remove('is-chat-session')
-  delete document.body.dataset.folioCarouselSource
-  const marked = document.body.dataset.folioMode
-  if (marked === 'about' || marked === 'piles') {
-    window.__folioUnlockStageOffset?.()
-    refreshPileMedia()
-    return
-  }
-  const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
-  for (const card of orchestratorCards()) {
-    applyCardSurface(card, restore === 'orb' ? 'orb' : 'pile')
-  }
-  window.__folioUnlockStageOffset?.()
-  window.__folioSetMode?.(restore)
-  refreshPileMedia()
 }
 
 function prepareOrbitActor(card: HTMLElement, size: number, sizeWide: number) {
@@ -364,11 +334,11 @@ function prepareOrbitActor(card: HTMLElement, size: number, sizeWide: number) {
   applyCardSurface(card, 'orbit', { size, sizeWide })
 }
 
-export function beginFolioSession(grid: HTMLElement) {
+export function enterOrbit(grid: HTMLElement) {
   const token = ++motionToken
   syncFolioVisualViewport()
   window.__folioLockStageOffset?.()
-  enterChatSession(grid)
+  enterOrbitFormation(grid)
   grid.classList.remove('is-result')
   grid.classList.add('is-orbit')
   window.scrollTo(0, 0)
@@ -385,7 +355,7 @@ export function beginFolioSession(grid: HTMLElement) {
   orbitCards = selectOrbitCards(sessionCards)
   const orbitActive = cardIds(orbitCards)
   const orbitSet = new Set(orbitCards)
-  const allSnapshots = window.__folioPoseSnapshot?.() ?? new Map()
+  const allSnapshots = window.__folioViewportSnapshot?.() ?? new Map()
   const hidePoses = new Map<string, Pose>()
   for (const card of sessionCards) {
     if (orbitSet.has(card)) continue
@@ -395,7 +365,7 @@ export function beginFolioSession(grid: HTMLElement) {
     const snap = allSnapshots.get(id)
     if (snap) hidePoses.set(id, { ...snap, opacity: 0 })
   }
-  if (hidePoses.size) window.__folioSetChatPoses?.(hidePoses, { snap: true, lerp: false })
+  if (hidePoses.size) window.__folioSetViewportPoses?.(hidePoses, { snap: true, lerp: false })
 
   const fromPoses = new Map<string, Pose>()
   for (const card of orbitCards) {
@@ -411,8 +381,8 @@ export function beginFolioSession(grid: HTMLElement) {
   const toPoses = orbitPoses(orbitActive, orbitSpin, metrics)
 
   // Presenter owns the handoff — never FLIP to transform:none (that parks cards at the 0×0 slot).
-  if (fromPoses.size) window.__folioSetChatPoses?.(fromPoses, { snap: true, lerp: false })
-  else window.__folioSetChatPoses?.(toPoses, { snap: true, lerp: false })
+  if (fromPoses.size) window.__folioSetViewportPoses?.(fromPoses, { snap: true, lerp: false })
+  else window.__folioSetViewportPoses?.(toPoses, { snap: true, lerp: false })
 
   const finish = () => {
     if (token !== motionToken) return
@@ -420,14 +390,14 @@ export function beginFolioSession(grid: HTMLElement) {
   }
 
   if (motion() || !fromPoses.size) {
-    window.__folioSetChatPoses?.(toPoses, { snap: true, lerp: false })
+    window.__folioSetViewportPoses?.(toPoses, { snap: true, lerp: false })
     finish()
     return
   }
 
   requestAnimationFrame(() => {
     if (token !== motionToken) return
-    window.__folioSetChatPoses?.(toPoses, { snap: false, lerp: true })
+    window.__folioSetViewportPoses?.(toPoses, { snap: false, lerp: true })
     window.setTimeout(finish, ORBIT_INTRO_MS)
   })
 }
@@ -459,25 +429,28 @@ export function runFolioBack() {
     window.__folioDismissChat?.()
     return
   }
-  if (source === 'detail') {
-    window.__folioSetMode?.('orb')
+  if (source === 'orb') {
+    void window.__folioTransition?.({ to: 'orb' })
     window.__folioSyncDock?.('orb')
     return
   }
-  window.collapseExpandedPile?.()
+  void window.__folioTransition?.({
+    to: source === 'carousel-pile' ? 'piles' : 'orb',
+    fromFormation: 'carousel',
+  })
 }
 
 export function removeFolioBack() {
   setFolioBack(null)
 }
 
-function detailBackActive() {
-  const mode = document.body.dataset.folioMode
-  return (mode === 'about' || mode === 'piles') && folioBack === 'detail'
+function viewBackActive() {
+  const view = document.body.dataset.folioView
+  return (view === 'about' || view === 'piles') && folioBack === 'orb'
 }
 
-function removeChatOrCarouselBack() {
-  if (detailBackActive()) return
+function removeFormationBack() {
+  if (viewBackActive()) return
   removeFolioBack()
 }
 
@@ -494,7 +467,7 @@ function disposeCarousel() {
   carouselChrome = null
   carouselHeadline = null
   carouselStepper = null
-  removeChatOrCarouselBack()
+  removeFormationBack()
   if (carouselVideoCard) dehydrateCard(carouselVideoCard)
   carouselVideoCard = null
   if (!carousel) return
@@ -642,7 +615,6 @@ function mountCarouselStepper() {
   if (carouselStepper) syncCarouselStepper()
 }
 
-// Matches FolioEngine’s 16px lattice.
 export const FOLIO_GRID = 16
 
 export function snapFolioGrid(
@@ -827,7 +799,7 @@ function placeOnRingBatch(
     if (!id || !next) continue
     poses.set(id, next)
   }
-  if (poses.size) window.__folioSetChatPoses?.(poses, { snap: true, lerp: false })
+  if (poses.size) window.__folioSetViewportPoses?.(poses, { snap: true, lerp: false })
 }
 
 function placeOnRing(card: HTMLElement, pose: RingPose, angle: number, scale = 1, opacity = 1) {
@@ -855,7 +827,7 @@ function carouselLiveRange(focus: number, total: number, radius = CAROUSEL_LIVE_
   return { lo, hi }
 }
 
-// Visibility-only cull. Never used to setCast during orb→carousel open (Safari flash).
+// Never setCast here during orb→carousel open — Safari flashes when nodes leave preserve-3d.
 function syncCarouselWindow(logical: number) {
   if (!carousel) return
   const { cards, step, size } = carousel
@@ -882,10 +854,6 @@ function syncCarouselWindow(logical: number) {
   }
 }
 
-/**
- * After open has settled (mountCarousel only runs then), keep a moving attached
- * window like About's narrow cast. Attach ahead before drop; hold the drag card.
- */
 function syncCarouselCast(logical: number) {
   if (!carousel || !window.__folioSetCast) return
   const { cards, step, size } = carousel
@@ -941,7 +909,7 @@ function paintCarousel(logical: number, stepperIndex?: number) {
     const prev = id ? allPoses.get(id) : undefined
     if (id && prev) poses.set(id, { ...prev, opacity: 0, scale: 0.01 })
   }
-  window.__folioSetChatPoses?.(poses)
+  window.__folioSetViewportPoses?.(poses)
   carousel.offset = logical
   syncCarouselStepper(stepperIndex)
   syncCarouselVideo()
@@ -1293,7 +1261,7 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
 
   disposeCarousel()
   stopOrbit()
-  enterChatSession(grid)
+  enterOrbitFormation(grid)
   window.scrollTo(0, 0)
 
   orbitTighten = 1
@@ -1506,8 +1474,8 @@ export function revealSessionCards(
 
   grid.classList.remove('is-orbit')
   grid.classList.add('is-result')
-  document.body.dataset.folioMode = 'carousel'
-  window.__folioSetMode?.('carousel')
+  mountFolioBack('chat')
+  window.__folioMarkFormation?.('carousel', { origin: 'carousel-orb' })
 
   if (!keep.size) {
     for (const card of sessionCards) {
@@ -1518,10 +1486,10 @@ export function revealSessionCards(
     for (const card of sessionCards) {
       const id = card.dataset.cardId
       if (!id) continue
-      const snap = window.__folioPoseSnapshot?.([id])?.get(id)
+      const snap = window.__folioViewportSnapshot?.([id])?.get(id)
       if (snap) hide.set(id, { ...snap, opacity: 0 })
     }
-    if (hide.size) window.__folioSetChatPoses?.(hide, { snap: true, lerp: false })
+    if (hide.size) window.__folioSetViewportPoses?.(hide, { snap: true, lerp: false })
     options?.onCull?.()
     mountFolioBack('chat')
     window.__folioUnlockStageOffset?.()
@@ -1665,13 +1633,19 @@ function ensureCarouselHost(): HTMLElement {
   return host
 }
 
-export function mountFolioBack(source: FolioBackSource = 'pile') {
+function backSourceForCarouselOrigin(
+  origin: FolioCarouselOrigin,
+): 'carousel-pile' | 'carousel-orb' {
+  return origin === 'orb' ? 'carousel-orb' : 'carousel-pile'
+}
+
+export function mountFolioBack(source: FolioBackSource) {
   setFolioBack(source)
 }
 
-export function openPileCarousel(
+export function openFolioCarousel(
   cards: HTMLElement[],
-  opts?: { source?: 'pile' | 'orb'; startIndex?: number },
+  opts?: { source?: FolioCarouselOrigin; startIndex?: number },
 ) {
   if (!cards.length) return
   const source = opts?.source ?? 'pile'
@@ -1714,11 +1688,10 @@ export function openPileCarousel(
     host.classList.remove('is-orbit')
     host.classList.add('is-result', 'is-carousel')
 
-    document.body.dataset.folioCarouselSource = source
-    document.body.dataset.folioMode = 'carousel'
-    window.__folioSetMode?.('carousel')
+    window.__folioMarkFormation?.('carousel', {
+      origin: backSourceForCarouselOrigin(source),
+    })
 
-    chatSessionActive = false
     sessionCards = cards
     orbitCards = []
 
@@ -1815,7 +1788,7 @@ export function openPileCarousel(
         carousel.step = metrics.step
         paintCarousel(startOffset, startIndex)
       }
-      mountFolioBack(source)
+      mountFolioBack(backSourceForCarouselOrigin(source))
     }
 
     if (motion() || !fromPoses.size) {
@@ -1834,13 +1807,9 @@ export function openPileCarousel(
   requestAnimationFrame(() => requestAnimationFrame(run))
 }
 
-export function releaseCarouselForOrbReturn(): Map<string, Pose> {
+/** DOM teardown for orbit/carousel session (does not write stage datasets). */
+export function leaveCarouselFormation() {
   ++motionToken
-  // Off-window poses are parked at opacity 0.
-  const session = sessionCards.length ? sessionCards : carousel?.cards ?? []
-  const live = session.filter((card) => card.style.visibility !== 'hidden')
-  const ids = cardIds(live.length ? live : session)
-  const fromPoses = window.__folioLocalSnapshot?.(ids) ?? new Map()
   removeFolioBack()
   disposeCarousel()
   stopOrbit()
@@ -1850,84 +1819,34 @@ export function releaseCarouselForOrbReturn(): Map<string, Pose> {
     .forEach((el) => {
       el.classList.remove('is-result', 'is-orbit', 'is-carousel')
     })
-  chatSessionActive = false
-  return fromPoses
-}
-
-export function finalizeOrbCarouselReturn(opts?: { chat?: boolean }) {
   sessionCards = []
   orbitCards = []
   orbitStartedAt = 0
-  delete document.body.dataset.folioCarouselSource
   window.__folioUnlockStageOffset?.()
-  if (opts?.chat) {
-    page()?.classList.remove('is-chat-session')
-  }
 }
 
-export function closePileCarousel(): Promise<void> {
-  const token = ++motionToken
-  removeFolioBack()
-  disposeCarousel()
-  stopOrbit()
-
-  const host = document.querySelector<HTMLElement>('.folio-carousel-host')
-  host?.classList.remove('is-result', 'is-orbit', 'is-carousel')
-
-  for (const card of orchestratorCards()) {
-    applyCardSurface(card, 'pile')
-  }
-
-  sessionCards = []
-  orbitCards = []
-  orbitStartedAt = 0
-  chatSessionActive = false
-  delete document.body.dataset.folioMode
-  delete document.body.dataset.folioCarouselSource
-  window.__folioUnlockStageOffset?.()
-  refreshPileMedia()
-
-  if (token !== motionToken) return Promise.resolve()
-  return Promise.resolve()
+/** Tear down orbit/carousel without entering a view. */
+export function clearFormation() {
+  leaveCarouselFormation()
+  window.__folioMarkFormation?.(null)
 }
 
-export function exitChatSession(opts?: { restoreStage?: boolean }) {
-  const restoreStage = opts?.restoreStage ?? true
-  const marked = document.body.dataset.folioMode
-  const detailMode = marked === 'about' || marked === 'piles'
-  const keepStage = !restoreStage || detailMode
-  const inResult =
-    marked === 'carousel' || Boolean(document.querySelector('.folio-masonry.is-result'))
-  if (inResult && window.__folioReturnOrbFromCarousel && restoreStage) {
-    page()?.classList.remove('is-chat-session')
-    void window.__folioReturnOrbFromCarousel({ chat: true })
+/** Leave formation and re-enter the underlying view. */
+export function restoreFormationView() {
+  const formation = document.body.dataset.folioFormation
+  const origin = document.body.dataset.folioCarouselSource
+  const view = (document.body.dataset.folioView as FolioView | undefined) ?? 'orb'
+  if (formation === 'carousel') {
+    void window.__folioTransition?.({
+      to: origin === 'carousel-pile' ? 'piles' : 'orb',
+      fromFormation: 'carousel',
+    })
     return
   }
-
-  motionToken += 1
-  disposeCarousel()
-  stopOrbit()
-  removeChatOrCarouselBack()
-  const wasPile = document.body.dataset.folioCarouselSource === 'pile'
-  const grid =
-    document.querySelector<HTMLElement>('.folio-masonry:not(.folio-carousel-host)') ??
-    document.querySelector<HTMLElement>('.folio-masonry') ??
-    document.querySelector<HTMLElement>('.folio-carousel-host')
-  if (chatSessionActive && grid && restoreStage) endChatSessionChrome(grid)
-  else {
-    chatSessionActive = false
-    sessionCards = []
-    orbitCards = []
-    delete document.body.dataset.folioCarouselSource
-    window.__folioUnlockStageOffset?.()
-    if (!keepStage) {
-      const restore: 'piles' | 'orb' = marked === 'piles' || marked === 'orb' ? marked : 'orb'
-      for (const card of orchestratorCards()) {
-        applyCardSurface(card, restore === 'orb' ? 'orb' : 'pile')
-      }
-      window.__folioSetMode?.(restore)
-    }
+  if (formation === 'orbit') {
+    void window.__folioTransition?.({
+      to: view === 'about' || view === 'piles' ? view : 'orb',
+      fromFormation: 'orbit',
+    })
   }
-  page()?.classList.remove('is-chat-session')
-  if (wasPile && !keepStage) window.collapseExpandedPile?.()
 }
