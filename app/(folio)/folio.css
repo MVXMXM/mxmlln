@@ -761,19 +761,9 @@ body:has(.folio-page) .lightbox {
   background: var(--background-alt);
 }
 
-/* Headline centers between card & stepper; stepper sits 24px above the
-   chat input (positions set in JS). Fade children — not a parent opacity
-   group — so soft-light can blend with the page like .Title. */
-/* Above the carousel cards (905) so the stepper stays clickable. */
-.folio-carousel-chrome {
-  position: fixed;
-  inset: 0;
-  z-index: 910;
-  pointer-events: none;
-}
-
 .folio-carousel-headline {
-  position: fixed;
+  position: absolute;
+  z-index: 910;
   left: 0;
   right: 0;
   width: max-content;
@@ -788,29 +778,8 @@ body:has(.folio-page) .lightbox {
   text-align: center;
   text-transform: capitalize;
   text-wrap: balance;
-  color: #1a1a1a;
-  background: none;
-  mix-blend-mode: soft-light;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-
-.folio-carousel-headline.is-single {
-  position: absolute;
-  z-index: 910;
   color: var(--slate-700);
-  mix-blend-mode: normal;
-  opacity: 1;
-  transition: none;
-}
-
-.folio-carousel-chrome.is-in .folio-carousel-headline {
-  opacity: 0.5;
-}
-
-.folio-carousel-chrome.is-in .folio-carousel-headline.is-fading {
-  opacity: 0;
+  pointer-events: none;
 }
 
 @media (min-width: 1000px) {
@@ -820,10 +789,6 @@ body:has(.folio-page) .lightbox {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .folio-carousel-headline {
-    transition: none;
-  }
-
   .folio-orbit-slot {
     will-change: auto;
   }

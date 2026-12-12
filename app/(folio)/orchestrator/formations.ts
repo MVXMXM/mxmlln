@@ -126,9 +126,7 @@ const CAROUSEL_CAST_RADIUS = 2
 
 let carousel: CarouselState | null = null
 let carouselVideoCard: HTMLElement | null = null
-let carouselChrome: HTMLElement | null = null
 let carouselHeadline: HTMLElement | null = null
-let headlineFadeTimer = 0
 /** Last `__folioSetCast` key while carousel is mounted — skip redundant cast churn. */
 let carouselCastKey = ''
 
@@ -432,43 +430,15 @@ function removeFormationBack() {
   removeFolioBack()
 }
 
-function removeCarouselChrome() {
+function disposeCarousel() {
   carouselCastKey = ''
-  if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
-  headlineFadeTimer = 0
-  if (carouselHeadline && !carouselChrome) carouselHeadline.hidden = true
-  carouselChrome?.remove()
-  carouselChrome = null
-  carouselHeadline = null
+  if (carouselHeadline) carouselHeadline.hidden = true
   removeFormationBack()
-}
-
-function releaseCarouselVideo() {
   if (carouselVideoCard) dehydrateCard(carouselVideoCard)
   carouselVideoCard = null
-}
-
-function resetCarouselCards() {
-  if (!carousel) return
-  stopCarouselSpring()
-  for (const card of carousel.cards) {
-    card.style.filter = 'none'
-    card.style.opacity = '1'
-    card.style.visibility = ''
-  }
-}
-
-function disconnectCarousel() {
   if (!carousel) return
   carousel.dispose()
   carousel = null
-}
-
-function disposeCarousel() {
-  removeCarouselChrome()
-  releaseCarouselVideo()
-  resetCarouselCards()
-  disconnectCarousel()
 }
 
 function cardHeadlineText(card: HTMLElement) {
@@ -482,54 +452,19 @@ function syncCarouselHeadline(activeOverride?: number) {
   if (!carouselHeadline || !carousel) return
   const card = carousel.cards[activeOverride ?? activeCarouselIndex()]
   const text = card ? cardHeadlineText(card) : ''
-  if (carouselHeadline.dataset.live === text) return
-  carouselHeadline.dataset.live = text
-  if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
-  if (!carouselChrome || !carouselHeadline.textContent) {
-    carouselHeadline.textContent = text
-    carouselHeadline.classList.remove('is-fading')
-    return
-  }
-  carouselHeadline.classList.add('is-fading')
-  headlineFadeTimer = window.setTimeout(() => {
-    headlineFadeTimer = 0
-    if (!carouselHeadline || carouselHeadline.dataset.live !== text) return
-    carouselHeadline.textContent = text
-    carouselHeadline.classList.remove('is-fading')
-  }, 160)
+  if (carouselHeadline.textContent !== text) carouselHeadline.textContent = text
 }
 
-function mountCarouselChrome() {
-  carouselChrome?.remove()
-  carouselChrome = null
-  carouselHeadline = null
-
-  const headlineMode = new URLSearchParams(window.location.search).get('headline')
-  if (headlineMode === 'off') return
-  if (headlineMode === 'single') {
-    carouselHeadline = document.querySelector<HTMLElement>('.folio-carousel-headline.is-single')
-    if (carouselHeadline) carouselHeadline.hidden = false
-    return
-  }
-
-  const chrome = document.createElement('div')
-  chrome.className = 'folio-carousel-chrome'
-  chrome.setAttribute('aria-label', 'Result cards')
-
+export function installCarouselHeadline() {
   const headline = document.createElement('h2')
   headline.className = 'folio-carousel-headline'
-  if (headlineMode === 'plain') headline.style.mixBlendMode = 'normal'
-  chrome.appendChild(headline)
-
-  document.body.appendChild(chrome)
-  carouselChrome = chrome
+  headline.hidden = true
+  document.body.append(headline)
   carouselHeadline = headline
-  syncCarouselHeadlinePos()
-  // After paint, or the expand transition never runs.
-  requestAnimationFrame(() => {
-    chrome.classList.add('is-in')
-    syncCarouselHeadlinePos()
-  })
+  return () => {
+    headline.remove()
+    if (carouselHeadline === headline) carouselHeadline = null
+  }
 }
 
 export const FOLIO_GRID = 16
@@ -577,9 +512,7 @@ function syncCarouselHeadlinePos() {
   const bottomAnchor = dockTopY() - 24
   const headlineH = carouselHeadline.offsetHeight || 28
   const mid = (cardBottom + bottomAnchor) / 2
-  const offset = carouselChrome ? 0 : window.scrollY
-  carouselHeadline.style.top = `${mid - headlineH / 2 + offset}px`
-  carouselHeadline.style.bottom = 'auto'
+  carouselHeadline.style.top = `${mid - headlineH / 2 + window.scrollY}px`
 }
 
 function orbitThumbSize(count: number) {
@@ -963,7 +896,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
   const metrics = carouselMetrics(cards.length)
   grid.classList.add('is-carousel')
   cards.forEach((card) => styleCarouselCard(card, metrics.size))
-  mountCarouselChrome()
+  if (carouselHeadline) carouselHeadline.hidden = false
   const origin = cards.length
     ? ((Math.round(startIndex) % cards.length) + cards.length) % cards.length
     : 0
@@ -1125,6 +1058,12 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
     gestureOrigin: origin,
     drag: null,
     dispose: () => {
+      stopCarouselSpring()
+      for (const card of cards) {
+        card.style.filter = 'none'
+        card.style.opacity = '1'
+        card.style.visibility = ''
+      }
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
@@ -1715,10 +1654,6 @@ export function leaveCarouselFormation() {
   ++motionToken
   removeFolioBack()
   disposeCarousel()
-  clearCarouselSession()
-}
-
-function clearCarouselSession() {
   stopOrbit()
   document
     .querySelectorAll<HTMLElement>('.folio-masonry.is-result, .folio-masonry.is-carousel, .folio-carousel-host')
@@ -1729,29 +1664,6 @@ function clearCarouselSession() {
   orbitCards = []
   orbitStartedAt = 0
   window.__folioUnlockStageOffset?.()
-}
-
-export async function diagnoseCarouselExit(
-  preview: (label: string, color: string) => Promise<void>,
-  active: () => boolean,
-) {
-  const token = ++motionToken
-  const steps = [
-    ['1A · Back button', '#93c5fd', removeFolioBack],
-    ['1B · Headline', '#67e8f9', removeCarouselChrome],
-    ['1C · Video', '#f9a8d4', releaseCarouselVideo],
-    ['1D · Card styles', '#fde047', resetCarouselCards],
-    ['1E · Disconnect', '#5eead4', disconnectCarousel],
-    ['1F · Session', '#fca5a5', clearCarouselSession],
-  ] as const
-  for (const [label, color, run] of steps) {
-    await preview(label, color)
-    if (!active() || token !== motionToken) return false
-    run()
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 1000))
-    if (!active() || token !== motionToken) return false
-  }
-  return true
 }
 
 /** Tear down orbit/carousel without entering a view. */

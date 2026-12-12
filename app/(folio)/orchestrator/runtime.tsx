@@ -21,8 +21,8 @@ import {
 } from './actors'
 import { clearFolioBridge, installFolioBridge } from './bridge'
 import {
-  diagnoseCarouselExit,
   leaveCarouselFormation,
+  installCarouselHeadline,
   mountFolioBack,
   openFolioCarousel,
   ORB_CAROUSEL_INTRO_MS,
@@ -1173,46 +1173,6 @@ export function Orchestrator() {
 
     let pileExitTimer = 0
     let stageToken = 0
-    const query = new URLSearchParams(window.location.search)
-    const singleHeadline = query.get('headline') === 'single'
-      ? document.createElement('h2')
-      : null
-    if (singleHeadline) {
-      singleHeadline.className = 'folio-carousel-headline is-single'
-      singleHeadline.hidden = true
-      document.body.append(singleHeadline)
-    }
-    const exitBadge = query.has('debug')
-      ? document.createElement('div')
-      : null
-    if (exitBadge) {
-      Object.assign(exitBadge.style, {
-        position: 'fixed',
-        top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
-        left: '12px',
-        zIndex: '2147483647',
-        pointerEvents: 'none',
-        font: 'bold 14px/20px var(--font-mono)',
-        padding: '6px 10px',
-        color: 'var(--slate-950)',
-      })
-      document.body.append(exitBadge)
-      showExitStep('0 · Ready', 'var(--slate-100)')
-    }
-
-    function showExitStep(label: string, color: string) {
-      if (!exitBadge) return
-      exitBadge.style.backgroundColor = color
-      exitBadge.textContent = label
-    }
-
-    async function previewExitStep(label: string, color: string) {
-      showExitStep(label + ' · 1s', color)
-      await waitMs(500)
-      showExitStep(label + ' · 0.5s', color)
-      await waitMs(500)
-      showExitStep(label, color)
-    }
 
     function paint(snap = false, mix?: number, poseOpts?: PilePoseOptions) {
       if (currentStage() !== 'piles') return
@@ -1283,7 +1243,6 @@ export function Orchestrator() {
       next: FolioStage | null,
       opts?: { origin?: 'carousel-pile' | 'carousel-orb' },
     ) {
-      if (exitBadge && next === 'carousel') showExitStep('0 · Ready', 'var(--slate-100)')
       const leavingOrb =
         (next === 'orbit' || next === 'carousel') &&
         document.documentElement.classList.contains('folio-orb-active')
@@ -1790,36 +1749,13 @@ export function Orchestrator() {
       to: FolioStage,
       token: number,
       animate: boolean,
-    ): Promise<Map<string, Pose> | undefined | null> {
+    ): Promise<Map<string, Pose> | undefined> {
       if (from === 'carousel') {
         stopOrbIdle()
-        const detailed = exitBadge && query.has('dispose')
-        if (exitBadge && (!detailed || to === 'orb')) {
-          await previewExitStep(detailed ? '1 · Snapshot' : '1 · Dispose', '#93c5fd')
-          if (token !== stageToken) return
-        }
         const fromPoses =
           to === 'orb' ? snapshotPosesForOrbWorld(orbCameraHome()) : undefined
-        if (detailed) {
-          if (fromPoses) await waitMs(1000)
-          if (token !== stageToken) return
-          const finished = await diagnoseCarouselExit(previewExitStep, () => token === stageToken)
-          if (!finished) return null
-        } else {
-          leaveCarouselFormation()
-          if (exitBadge) await waitMs(1000)
-        }
-        if (exitBadge) {
-          if (token !== stageToken) return
-          await previewExitStep('2 · Release', '#fdba74')
-          if (token !== stageToken) return
-        }
+        leaveCarouselFormation()
         commitStage(null)
-        if (exitBadge) {
-          await waitMs(1000)
-          if (token !== stageToken) return
-          await previewExitStep('3 · Enter', '#c4b5fd')
-        }
         return fromPoses
       }
       if (from === 'orbit') {
@@ -1967,7 +1903,7 @@ export function Orchestrator() {
       try {
         const afterIntro = document.body.classList.contains('folio-in')
         const fromPoses = await leaveStage(from, opts.to, token, afterIntro)
-        if (token !== stageToken || fromPoses === null) return
+        if (token !== stageToken) return
 
         if (opts.to === 'orb') {
           const poses =
@@ -1976,17 +1912,15 @@ export function Orchestrator() {
               ? snapshotPosesForOrbWorld(orbCameraHome())
               : undefined)
           await enterOrb(from, { fromPoses: poses, token })
-        } else {
-          await enterStage(opts.to, from, token, {
-            fromPoses,
-            cards: opts.cards,
-            startIndex: opts.startIndex,
-            animate: afterIntro,
-          })
+          return
         }
-        if (exitBadge && from === 'carousel' && token === stageToken) {
-          showExitStep('4 · Done', '#86efac')
-        }
+
+        await enterStage(opts.to, from, token, {
+          fromPoses,
+          cards: opts.cards,
+          startIndex: opts.startIndex,
+          animate: afterIntro,
+        })
       } finally {
         if (token === stageToken) orbCarouselLock = false
       }
@@ -2405,6 +2339,7 @@ export function Orchestrator() {
     content.append(title, chrome)
     workPane.append(content, aboutHost, stage)
     root.append(workPane, orbVeil.el, orbHeadline)
+    const removeCarouselHeadline = installCarouselHeadline()
     orbVeil.el.style.display = 'block'
     orbVeil.arm()
 
@@ -2475,9 +2410,6 @@ export function Orchestrator() {
 
     return () => {
       cancelled = true
-      stageToken++
-      exitBadge?.remove()
-      singleHeadline?.remove()
       for (const timer of lingering.values()) window.clearTimeout(timer)
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
       if (orbRaf) cancelAnimationFrame(orbRaf)
@@ -2499,6 +2431,7 @@ export function Orchestrator() {
       window.removeEventListener('pointercancel', onOrbPointerUp)
       document.documentElement.classList.remove('folio-orb-active')
       root.replaceChildren()
+      removeCarouselHeadline()
       clearFolioBridge()
       delete window.mountCardVideo
       delete window.unmountCardVideo
