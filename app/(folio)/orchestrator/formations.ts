@@ -115,7 +115,10 @@ const CAROUSEL_WHEEL_LIVE_MS = 50
 
 const CAROUSEL_STIFFNESS = 420
 const CAROUSEL_DAMPING = 36
+/** Visibility cull around focus (paint still parks farther cards). */
 const CAROUSEL_LIVE_RADIUS = 3
+/** Attached cast after settle: on-screen trio + one spare each side. */
+const CAROUSEL_CAST_RADIUS = 2
 
 function stopForCardIndex(cardIndex: number, cardCount: number, stopCount: number) {
   if (stopCount <= 1 || cardCount <= 1) return 0
@@ -132,6 +135,8 @@ let carouselStepperIndex = -1
 let carouselProgress: Animation | null = null
 let headlineFadeTimer = 0
 let carouselGlassDispose: (() => void) | null = null
+/** Last `__folioSetCast` key while carousel is mounted — skip redundant cast churn. */
+let carouselCastKey = ''
 
 export const ORBIT_INTRO_MS = 700
 export const ORBIT_HOLD_MS = 2000
@@ -480,6 +485,7 @@ function disposeCarousel() {
   cancelCarouselProgress()
   carouselPlaying = false
   carouselStepperIndex = -1
+  carouselCastKey = ''
   if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
   headlineFadeTimer = 0
   carouselGlassDispose?.()
@@ -842,14 +848,14 @@ function applyOrbitSurfaceProgress(
   card.style.boxShadow = cardShadowForSize(size)
 }
 
-function carouselLiveRange(focus: number, total: number) {
+function carouselLiveRange(focus: number, total: number, radius = CAROUSEL_LIVE_RADIUS) {
   if (total <= 0) return { lo: 0, hi: -1 }
-  const lo = Math.max(0, Math.floor(focus) - CAROUSEL_LIVE_RADIUS)
-  const hi = Math.min(total - 1, Math.ceil(focus) + CAROUSEL_LIVE_RADIUS)
+  const lo = Math.max(0, Math.floor(focus) - radius)
+  const hi = Math.min(total - 1, Math.ceil(focus) + radius)
   return { lo, hi }
 }
 
-// Never setCast/detach here: Safari flashes the orb when nodes leave preserve-3d mid orb→carousel.
+// Visibility-only cull. Never used to setCast during orb→carousel open (Safari flash).
 function syncCarouselWindow(logical: number) {
   if (!carousel) return
   const { cards, step, size } = carousel
@@ -876,12 +882,43 @@ function syncCarouselWindow(logical: number) {
   }
 }
 
+/**
+ * After open has settled (mountCarousel only runs then), keep a moving attached
+ * window like About's narrow cast. Attach ahead before drop; hold the drag card.
+ */
+function syncCarouselCast(logical: number) {
+  if (!carousel || !window.__folioSetCast) return
+  const { cards, step, size } = carousel
+  const total = cards.length
+  if (!total) return
+  const focus = step !== 0 ? logical / step : 0
+  const { lo, hi } = carouselLiveRange(focus, total, CAROUSEL_CAST_RADIUS)
+  const ids: string[] = []
+  for (let i = lo; i <= hi; i += 1) {
+    const id = cards[i]?.dataset.cardId
+    if (id) ids.push(id)
+  }
+  const heldId = carousel.drag?.card?.dataset.cardId
+  if (heldId && !ids.includes(heldId)) ids.push(heldId)
+  if (!ids.length) return
+  const key = ids.join('\0')
+  if (key === carouselCastKey) return
+  carouselCastKey = key
+  const added = window.__folioSetCast(ids)
+  for (const el of added) {
+    styleCarouselCard(el, size)
+    el.style.visibility = ''
+    el.style.pointerEvents = ''
+  }
+}
+
 function paintCarousel(logical: number, stepperIndex?: number) {
   if (!carousel) return
   const { cards, size, radius, step, cx, cy } = carousel
   const total = cards.length
   if (!total) return
 
+  syncCarouselCast(logical)
   syncCarouselWindow(logical)
 
   const pose: RingPose = { cx, cy, radius, size }
@@ -1233,6 +1270,10 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
 
 export function reorbitSession(grid: HTMLElement): Promise<void> {
   const token = ++motionToken
+
+  // Carousel may have detached off-window cards — restore the session cast for loading orbit.
+  const sessionIds = cardIds(sessionCards)
+  if (sessionIds.length) window.__folioSetCast?.(sessionIds)
 
   const prior = carousel
   const kept = (prior?.cards.length ? prior.cards : sessionCards.filter((card) => {

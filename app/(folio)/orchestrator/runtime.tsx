@@ -2046,7 +2046,7 @@ export function Orchestrator() {
       try {
         await preludeOrbCarousel(card.id)
         if (mode !== 'orb') return
-        // Mobile face is a stratified sample — carousel needs the whole pile; windowing culls paint.
+        // Mobile face is a stratified sample — open with the whole pile, then settle-time cast window.
         const pileCards = cardsInPile(orbCards, card.pile)
         const pileIds = pileCards.map((item) => item.id)
         const added = setCast(pileIds)
