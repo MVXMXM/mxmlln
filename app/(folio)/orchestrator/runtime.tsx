@@ -1648,17 +1648,23 @@ export function Orchestrator() {
       const face = orbFaceIds()
       const fillerIds = [...face].filter((id) => !fromPoses.has(id))
 
-      setCast([...face])
-      const faceEls: HTMLElement[] = []
-      for (const id of face) {
-        const actor = actors.get(id)
-        if (!actor) continue
-        applyCardSurface(actor.el, 'orb')
-        actor.el.style.pointerEvents = 'none'
-        if (actor.el.parentElement !== orbWorld) orbWorld.append(actor.el)
-        faceEls.push(actor.el)
+      const mountOrbCards = (ids: Iterable<string>) => {
+        const els: HTMLElement[] = []
+        for (const id of ids) {
+          const actor = actors.get(id)
+          if (!actor) continue
+          applyCardSurface(actor.el, 'orb')
+          actor.el.style.pointerEvents = 'none'
+          if (actor.el.parentElement !== orbWorld) orbWorld.append(actor.el)
+          els.push(actor.el)
+        }
+        hydrateCardPosters(els)
+        return els
       }
-      hydrateCardPosters(faceEls)
+
+      // First motion: only the on-screen handoff cards. Full face attach was dominating Back.
+      setCast(handoffIds)
+      mountOrbCards(handoffIds)
 
       syncOrbWorld()
       syncOrbLogoSpin()
@@ -1672,16 +1678,6 @@ export function Orchestrator() {
         to.set(id, pose)
         from.set(id, fromPoses.get(id) ?? { ...pose, opacity: 0, scale: 0.01 })
       }
-      for (const id of fillerIds) {
-        const pose = layout.get(id)
-        if (!pose) continue
-        to.set(id, pose)
-        from.set(id, {
-          ...pose,
-          opacity: 0,
-          scale: Math.max(0.01, pose.scale * 0.01),
-        })
-      }
 
       if (from.size) {
         presenter.setTargets(from, {
@@ -1692,13 +1688,49 @@ export function Orchestrator() {
       }
       paintOrbAtmosphere(0)
 
-      if (reduced) {
-        presenter.setTargets(to, {
+      const attachFillers = () => {
+        if (!alive() || !fillerIds.length) return
+        setCast([...face])
+        mountOrbCards(fillerIds)
+        const fullLayout = orbLayoutPoses()
+        const fillerFrom = new Map<string, Pose>()
+        const fillerTo = new Map<string, Pose>()
+        for (const id of fillerIds) {
+          const pose = fullLayout.get(id)
+          if (!pose) continue
+          fillerTo.set(id, pose)
+          fillerFrom.set(id, {
+            ...pose,
+            opacity: 0,
+            scale: Math.max(0.01, pose.scale * 0.01),
+          })
+        }
+        if (!fillerFrom.size) return
+        presenter.setTargets(fillerFrom, {
           snap: true,
           lerp: false,
-          cssFade: true,
           externalFilter: true,
         })
+        presenter.setTargets(fillerTo, {
+          snap: reduced,
+          lerp: !reduced,
+          cssFade: true,
+          externalFilter: true,
+          mix: ORB_CAROUSEL_MIX,
+          fadeMs: ORB_CAROUSEL_INTRO_MS,
+        })
+      }
+
+      if (reduced) {
+        if (to.size) {
+          presenter.setTargets(to, {
+            snap: true,
+            lerp: false,
+            cssFade: true,
+            externalFilter: true,
+          })
+        }
+        attachFillers()
       } else if (to.size) {
         presenter.setTargets(to, {
           snap: false,
@@ -1708,7 +1740,18 @@ export function Orchestrator() {
           mix: ORB_CAROUSEL_MIX,
           fadeMs: ORB_CAROUSEL_INTRO_MS,
         })
+        // Two frames of handoff-only motion, then batch the rest of the face in.
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              attachFillers()
+              resolve()
+            })
+          })
+        })
         await waitMs(ORB_CAROUSEL_INTRO_MS)
+      } else {
+        attachFillers()
       }
       if (!alive()) return
 
