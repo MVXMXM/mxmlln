@@ -1174,6 +1174,14 @@ export function Orchestrator() {
     let pileExitTimer = 0
     let stageToken = 0
     const query = new URLSearchParams(window.location.search)
+    const singleHeadline = query.get('headline') === 'single'
+      ? document.createElement('h2')
+      : null
+    if (singleHeadline) {
+      singleHeadline.className = 'folio-carousel-headline is-single'
+      singleHeadline.hidden = true
+      document.body.append(singleHeadline)
+    }
     const exitBadge = query.has('debug')
       ? document.createElement('div')
       : null
@@ -2469,6 +2477,7 @@ export function Orchestrator() {
       cancelled = true
       stageToken++
       exitBadge?.remove()
+      singleHeadline?.remove()
       for (const timer of lingering.values()) window.clearTimeout(timer)
       if (pileExitTimer) window.clearTimeout(pileExitTimer)
       if (orbRaf) cancelAnimationFrame(orbRaf)

@@ -796,6 +796,15 @@ body:has(.folio-page) .lightbox {
   transition: opacity 0.2s ease;
 }
 
+.folio-carousel-headline.is-single {
+  position: absolute;
+  z-index: 910;
+  color: var(--slate-700);
+  mix-blend-mode: normal;
+  opacity: 1;
+  transition: none;
+}
+
 .folio-carousel-chrome.is-in .folio-carousel-headline {
   opacity: 0.5;
 }

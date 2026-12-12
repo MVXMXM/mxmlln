@@ -436,6 +436,7 @@ function removeCarouselChrome() {
   carouselCastKey = ''
   if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
   headlineFadeTimer = 0
+  if (carouselHeadline && !carouselChrome) carouselHeadline.hidden = true
   carouselChrome?.remove()
   carouselChrome = null
   carouselHeadline = null
@@ -484,7 +485,7 @@ function syncCarouselHeadline(activeOverride?: number) {
   if (carouselHeadline.dataset.live === text) return
   carouselHeadline.dataset.live = text
   if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
-  if (!carouselHeadline.textContent) {
+  if (!carouselChrome || !carouselHeadline.textContent) {
     carouselHeadline.textContent = text
     carouselHeadline.classList.remove('is-fading')
     return
@@ -505,6 +506,11 @@ function mountCarouselChrome() {
 
   const headlineMode = new URLSearchParams(window.location.search).get('headline')
   if (headlineMode === 'off') return
+  if (headlineMode === 'single') {
+    carouselHeadline = document.querySelector<HTMLElement>('.folio-carousel-headline.is-single')
+    if (carouselHeadline) carouselHeadline.hidden = false
+    return
+  }
 
   const chrome = document.createElement('div')
   chrome.className = 'folio-carousel-chrome'
@@ -571,7 +577,8 @@ function syncCarouselHeadlinePos() {
   const bottomAnchor = dockTopY() - 24
   const headlineH = carouselHeadline.offsetHeight || 28
   const mid = (cardBottom + bottomAnchor) / 2
-  carouselHeadline.style.top = `${mid - headlineH / 2}px`
+  const offset = carouselChrome ? 0 : window.scrollY
+  carouselHeadline.style.top = `${mid - headlineH / 2 + offset}px`
   carouselHeadline.style.bottom = 'auto'
 }
 
