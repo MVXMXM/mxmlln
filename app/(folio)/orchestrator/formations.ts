@@ -215,7 +215,7 @@ function packOrbitSize(count: number, radius: number) {
 }
 
 function orbitMetrics(count: number) {
-  const { width: vw, height: vh, top, left } = folioViewport()
+  const { width: vw, height: vh, top, left } = folioLiveViewport()
   const sizeWide = orbitThumbSize(count)
   const wide = Math.max(vw, vh) / 2 - sizeWide * 0.2
   const ratio = sizeWide / Math.max(wide, 1)
@@ -225,7 +225,7 @@ function orbitMetrics(count: number) {
   // Size from the uncapped ring: clamping radius must not shrink cards.
   let size = Math.max(28, uncapped * ratio)
   const radius = clampRingRadius(count, uncapped, size)
-  
+
   size = Math.min(size, Math.max(18, packOrbitSize(count, radius)))
   return {
     size,
@@ -482,7 +482,6 @@ export function snapFolioGrid(
 }
 
 export function folioFocusMetrics() {
-  // Live vv — latched folioViewport centers the ring in the resting band and can sit below the fold.
   const { width: vw, height: vh, top, left } = folioLiveViewport()
   // Even grid units so size/2 stays on-lattice.
   let size = snapFolioGrid(Math.min(336, Math.max(256, vw * 0.38)))
@@ -733,7 +732,6 @@ function paintCarousel(logical: number) {
   const total = cards.length
   if (!total) return
 
-  // Live metrics each paint — same source as the headline (no open-time pin).
   const metrics = carouselMetrics(total)
   carousel.size = metrics.size
   carousel.radius = metrics.radius
@@ -1101,13 +1099,11 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   })).filter((card) => sessionCards.includes(card))
   const activeIndex = prior ? activeCarouselIndex() : 0
   const fromOffset = prior ? clampCarouselOffset(prior.offset) : 0
-  const resultRing: RingPose = prior
-    ? { cx: prior.cx, cy: prior.cy, radius: prior.radius, size: prior.size }
-    : (() => {
-        const m = carouselMetrics(Math.max(kept.length, 1))
-        return { cx: m.cx, cy: m.cy, radius: m.radius, size: m.size }
-      })()
   const resultStep = prior?.step ?? carouselMetrics(Math.max(kept.length, 1)).step
+  const liveCarouselRing = (): RingPose => {
+    const m = carouselMetrics(Math.max(kept.length, 1))
+    return { cx: m.cx, cy: m.cy, radius: m.radius, size: m.size }
+  }
 
   disposeCarousel()
   stopOrbit()
@@ -1117,16 +1113,6 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   orbitTighten = 1
   orbitTightenTarget = 1
   const orbitCount = Math.max(orbitCards.length, 1)
-  const startMetrics = orbitMetrics(orbitCount)
-  const startRing: RingPose = {
-    cx: startMetrics.cx,
-    cy: startMetrics.cy,
-    radius: startMetrics.rx,
-    size: startMetrics.size,
-  }
-  const startRatio = startRing.size / Math.max(startRing.radius, 1)
-  const endRatio = resultRing.size / Math.max(resultRing.radius, 1)
-
   const startAngles = orbitStartAngles(sessionCards, orbitCards, orbitSpin)
 
   const focusCard = kept[Math.min(activeIndex, Math.max(kept.length - 1, 0))] ?? kept[0]
@@ -1173,6 +1159,7 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   }
 
   const singleFocus = !multi && !prior
+  const seedRing = liveCarouselRing()
 
   const seedEntries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
   for (const card of kept) {
@@ -1182,7 +1169,7 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
     const align = Math.cos(angle + Math.PI / 2)
     seedEntries.push({
       card,
-      pose: resultRing,
+      pose: seedRing,
       angle,
       scale: multi ? 0.9 + 0.1 * Math.max(0, align) : 1,
       opacity: 1,
@@ -1192,7 +1179,7 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
     applyCardSurface(card, 'carousel')
     seedEntries.push({
       card,
-      pose: resultRing,
+      pose: seedRing,
       angle: settledAngles.get(card) ?? -Math.PI / 2,
       scale: 0,
       opacity: 0,
@@ -1205,7 +1192,7 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
   return (async () => {
     if (singleFocus) {
       const card = focusCard
-      placeOnRing(card, resultRing, -Math.PI / 2, 1)
+      placeOnRing(card, liveCarouselRing(), -Math.PI / 2, 1)
       endAngles.set(card, -Math.PI / 2)
     }
 
@@ -1218,11 +1205,21 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
     })
     const cullRamp = ORBIT_REORBIT_MS / Math.max(ORBIT_REORBIT_CULL_MS, 1)
     await animateMs(motion() ? 0 : ORBIT_REORBIT_MS, token, (t) => {
-      const radius = lerp(resultRing.radius, startRing.radius, t)
+      const fromRing = liveCarouselRing()
+      const liveOrbit = orbitMetrics(orbitCount)
+      const toRing: RingPose = {
+        cx: liveOrbit.cx,
+        cy: liveOrbit.cy,
+        radius: liveOrbit.rx,
+        size: liveOrbit.size,
+      }
+      const startRatio = toRing.size / Math.max(toRing.radius, 1)
+      const endRatio = fromRing.size / Math.max(fromRing.radius, 1)
+      const radius = lerp(fromRing.radius, toRing.radius, t)
       const size = radius * lerp(endRatio, startRatio, t)
       const pose: RingPose = {
-        cx: lerp(resultRing.cx, startRing.cx, t),
-        cy: lerp(resultRing.cy, startRing.cy, t),
+        cx: lerp(fromRing.cx, toRing.cx, t),
+        cy: lerp(fromRing.cy, toRing.cy, t),
         radius,
         size,
       }
@@ -1232,12 +1229,12 @@ export function reorbitSession(grid: HTMLElement): Promise<void> {
         const live = fromAngles[i]! + slides[i]! * t
         const align = Math.cos(live + Math.PI / 2)
         const scale = multi ? 0.9 + 0.1 * Math.max(0, align) : 1
-        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, 1 - t)
+        applyOrbitSurfaceProgress(card, size, liveOrbit.sizeWide, 1 - t)
         entries.push({ card, pose, angle: live, scale, opacity: 1 })
       })
       for (const card of culls) {
         const angle = (startAngles.get(card) ?? 0) + focusSpin * (1 - t)
-        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, 1 - t)
+        applyOrbitSurfaceProgress(card, size, liveOrbit.sizeWide, 1 - t)
         entries.push({ card, pose, angle, scale: cullT, opacity: cullT })
       }
       placeOnRingBatch(entries)
@@ -1371,23 +1368,11 @@ export function revealSessionCards(
       ccwDelta(settledAngles.get(focusCard) ?? -Math.PI / 2, settledAngles.get(b) ?? 0),
   )
   const multi = kept.length > 1
-
-  const endMetrics = multi
-    ? carouselMetrics(kept.length)
-    : carouselMetrics(1)
-  const endRing: RingPose = {
-    cx: endMetrics.cx,
-    cy: endMetrics.cy,
-    radius: endMetrics.radius,
-    size: endMetrics.size,
-  }
-
-  const startRatio = startRing.size / Math.max(startRing.radius, 1)
-  const endRatio = endRing.size / Math.max(endRing.radius, 1)
+  const endStep = (multi ? carouselMetrics(kept.length) : carouselMetrics(1)).step
   const endAngles = new Map(
     kept.map((card, index) => [
       card,
-      -Math.PI / 2 + index * (multi ? endMetrics.step : 0),
+      -Math.PI / 2 + index * (multi ? endStep : 0),
     ] as const),
   )
 
@@ -1401,21 +1386,43 @@ export function revealSessionCards(
     )
 
     await animateMs(motion() ? 0 : ORBIT_TRAVEL_MS, token, (t) => {
-      const radius = lerp(startRing.radius, endRing.radius, t)
+      const liveStart = orbitMetrics(orbitCount)
+      const liveEnd = multi ? carouselMetrics(kept.length) : carouselMetrics(1)
+      const fromRing: RingPose = {
+        cx: liveStart.cx,
+        cy: liveStart.cy,
+        radius: liveStart.rx,
+        size: liveStart.size,
+      }
+      const toRing: RingPose = {
+        cx: liveEnd.cx,
+        cy: liveEnd.cy,
+        radius: liveEnd.radius,
+        size: liveEnd.size,
+      }
+      const startRatio = fromRing.size / Math.max(fromRing.radius, 1)
+      const endRatio = toRing.size / Math.max(toRing.radius, 1)
+      const radius = lerp(fromRing.radius, toRing.radius, t)
       const size = radius * lerp(startRatio, endRatio, t)
       const pose: RingPose = {
-        cx: lerp(startRing.cx, endRing.cx, t),
-        cy: lerp(startRing.cy, endRing.cy, t),
+        cx: lerp(fromRing.cx, toRing.cx, t),
+        cy: lerp(fromRing.cy, toRing.cy, t),
         radius,
         size,
       }
-      const entries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
+      const entries: Array<{
+        card: HTMLElement
+        pose: RingPose
+        angle: number
+        scale?: number
+        opacity?: number
+      }> = []
 
       kept.forEach((card, i) => {
         const angle = startAs[i]! + focusSpin * t + slides[i]! * t
         const align = Math.cos(angle + Math.PI / 2)
         const scale = multi ? 0.9 + 0.1 * Math.max(0, align) : 1
-        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, t)
+        applyOrbitSurfaceProgress(card, size, liveStart.sizeWide, t)
         entries.push({ card, pose, angle, scale, opacity: 1 })
       })
 
@@ -1423,7 +1430,7 @@ export function revealSessionCards(
         const base = startAngles.get(card)
         if (base == null) continue
         const angle = base + focusSpin * t
-        applyOrbitSurfaceProgress(card, size, startMetrics.sizeWide, t)
+        applyOrbitSurfaceProgress(card, size, liveStart.sizeWide, t)
         entries.push({ card, pose, angle, scale: 1 - t, opacity: 1 - t })
       }
 
@@ -1436,30 +1443,19 @@ export function revealSessionCards(
 
     options?.onCull?.()
 
-    const finalEntries: Array<{ card: HTMLElement; pose: RingPose; angle: number; scale?: number; opacity?: number }> = []
-    kept.forEach((card) => {
-      applyCardSurface(card, 'carousel')
-      const angle = endAngles.get(card)!
-      const align = Math.cos(angle + Math.PI / 2)
-      finalEntries.push({
-        card,
-        pose: endRing,
-        angle,
-        scale: multi ? 0.9 + 0.1 * Math.max(0, align) : 1,
-        opacity: 1,
-      })
-    })
+    for (const card of kept) applyCardSurface(card, 'carousel')
+    const liveEnd = multi ? carouselMetrics(kept.length) : carouselMetrics(1)
+    const hideCulls = new Map<string, Pose>()
     for (const card of culls) {
-      applyCardSurface(card, 'orbit', { size: endRing.size, sizeWide: startMetrics.sizeWide })
-      finalEntries.push({
-        card,
-        pose: endRing,
-        angle: settledAngles.get(card) ?? -Math.PI / 2,
-        scale: 0,
-        opacity: 0,
+      applyCardSurface(card, 'orbit', {
+        size: liveEnd.size,
+        sizeWide: orbitMetrics(orbitCount).sizeWide,
       })
+      const id = card.dataset.cardId
+      const snap = id ? window.__folioViewportSnapshot?.([id])?.get(id) : undefined
+      if (id && snap) hideCulls.set(id, { ...snap, opacity: 0, scale: 0.01 })
     }
-    placeOnRingBatch(finalEntries)
+    if (hideCulls.size) window.__folioSetViewportPoses?.(hideCulls, { snap: true, lerp: false })
     mountCarousel(grid, kept)
     mountFolioBack('chat')
     window.__folioUnlockStageOffset?.()
@@ -1564,7 +1560,6 @@ export function openFolioCarousel(
 
     const finish = () => {
       if (token !== motionToken) return
-      // paintCarousel re-reads live metrics — no open-time cx/cy pin.
       mountCarousel(host, cards, startIndex)
       mountFolioBack(backSourceForCarouselOrigin(source))
     }
