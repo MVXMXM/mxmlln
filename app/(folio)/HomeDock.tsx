@@ -657,6 +657,7 @@ export function HomeDock() {
               </div>
             </div>
           ) : null}
+          {/*
           {!failure ? (
             <div
               className={[
@@ -687,6 +688,7 @@ export function HomeDock() {
               </div>
             </div>
           ) : null}
+          */}
         </div>
       ) : null}
       {chatMounted ? <div className="folio-masonry" ref={masonry} /> : null}
