@@ -126,9 +126,7 @@ const CAROUSEL_CAST_RADIUS = 2
 
 let carousel: CarouselState | null = null
 let carouselVideoCard: HTMLElement | null = null
-let carouselChrome: HTMLElement | null = null
 let carouselHeadline: HTMLElement | null = null
-let headlineFadeTimer = 0
 /** Last `__folioSetCast` key while carousel is mounted — skip redundant cast churn. */
 let carouselCastKey = ''
 
@@ -434,11 +432,7 @@ function removeFormationBack() {
 
 function disposeCarousel() {
   carouselCastKey = ''
-  if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
-  headlineFadeTimer = 0
-  carouselChrome?.remove()
-  carouselChrome = null
-  carouselHeadline = null
+  if (carouselHeadline) carouselHeadline.hidden = true
   removeFormationBack()
   if (carouselVideoCard) dehydrateCard(carouselVideoCard)
   carouselVideoCard = null
@@ -458,45 +452,19 @@ function syncCarouselHeadline(activeOverride?: number) {
   if (!carouselHeadline || !carousel) return
   const card = carousel.cards[activeOverride ?? activeCarouselIndex()]
   const text = card ? cardHeadlineText(card) : ''
-  if (carouselHeadline.dataset.live === text) return
-  carouselHeadline.dataset.live = text
-  if (headlineFadeTimer) window.clearTimeout(headlineFadeTimer)
-  if (!carouselHeadline.textContent) {
-    carouselHeadline.textContent = text
-    carouselHeadline.classList.remove('is-fading')
-    return
-  }
-  carouselHeadline.classList.add('is-fading')
-  headlineFadeTimer = window.setTimeout(() => {
-    headlineFadeTimer = 0
-    if (!carouselHeadline || carouselHeadline.dataset.live !== text) return
-    carouselHeadline.textContent = text
-    carouselHeadline.classList.remove('is-fading')
-  }, 160)
+  if (carouselHeadline.textContent !== text) carouselHeadline.textContent = text
 }
 
-function mountCarouselChrome() {
-  carouselChrome?.remove()
-  carouselChrome = null
-  carouselHeadline = null
-
-  const chrome = document.createElement('div')
-  chrome.className = 'folio-carousel-chrome'
-  chrome.setAttribute('aria-label', 'Result cards')
-
+export function installCarouselHeadline() {
   const headline = document.createElement('h2')
   headline.className = 'folio-carousel-headline'
-  chrome.appendChild(headline)
-
-  document.body.appendChild(chrome)
-  carouselChrome = chrome
+  headline.hidden = true
+  document.body.append(headline)
   carouselHeadline = headline
-  syncCarouselHeadlinePos()
-  // After paint, or the expand transition never runs.
-  requestAnimationFrame(() => {
-    chrome.classList.add('is-in')
-    syncCarouselHeadlinePos()
-  })
+  return () => {
+    headline.remove()
+    if (carouselHeadline === headline) carouselHeadline = null
+  }
 }
 
 export const FOLIO_GRID = 16
@@ -544,8 +512,7 @@ function syncCarouselHeadlinePos() {
   const bottomAnchor = dockTopY() - 24
   const headlineH = carouselHeadline.offsetHeight || 28
   const mid = (cardBottom + bottomAnchor) / 2
-  carouselHeadline.style.top = `${mid - headlineH / 2}px`
-  carouselHeadline.style.bottom = 'auto'
+  carouselHeadline.style.top = `${mid - headlineH / 2 + window.scrollY}px`
 }
 
 function orbitThumbSize(count: number) {
@@ -929,7 +896,7 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
   const metrics = carouselMetrics(cards.length)
   grid.classList.add('is-carousel')
   cards.forEach((card) => styleCarouselCard(card, metrics.size))
-  mountCarouselChrome()
+  if (carouselHeadline) carouselHeadline.hidden = false
   const origin = cards.length
     ? ((Math.round(startIndex) % cards.length) + cards.length) % cards.length
     : 0

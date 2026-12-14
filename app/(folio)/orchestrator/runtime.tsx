@@ -22,6 +22,7 @@ import {
 import { clearFolioBridge, installFolioBridge } from './bridge'
 import {
   leaveCarouselFormation,
+  installCarouselHeadline,
   mountFolioBack,
   openFolioCarousel,
   ORB_CAROUSEL_INTRO_MS,
@@ -2338,6 +2339,7 @@ export function Orchestrator() {
     content.append(title, chrome)
     workPane.append(content, aboutHost, stage)
     root.append(workPane, orbVeil.el, orbHeadline)
+    const removeCarouselHeadline = installCarouselHeadline()
     orbVeil.el.style.display = 'block'
     orbVeil.arm()
 
@@ -2429,6 +2431,7 @@ export function Orchestrator() {
       window.removeEventListener('pointercancel', onOrbPointerUp)
       document.documentElement.classList.remove('folio-orb-active')
       root.replaceChildren()
+      removeCarouselHeadline()
       clearFolioBridge()
       delete window.mountCardVideo
       delete window.unmountCardVideo
