@@ -34,44 +34,24 @@ export type OrbOcclusion = {
 const HOVER_DIM_BLUR = 10
 const HEADLINE_BLUR_MAX = 14
 const HOVER_LIFT = 56
-/** Max |pitch| — poles stay out of view; only a slight top/bottom overhang. */
 const PITCH_MAX = 26
-/** Keep bands off the true poles so meridians stay readable. */
 const LAT_MAX_DEG = 64
-/** Tiny latitude wobble only — longitude stays on shared meridians. */
 const JITTER_LAT_DEG = 0.6
 export const ORB_NARROW_MAX_WIDTH = 768
-/** Mobile face budget — full catalog still exists for piles/about/carousel. */
 export const ORB_NARROW_CARD_BUDGET = 30
-/**
- * Narrow opal radii (unit sphere → ellipsoid). Taller than wide, flatter in depth
- * so a thinner card set still fills a portrait viewport.
- */
 const OPAL_SCALE = { x: 0.78, y: 1.14, z: 0.68 } as const
 const ATMOS_MIN_OPACITY = 0.18
 const ATMOS_BLUR_MAX = 10
-/** Full fog drops saturation to this (1 = full color). */
 const ATMOS_MIN_SATURATE = 0.28
-/** Full fog lifts brightness to this (1 = unchanged). */
 const ATMOS_MAX_BRIGHTNESS = 2.0
-/** Full fog drops contrast to this (1 = unchanged). */
 const ATMOS_MIN_CONTRAST = 0.52
-/** Nearness above this is treated as fully forward for depth weighting. */
 const ATMOS_CLEAR_ABOVE = 0.62
-/**
- * Past this nearness, compensate scale so CSS perspective stops enlarging cards.
- * Symmetric about the view axis — leave/enter limbs match at the cap.
- */
+/** Past this nearness, compensate scale so CSS perspective stops enlarging cards. */
 const NEAR_SIZE_CAP = 0.7
-/** Even forward cards get this much fog when parked on the logo pocket. */
 const ATMOS_CENTER_FOG_FLOOR = 0.62
-/** Screen-space radius (× half min-viewport) where atmosphere can apply. */
 const ATMOS_CENTER_RADIUS = 0.38
-/** Extra pixels added on top of the fractional radius. */
 const ATMOS_CENTER_PAD_PX = 300
-/** Narrow: match the ~25% smaller logo so fewer cards take filter hits. */
 const ATMOS_NARROW_SCALE = 0.75
-/** Prefer drops tile shadow once fog passes this amount. */
 export const ORB_SHADOW_FOG = 0.35
 
 function randStream(seed: number) {
@@ -158,7 +138,6 @@ export function orbNarrowViewport(
   return viewportWidth <= ORB_NARROW_MAX_WIDTH
 }
 
-/** Prefer a factor pair so every band shares the same meridians. */
 function gridShape(n: number, narrow: boolean): { rows: number; cols: number } {
   if (narrow) {
     const rows = n <= 24 ? 5 : 6
@@ -190,11 +169,6 @@ function pickEven<T>(items: T[], count: number): T[] {
   return out
 }
 
-/**
- * Narrow: stratified sample across work piles (catalog order preserved).
- * Desktop: full catalog. About-only cards stay off the mobile face.
- * `mustInclude` pins handoff cards into the face before fillers fill the budget.
- */
 export function selectOrbCards(
   cards: FolioCard[],
   options?: {
@@ -309,13 +283,6 @@ function slotDirection(
   }
 }
 
-/**
- * Every latitude band spaces its cards evenly around the ring (same as the old
- * polar rows) — no shared-meridian snap, so short/odd rows don’t leave a gap.
- *
- * Catalog order fills row-major (north → south) so orb→carousel startIndex
- * still tracks catalog order without scatter.
- */
 export function buildOrbSlots(
   cards: FolioCard[],
   options?: {
@@ -336,7 +303,6 @@ export function buildOrbSlots(
   const totalRows = Math.max(1, Math.min(bandCount, n))
   const base = Math.floor(n / totalRows)
   const extra = n % totalRows
-  // Narrow opal: keep bands away from empty poles.
   const latMax = narrow ? LAT_MAX_DEG * 0.82 : LAT_MAX_DEG
 
   const latAt = (row: number) => {
@@ -352,7 +318,7 @@ export function buildOrbSlots(
     const count = base + (row < extra ? 1 : 0)
     if (count <= 0) continue
     const lat = latAt(row)
-    // Alternate bands by half a slot so meridians don’t read as tidy columns.
+    // Half-slot phase so meridians don’t read as tidy columns.
     const phase = row % 2 === 1 ? 0.5 : 0
     for (let i = 0; i < count; i += 1) {
       const card = take()
@@ -364,10 +330,6 @@ export function buildOrbSlots(
   return slots
 }
 
-/**
- * Park handoff cards on the N slots closest to viewport center (facing camera)
- * so carousel→orb morphs stay on-screen.
- */
 export function assignHandoffToFrontSlots(
   slots: OrbSlot[],
   handoffIds: ReadonlyArray<string>,
@@ -397,7 +359,7 @@ export function assignHandoffToFrontSlots(
     const near = orbViewNearness(world.z, r)
     return {
       index,
-      // Screen distance to center, with a nearness bias so back-face ties lose.
+      // Nearness bias so back-face ties lose.
       cost: Math.hypot(sx - cx, sy - cy) - near * 160,
     }
   })
@@ -427,7 +389,6 @@ function orbAxisScale(narrow: boolean) {
   return narrow ? OPAL_SCALE : { x: 1, y: 1, z: 1 }
 }
 
-/** Card long-edge as a fraction of sphere radius — keeps relative scale across viewports. */
 const ORB_BASE_RATIO = 220 / (900 * 0.9)
 /** Floor so portrait phones don’t shrink the orb and flash empty poles. */
 const ORB_RADIUS_MIN = 600
@@ -495,10 +456,7 @@ function orbSizeCapScale(worldZ: number, radius: number, perspective: number) {
 
 export type OrbScreenCenter = { sx: number; sy: number }
 
-/**
- * Camera-dependent cues only (atmosphere, z-order, Prefer shadow cutoff).
- * Pass DOM screen centers when available — math projection misses pitched poles.
- */
+/** Prefer DOM screen centers — math projection misses pitched poles. */
 export function orbViewCues(
   slots: OrbSlot[],
   camera: OrbCamera,
@@ -555,7 +513,6 @@ export function orbViewCues(
       brightness,
       contrast,
       scale: (isHover ? 1.04 : 1) * sizeCap,
-      // CSS +Z toward viewer — nearer cards must stack above.
       z: Math.round(500 + world.z) + (isHover ? 80 : 0),
       showShadow: isHover || fog <= ORB_SHADOW_FOG,
     })
