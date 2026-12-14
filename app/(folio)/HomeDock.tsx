@@ -657,12 +657,11 @@ export function HomeDock() {
               </div>
             </div>
           ) : null}
-          {/*
-          {!failure ? (
+          {!failure && waiting ? (
             <div
               className={[
                 'folio-assistant-msg is-reply',
-                waiting ? 'is-waiting' : '',
+                'is-waiting',
                 loading ? 'is-loading' : '',
                 logoIn ? 'is-logo-in' : '',
               ]
@@ -680,15 +679,9 @@ export function HomeDock() {
                 <div className="chatResponseLogoContainer">
                   <ChatResponseMark spinning={loading && !reducedMotion()} />
                 </div>
-                {browsing && emptyMiss && assistantMessage !== null ? (
-                  <MissBlurb text={assistantMessage} />
-                ) : browsing && assistantMessage !== null ? (
-                  <p>{assistantMessage}</p>
-                ) : null}
               </div>
             </div>
           ) : null}
-          */}
         </div>
       ) : null}
       {chatMounted ? <div className="folio-masonry" ref={masonry} /> : null}
