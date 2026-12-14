@@ -91,7 +91,7 @@
 }
 
 .mx-dock[data-composer-focus='true'] .dockModeRail {
-  max-height: 48px;
+  max-height: 88px;
   opacity: 1;
   overflow: visible;
   pointer-events: auto;

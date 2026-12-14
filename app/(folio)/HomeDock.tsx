@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import lottie from 'lottie-web'
 import { FolioDock, type DockItem } from './FolioDock'
 import {
+  bindDockViewport,
   bindFolioVisualViewport,
   folioKeyboardLatched,
   folioViewport,
@@ -285,6 +286,7 @@ async function presentLoadingTurn(frame: HTMLElement, text: string, origin: DOMR
 }
 
 export function HomeDock() {
+  useLayoutEffect(bindDockViewport, [])
   const [dockItem, setDockItem] = useState<DockItem>('orb')
   const turn = useRef<FolioTurn | null>(null)
   const turnId = useRef(0)
