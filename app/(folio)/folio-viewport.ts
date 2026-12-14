@@ -35,13 +35,65 @@ function page() {
   return document.querySelector('.folio-page')
 }
 
+// The stage keeps its resting height while the dock follows the visible bottom edge.
+export function bindDockViewport() {
+  const root = page()
+  const vv = window.visualViewport
+  if (!(root instanceof HTMLElement) || !vv) return
+
+  let frame = 0
+  let settleUntil = 0
+  let lastBottom = -1
+  const sync = () => {
+    const bottom = Math.max(0, Math.round(window.innerHeight - vv.offsetTop - vv.height))
+    if (bottom === lastBottom) return
+    lastBottom = bottom
+    root.style.setProperty('--folio-dock-bottom', `${bottom}px`)
+  }
+  const tick = (now: number) => {
+    sync()
+    frame = now < settleUntil ? requestAnimationFrame(tick) : 0
+  }
+  const schedule = () => {
+    if (frame) return
+    sync()
+    frame = requestAnimationFrame(tick)
+  }
+  // Safari can finish moving the keyboard after its last viewport event.
+  const settle = () => {
+    settleUntil = performance.now() + 500
+    schedule()
+  }
+  const stages = new MutationObserver(settle)
+  stages.observe(document.body, {
+    attributeFilter: ['data-folio-view', 'data-folio-formation'],
+  })
+  root.addEventListener('focusin', settle)
+  root.addEventListener('focusout', settle)
+  window.addEventListener('pageshow', settle)
+  window.addEventListener('resize', schedule)
+  vv.addEventListener('resize', schedule)
+  vv.addEventListener('scroll', schedule)
+  sync()
+  return () => {
+    stages.disconnect()
+    root.removeEventListener('focusin', settle)
+    root.removeEventListener('focusout', settle)
+    window.removeEventListener('pageshow', settle)
+    window.removeEventListener('resize', schedule)
+    vv.removeEventListener('resize', schedule)
+    vv.removeEventListener('scroll', schedule)
+    cancelAnimationFrame(frame)
+    root.style.removeProperty('--folio-dock-bottom')
+  }
+}
+
 export function syncFolioVisualViewport() {
   const root = page()
   if (!(root instanceof HTMLElement)) return false
   const vv = window.visualViewport
   const height = vv?.height ?? window.innerHeight
   const top = vv?.offsetTop ?? 0
-  const layoutInnerHeight = window.innerHeight
   // iOS shrinks innerHeight with the keyboard — diff against resting vv height, never lower it.
   if (height >= restHeight - 1) {
     restHeight = height
@@ -55,9 +107,6 @@ export function syncFolioVisualViewport() {
   const layoutHeight = keyboardLatched ? restHeight : height
   const layoutTop = keyboardLatched ? restTop : top
   const layoutBottom = layoutTop + layoutHeight
-  const dockBottom = Math.max(0, layoutInnerHeight - (top + height))
-
-  root.style.setProperty('--folio-dock-bottom', `${dockBottom}px`)
 
   const layoutChanged =
     layoutHeight !== layoutHeightWritten || layoutTop !== layoutTopWritten
@@ -80,7 +129,6 @@ function attach() {
     for (const fn of [...listeners]) fn(layoutChanged)
   }
   const run = () => {
-    // Pin the dock on the vv event — rAF coalescing made the OSK lead by a frame+.
     syncFolioVisualViewport()
     if (syncRaf) return
     syncRaf = requestAnimationFrame(flush)
