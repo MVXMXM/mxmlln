@@ -26,7 +26,6 @@ function ensureRotation(rotations: Map<string, number>, id: string) {
   return value
 }
 
-/** Local poses for a collapsed pile (0,0 = pile hit top-left). */
 export function pileCollapsedPoses(
   group: FolioCard[],
   rotations: Map<string, number>,
@@ -65,7 +64,6 @@ export function pileCollapsedPoses(
 
 export type PileOrigin = { left: number; top: number }
 
-/** Stage/viewport poses for collapsed piles using hit-box origins. */
 export function pilesPoses(
   cards: FolioCard[],
   state: PileLayoutState,

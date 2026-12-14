@@ -121,8 +121,8 @@ const CAROUSEL_WHEEL_LIVE_MS = 50
 
 const CAROUSEL_STIFFNESS = 420
 const CAROUSEL_DAMPING = 36
-const CAROUSEL_LIVE_RADIUS = 3
-const CAROUSEL_CAST_RADIUS = 2
+const CAROUSEL_LIVE_RADIUS = 10
+const CAROUSEL_CAST_RADIUS = 10
 
 let carousel: CarouselState | null = null
 let carouselVideoCard: HTMLElement | null = null
@@ -1649,7 +1649,6 @@ export function openFolioCarousel(
   requestAnimationFrame(() => requestAnimationFrame(run))
 }
 
-/** DOM teardown for orbit/carousel session (does not write stage datasets). */
 export function leaveCarouselFormation() {
   ++motionToken
   removeFolioBack()
@@ -1666,13 +1665,11 @@ export function leaveCarouselFormation() {
   window.__folioUnlockStageOffset?.()
 }
 
-/** Tear down orbit/carousel without entering a view. */
 export function clearFormation() {
   leaveCarouselFormation()
   window.__folioMarkFormation?.(null)
 }
 
-/** Leave formation and re-enter the underlying view. */
 export function restoreFormationView() {
   const formation = document.body.dataset.folioFormation
   const origin = document.body.dataset.folioCarouselSource

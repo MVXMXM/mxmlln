@@ -341,7 +341,6 @@ export function HomeDock() {
     const frame = column.current
 
     if (!browsing) {
-      // Empty composer keeps the orb — orbit only starts once a query is in flight.
       if (!userMessage) return
       logoFromRef.current = null
       if (frame) {
@@ -413,7 +412,6 @@ export function HomeDock() {
     })
   }, [chatMounted, userMessage, answers, emptyMiss, browsing])
 
-  // Resize / visualViewport — blurb growth rides CSS `bottom`.
   useLayoutEffect(() => {
     if (!chatMounted || !browsing || !column.current) return
     const frame = column.current
@@ -475,7 +473,6 @@ export function HomeDock() {
 
   function armMobileChatShell() {
     cancelPendingShell()
-    // Composer focus only — orb stays put until submit mounts the chat shell.
     if (!window.matchMedia('(max-width: 768px)').matches) return
     let done = false
     const finish = () => {
@@ -582,7 +579,6 @@ export function HomeDock() {
       setAssistantMessage(null)
       setFailure(null)
       setEmptyMiss(false)
-      // Restart hold clock for this turn’s orbit intro.
       if (!fromResult) armOrbitHold()
       setOrbitLoading(true)
 

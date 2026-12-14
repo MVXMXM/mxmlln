@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import { folioAboutSlotsForEra } from '@/content/folio/catalog'
 
-/** Match dock Lucide (Info in the 40px bar target). */
 const ICON_SIZE = 26
 const ICON_STROKE = 1.75
 

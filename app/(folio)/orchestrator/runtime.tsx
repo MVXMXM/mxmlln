@@ -659,7 +659,6 @@ export function Orchestrator() {
       if (el?.dataset.videoSrc) mountCardVideo(el)
     }
 
-    // At rest the presenter owns fade via poses; only the Prefer shadow syncs.
     function paintOrbView(live = false) {
       if (currentStage() !== 'orb') return
       const metrics = orbViewMetrics()
@@ -1116,7 +1115,6 @@ export function Orchestrator() {
           poses.set(id, slot)
           continue
         }
-        // Non-about cards are already snap-hidden in leaveOrb.
         if (aboutIdSet.has(id)) continue
         poses.set(id, {
           ...actor.current,
@@ -2243,7 +2241,6 @@ export function Orchestrator() {
     const onOrbWheel = (event: WheelEvent) => {
       if (currentStage() !== 'orb' || orbIntroLocked) return
       event.preventDefault()
-      // Inverted to match grab direction.
       nudgeOrbCam(-event.deltaX * 0.12, event.deltaY * 0.12)
     }
     const onOrbPointerDown = (event: PointerEvent) => {
@@ -2299,7 +2296,6 @@ export function Orchestrator() {
       try {
         stage.releasePointerCapture?.(drag.pointerId)
       } catch {
-        /* already released */
       }
       if (drag.moved) scheduleOrbLogoReturn()
       if (!drag.moved && drag.card) openOrbCarousel(drag.card)
@@ -2399,8 +2395,7 @@ export function Orchestrator() {
     window.dehydratePileMedia = (rootEl) =>
       dehydrateCards(rootEl.querySelectorAll<HTMLElement>('.Card[data-video-src]'))
 
-    // Don't gate intro on aspect probes.
-    // Boot from a non-orb stage so enterOrb parks the intro veil (same as former setMode('orb') with mode starting as piles).
+    // Boot from a non-orb stage so enterOrb parks the intro veil.
     let cancelled = false
     void enterOrb('piles')
     void primeCardAspects(orbCards).then(() => {

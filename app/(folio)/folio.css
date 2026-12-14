@@ -36,7 +36,6 @@ html:has(.folio-page.is-formation) body {
   max-height: var(--folio-vv-height, 100dvh);
 }
 
-/* Orb mode: pan owns the viewport; pile chrome is hidden via runtime. */
 html.folio-orb-active,
 html.folio-orb-active body {
   overflow: hidden;
@@ -100,7 +99,6 @@ html.folio-orb-active .folio-orb-veil {
   transition: none;
 }
 
-/* Frosted intro bloom above the card veil, below the logo/mark. */
 html.folio-orb-active body:not(.folio-in) .gradeFront {
   z-index: 660;
 }
@@ -109,8 +107,7 @@ html.folio-orb-active .folio-work-pane {
   pointer-events: none;
 }
 
-/* Fixed center spin mark over the orb; cards blur when they pass under it.
-   Same box as WebIntro (.IntroLoader) so the handoff is a face cut, not a resize. */
+/* Same box as .IntroLoader — handoff is a face cut, not a resize. */
 .folio-orb-headline {
   position: fixed;
   inset: 0;
@@ -253,7 +250,6 @@ html.folio-orb-active .folio-orb-headline {
 }
 
 .folio-page .folio-about .timelineBlock {
-  /* Stretch so the rail segment fills the block under each icon. */
   gap: 32px;
 }
 
@@ -367,7 +363,6 @@ html.folio-orb-active .folio-orb-headline {
   }
 }
 
-/* Album shell — absolute slots need a sized relative host (StyleMatters mirror). */
 .folio-about .timelinePhotoAlbum {
   position: relative;
   display: flex;
@@ -376,7 +371,6 @@ html.folio-orb-active .folio-orb-headline {
   height: 400px;
 }
 
-/* Empty anchors — width like legacy timeline photos; height from media aspect. */
 .about-card-slot {
   position: absolute;
   top: 30px;
@@ -499,8 +493,6 @@ body > .IntroLoader svg {
   padding: 10px 20px;
 }
 
-/* Detaches from the dock capsule on send, then morphs into .chatQuery.
-   Sits under the dock (900) so the chip reads as coming out from behind it. */
 .folio-launch-msg {
   position: fixed;
   z-index: 890;
@@ -666,7 +658,6 @@ body > .IntroLoader svg {
   cursor: pointer;
 }
 
-/* Blog-inspired detail headers (work piles + about). */
 .folio-detail-header {
   box-sizing: border-box;
   width: 100%;
@@ -730,7 +721,6 @@ body:has(.folio-page) .lightbox {
   z-index: 2147483647;
 }
 
-/* Mirror app/system/system.css button primitives for the folio shell. */
 .folio-page .ui-button {
   appearance: none;
   font-family: 'Archivo', sans-serif;
@@ -794,7 +784,6 @@ body:has(.folio-page) .lightbox {
   }
 }
 
-/* Desktop-only wrap after "with"; mobile stays one run. */
 .folio-page .Title .titleBreak {
   display: none;
 }
@@ -950,7 +939,6 @@ body:has(.folio-page) .lightbox {
     background-color var(--folio-travel, 1.5s) ease;
 }
 
-/* Size snaps here; loading→reply position FLIPs via transform on the mark. */
 .folio-focus-column.is-answered .chatResponseLogoContainer {
   border-color: transparent;
   background-color: transparent;

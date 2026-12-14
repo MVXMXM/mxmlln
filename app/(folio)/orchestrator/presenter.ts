@@ -10,11 +10,8 @@ export type ActorNode = {
 type SetTargetOptions = {
   snap?: boolean
   lerp?: boolean
-  /** Opacity/blur via CSS ease (pile hover); RAF only lerps geometry. */
   cssFade?: boolean
-  /** CSS fade duration when cssFade is on (default 300). */
   fadeMs?: number
-  /** Per-frame mix toward target (default 0.18). Higher = snappier. */
   mix?: number
   /** Leave el.style.filter alone — orb view pass owns saturate/brightness/contrast. */
   externalFilter?: boolean
@@ -131,7 +128,6 @@ export function createPresenter(actors: Map<string, ActorNode>) {
   }
 
   return {
-    /** Place instantly without disturbing an in-flight lerp. */
     apply(targets: Map<string, Pose>) {
       for (const [id, pose] of targets) {
         const actor = actors.get(id)

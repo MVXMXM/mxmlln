@@ -65,7 +65,6 @@
   width: max-content;
   max-width: calc(100dvw - 24px);
   pointer-events: none;
-  /* Panel host is absolutely positioned inside the tray stack. */
   isolation: isolate;
 }
 
@@ -150,7 +149,6 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   transform: translateY(1px);
 }
 
-/* Shared liquid-glass plate (composer pill, orb buttons, expand host). */
 .mx-dock .dockGlassHost,
 .mx-dock .dockModeChip,
 .mx-dock .dockOrbButton,
@@ -308,7 +306,6 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
     transform 0.48s cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-/* Expand host — collapsed until a panel opens. */
 .mx-dock .dockDynamicContainer {
   position: absolute;
   z-index: 3;
@@ -482,7 +479,6 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 .mx-dock.mx-dock--contained .dockDynamicContainer {
   width: min(calc(100cqw - 24px), 700px);
 }
-
 
 .mx-dock .dockComposer {
   position: relative;
@@ -908,7 +904,6 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   }
 }
 
-/* Tray exits while the panel host takes center stage. */
 .mx-dock[data-panel] .dockTray {
   opacity: 0;
   transform: scale(0.84);
@@ -979,7 +974,6 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   height: 360px;
 }
 
-/* Two rows of three 136px icons outgrow the panel — reflow to 2 cols × 3 rows. */
 @media (max-width: 480px) {
   .mx-dock .contactViewContent {
     display: grid;

@@ -126,7 +126,6 @@ export function FolioDock({
   const showComposerGlass = !panelOpen;
   const composerExpanded = composerFocused && !panelOpen;
   const canSend = draft.trim().length > 0;
-  // Skip the chip that would open the view you're already on.
   const modeSuggestions = MODE_ITEMS.filter((item) => item.id !== activeItem);
 
   const closePanel = useCallback(() => {

@@ -6,12 +6,10 @@ import {
 import { boxForLongEdge, cardAspect } from '../aspect'
 import type { Pose } from '../types'
 
-/** World yaw/pitch in degrees (applied on `.folio-orb-world`). */
 export type OrbCamera = { yaw: number; pitch: number }
 
 export type OrbSlot = {
   id: string
-  /** Unit sphere direction (card center faces origin). */
   ux: number
   uy: number
   uz: number
@@ -26,7 +24,6 @@ export type OrbMetrics = {
   base: number
 }
 
-/** Axis-aligned zone in viewport/stage space (fixed stage = viewport). */
 export type OrbOcclusion = {
   left: number
   top: number
@@ -51,7 +48,6 @@ export const ORB_NARROW_CARD_BUDGET = 30
  * so a thinner card set still fills a portrait viewport.
  */
 const OPAL_SCALE = { x: 0.78, y: 1.14, z: 0.68 } as const
-/** Prefer-style atmosphere: wash/blur/desat in a tight band behind the logo. */
 const ATMOS_MIN_OPACITY = 0.18
 const ATMOS_BLUR_MAX = 10
 /** Full fog drops saturation to this (1 = full color). */
@@ -165,7 +161,6 @@ export function orbNarrowViewport(
 /** Prefer a factor pair so every band shares the same meridians. */
 function gridShape(n: number, narrow: boolean): { rows: number; cols: number } {
   if (narrow) {
-    // Opal face — fewer bands than the dense desktop sphere.
     const rows = n <= 24 ? 5 : 6
     const cols = Math.max(5, Math.ceil(n / rows))
     return { rows, cols }
@@ -173,7 +168,6 @@ function gridShape(n: number, narrow: boolean): { rows: number; cols: number } {
   let cols = Math.round(Math.sqrt(n * 1.35))
   cols = clamp(cols, 8, 14)
   const rows = Math.max(4, Math.ceil(n / cols))
-  // Nudge toward an exact rectangle when possible.
   for (let c = cols - 2; c <= cols + 2; c += 1) {
     if (c < 6) continue
     if (n % c === 0) {
@@ -442,7 +436,6 @@ export function orbMetrics(viewportWidth = window.innerWidth, viewportHeight = w
   const radius = Math.max(Math.min(viewportWidth, viewportHeight) * 0.9, ORB_RADIUS_MIN)
   return {
     radius,
-    // Was fixed 160/220px — radius scaled, cards didn't, so phones looked oversized.
     base: radius * ORB_BASE_RATIO,
   }
 }
@@ -458,13 +451,9 @@ export function clampOrbPitch(pitch: number) {
 export type OrbViewCue = {
   opacity: number
   blur: number
-  /** 1 = full color; falls toward ATMOS_MIN_SATURATE with fog. */
   saturate: number
-  /** 1 = unchanged; rises toward ATMOS_MAX_BRIGHTNESS with fog. */
   brightness: number
-  /** 1 = unchanged; falls toward ATMOS_MIN_CONTRAST with fog. */
   contrast: number
-  /** Perspective size lock — must update live on spin/drag with camera. */
   scale: number
   z: number
   showShadow: boolean
@@ -574,10 +563,6 @@ export function orbViewCues(
   return cues
 }
 
-/**
- * Local sphere poses (card centers on sphere, faces origin).
- * World yaw/pitch lives on `.folio-orb-world`; camera cues come from orbViewCues.
- */
 export function orbPoses(
   slots: OrbSlot[],
   camera: OrbCamera,
