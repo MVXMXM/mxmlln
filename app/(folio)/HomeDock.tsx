@@ -648,7 +648,7 @@ export function HomeDock() {
     <>
       {chatMounted ? (
         <div className="folio-focus-column is-session" ref={column}>
-          {userMessage && waiting ? (
+          {userMessage ? (
             <div className="folio-user-msg">
               <div className="chatQueryContainer">
                 <div className="chatQuery" style={dockLaunch ? { opacity: 0 } : undefined}>
@@ -657,11 +657,11 @@ export function HomeDock() {
               </div>
             </div>
           ) : null}
-          {!failure && waiting ? (
+          {!failure ? (
             <div
               className={[
                 'folio-assistant-msg is-reply',
-                'is-waiting',
+                waiting ? 'is-waiting' : '',
                 loading ? 'is-loading' : '',
                 logoIn ? 'is-logo-in' : '',
               ]
@@ -679,6 +679,11 @@ export function HomeDock() {
                 <div className="chatResponseLogoContainer">
                   <ChatResponseMark spinning={loading && !reducedMotion()} />
                 </div>
+                {browsing && emptyMiss && assistantMessage !== null ? (
+                  <MissBlurb text={assistantMessage} />
+                ) : browsing && assistantMessage !== null ? (
+                  <p>{assistantMessage}</p>
+                ) : null}
               </div>
             </div>
           ) : null}
