@@ -509,9 +509,10 @@ function dockTopY() {
   )
 }
 
-function syncCarouselHeadlinePos() {
+function syncCarouselHeadlinePos(metrics?: ReturnType<typeof carouselMetrics>) {
   if (!carousel || !carouselHeadline) return
-  const { cardBottom } = folioFocusMetrics()
+  const { focusY, size } = metrics ?? carouselMetrics(carousel.cards.length)
+  const cardBottom = focusY + size / 2
   const bottomAnchor = dockTopY() - 24
   const headlineH = carouselHeadline.offsetHeight || 28
   const mid = (cardBottom + bottomAnchor) / 2
@@ -728,20 +729,33 @@ function syncCarouselCast(logical: number) {
 
 function paintCarousel(logical: number) {
   if (!carousel) return
-  const { cards, size, radius, step, cx, cy } = carousel
+  const { cards } = carousel
   const total = cards.length
   if (!total) return
+
+  // Live metrics each paint — same source as the headline (no open-time pin).
+  const metrics = carouselMetrics(total)
+  carousel.size = metrics.size
+  carousel.radius = metrics.radius
+  carousel.step = metrics.step
+  carousel.cx = metrics.cx
+  carousel.cy = metrics.cy
 
   syncCarouselCast(logical)
   syncCarouselWindow(logical)
 
-  const pose: RingPose = { cx, cy, radius, size }
-  const focus = step !== 0 ? logical / step : 0
+  const pose: RingPose = {
+    cx: metrics.cx,
+    cy: metrics.cy,
+    radius: metrics.radius,
+    size: metrics.size,
+  }
+  const focus = metrics.step !== 0 ? logical / metrics.step : 0
   const { lo, hi } = carouselLiveRange(focus, total)
   const ids = cards
     .map((card) => card.dataset.cardId)
     .filter((id): id is string => Boolean(id))
-  const allPoses = carouselPoses(ids, logical, pose, step, true)
+  const allPoses = carouselPoses(ids, logical, pose, metrics.step, true)
   const poses = new Map<string, Pose>()
   for (let i = lo; i <= hi; i += 1) {
     const id = ids[i]
@@ -758,7 +772,7 @@ function paintCarousel(logical: number) {
   window.__folioSetViewportPoses?.(poses)
   carousel.offset = logical
   syncCarouselHeadline()
-  syncCarouselHeadlinePos()
+  syncCarouselHeadlinePos(metrics)
   syncCarouselVideo()
 }
 
@@ -1017,18 +1031,11 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
 
   const onResize = () => {
     if (!carousel) return
-    const next = carouselMetrics(carousel.cards.length)
     const active = activeCarouselIndex()
-    carousel.size = next.size
-    carousel.radius = next.radius
-    carousel.step = next.step
-    carousel.cx = next.cx
-    carousel.cy = next.cy
-    carousel.offset = active * next.step
-    carousel.rest = carousel.offset
+    const next = carouselMetrics(carousel.cards.length)
     carousel.velocity = 0
-    paintCarousel(carousel.offset)
-    syncCarouselHeadlinePos()
+    carousel.rest = active * next.step
+    paintCarousel(carousel.rest)
   }
 
   window.addEventListener('wheel', onWheel, { passive: false })
@@ -1555,26 +1562,10 @@ export function openFolioCarousel(
       if (hero) hero.z = 60
     }
 
-    // mountCarousel / paintCarousel speak viewport space.
-    const viewportRing: RingPose = {
-      cx: metrics.cx,
-      cy: metrics.cy,
-      radius: metrics.radius,
-      size: metrics.size,
-    }
-
     const finish = () => {
       if (token !== motionToken) return
-      window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
+      // paintCarousel re-reads live metrics — no open-time cx/cy pin.
       mountCarousel(host, cards, startIndex)
-      if (carousel) {
-        carousel.cx = viewportRing.cx
-        carousel.cy = viewportRing.cy
-        carousel.radius = viewportRing.radius
-        carousel.size = viewportRing.size
-        carousel.step = metrics.step
-        paintCarousel(startOffset)
-      }
       mountFolioBack(backSourceForCarouselOrigin(source))
     }
 
