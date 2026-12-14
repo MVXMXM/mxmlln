@@ -648,7 +648,7 @@ export function HomeDock() {
     <>
       {chatMounted ? (
         <div className="folio-focus-column is-session" ref={column}>
-          {userMessage ? (
+          {userMessage && waiting ? (
             <div className="folio-user-msg">
               <div className="chatQueryContainer">
                 <div className="chatQuery" style={dockLaunch ? { opacity: 0 } : undefined}>
