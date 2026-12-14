@@ -2,27 +2,35 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import lottie from 'lottie-web'
-import { Dock, type DockItem } from '@/app/components/Dock/Dock'
+import { FolioDock, type DockItem } from './FolioDock'
 import {
+  bindDockViewport,
   bindFolioVisualViewport,
   folioKeyboardLatched,
   folioViewport,
 } from './folio-viewport'
+import './orchestrator/bridge'
 import {
   armOrbitHold,
-  beginFolioSession,
-  cardsForAnswer,
-  enterChatSessionMobile,
+  enterOrbit,
+  cardIdsForAnswer,
+  clearFormation,
+  enterFormationMobile,
+  leaveFormationMobile,
+  folioBackSource,
   folioFocusMetrics,
-  chatSessionOpen,
+  onFolioBackChange,
+  runFolioBack,
+  type FolioBackSource,
+  formationOpen,
   ORBIT_TRAVEL_MS,
   orbitRevealWaitMs,
-  exitChatSession,
+  restoreFormationView,
   reorbitSession,
-  revealSessionCards,
+  revealSessionCardIds,
   setOrbitLoading,
   snapFolioGrid,
-} from './reveal-card'
+} from './orchestrator/formations'
 
 type FolioTurn = {
   userMessage: string
@@ -73,11 +81,16 @@ function ChatResponseMark({ spinning }: { spinning: boolean }) {
       if (!stopOnFrontRef.current) return
       if (anim.currentFrame < 1) settleFront()
     }
+    const onLoop = () => {
+      if (stopOnFrontRef.current) settleFront()
+    }
     anim.addEventListener('DOMLoaded', onReady)
     anim.addEventListener('enterFrame', onFrame)
+    anim.addEventListener('loopComplete', onLoop)
     return () => {
       anim.removeEventListener('DOMLoaded', onReady)
       anim.removeEventListener('enterFrame', onFrame)
+      anim.removeEventListener('loopComplete', onLoop)
       anim.destroy()
       animRef.current = null
     }
@@ -88,6 +101,7 @@ function ChatResponseMark({ spinning }: { spinning: boolean }) {
     if (!anim) return
     if (spinning) {
       stopOnFrontRef.current = false
+      anim.loop = true
       anim.play()
       return
     }
@@ -96,7 +110,9 @@ function ChatResponseMark({ spinning }: { spinning: boolean }) {
       anim.goToAndStop(0, true)
       return
     }
+    // Keep playing until the face seam; loopComplete is the reliable land.
     stopOnFrontRef.current = true
+    if (anim.isPaused) anim.play()
   }, [spinning])
 
   return (
@@ -270,6 +286,8 @@ async function presentLoadingTurn(frame: HTMLElement, text: string, origin: DOMR
 }
 
 export function HomeDock() {
+  useLayoutEffect(bindDockViewport, [])
+  const [dockItem, setDockItem] = useState<DockItem>('orb')
   const turn = useRef<FolioTurn | null>(null)
   const turnId = useRef(0)
   const busy = useRef(false)
@@ -280,14 +298,11 @@ export function HomeDock() {
   const [assistantMessage, setAssistantMessage] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [emptyMiss, setEmptyMiss] = useState(false)
-  const [chatOpen, setChatOpen] = useState(false)
   const [chatMounted, setChatMounted] = useState(false)
   const [logoIn, setLogoIn] = useState(false)
-  const [answers, setAnswers] = useState<HTMLElement[] | null>(null)
+  const [answers, setAnswers] = useState<string[] | null>(null)
   const [dockLaunch, setDockLaunch] = useState(false)
-  const fadeGen = useRef(0)
   const revealTimer = useRef(0)
-  const closeTimer = useRef(0)
   const shellTimer = useRef(0)
   const shellVvOff = useRef<(() => void) | null>(null)
   const logoFromRef = useRef<DOMRect | null>(null)
@@ -296,6 +311,20 @@ export function HomeDock() {
   const browsing = !!answers
   const waiting = !browsing
   const loading = !answers && !!userMessage
+
+  useEffect(() => {
+    window.__folioSyncDock = (item) => setDockItem(item)
+    return () => {
+      delete window.__folioSyncDock
+    }
+  }, [])
+
+  const [backSource, setBackSource] = useState<FolioBackSource | null>(null)
+  useEffect(() => {
+    const sync = () => setBackSource(folioBackSource())
+    sync()
+    return onFolioBackChange(sync)
+  }, [])
 
   useLayoutEffect(() => {
     if (!waiting || !column.current) return
@@ -307,18 +336,12 @@ export function HomeDock() {
 
   useLayoutEffect(() => {
     if (!chatMounted) return
-    if (
-      !browsing &&
-      !userMessage &&
-      window.matchMedia('(max-width: 768px)').matches
-    ) {
-      return
-    }
     const grid = masonry.current
     if (!grid) return
     const frame = column.current
 
     if (!browsing) {
+      if (!userMessage) return
       logoFromRef.current = null
       if (frame) {
         frame.classList.remove('is-answered', 'is-miss')
@@ -330,17 +353,18 @@ export function HomeDock() {
         frame.style.transition = ''
         frame.style.opacity = ''
       }
-      setOrbitLoading(!!userMessage)
+      setOrbitLoading(true)
       if (skipBegin.current) {
         skipBegin.current = false
         return
       }
-      if (!grid.classList.contains('is-orbit')) beginFolioSession(grid)
-      if (userMessage) setOrbitLoading(true)
+      if (!grid.classList.contains('is-orbit')) enterOrbit(grid)
+      setOrbitLoading(true)
       return
     }
 
     if (!frame || !answers) return
+    setOrbitLoading(false)
     const from = logoFromRef.current
     logoFromRef.current = null
     frame.classList.add('is-answered')
@@ -381,14 +405,13 @@ export function HomeDock() {
 
     const id = turnId.current
     const blurb = emptyMiss ? NO_CARD_MSG : (turn.current?.assistantMessage ?? '')
-    revealSessionCards(grid, answers, {
+    revealSessionCardIds(grid, answers, {
       onCull: () => {
         void streamBlurb(blurb, setAssistantMessage, () => turnId.current === id)
       },
     })
   }, [chatMounted, userMessage, answers, emptyMiss, browsing])
 
-  // Resize / visualViewport — blurb growth rides CSS `bottom`.
   useLayoutEffect(() => {
     if (!chatMounted || !browsing || !column.current) return
     const frame = column.current
@@ -405,7 +428,6 @@ export function HomeDock() {
   useEffect(() => {
     return () => {
       if (revealTimer.current) window.clearTimeout(revealTimer.current)
-      if (closeTimer.current) window.clearTimeout(closeTimer.current)
       cancelPendingShell()
     }
   }, [])
@@ -417,12 +439,14 @@ export function HomeDock() {
     return () => window.clearTimeout(id)
   }, [])
 
-  function clearTurn() {
+  function resetTurnState() {
     turnId.current += 1
     turn.current = null
     skipBegin.current = false
-    if (revealTimer.current) window.clearTimeout(revealTimer.current)
-    revealTimer.current = 0
+    if (revealTimer.current) {
+      window.clearTimeout(revealTimer.current)
+      revealTimer.current = 0
+    }
     setAnswers(null)
     setUserMessage(null)
     setAssistantMessage(null)
@@ -431,7 +455,11 @@ export function HomeDock() {
     setDockLaunch(false)
     setLogoIn(false)
     setOrbitLoading(false)
-    exitChatSession()
+  }
+
+  function clearTurn() {
+    resetTurnState()
+    restoreFormationView()
   }
 
   function cancelPendingShell() {
@@ -443,32 +471,15 @@ export function HomeDock() {
     shellVvOff.current = null
   }
 
-  function mountChatShell() {
-    setChatMounted(true)
-    setLogoIn(false)
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => setLogoIn(true))
-    })
-  }
-
-  function openChat() {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current)
-      closeTimer.current = 0
-    }
-    setChatOpen(true)
+  function armMobileChatShell() {
     cancelPendingShell()
-    if (!window.matchMedia('(max-width: 768px)').matches) {
-      mountChatShell()
-      return
-    }
+    if (!window.matchMedia('(max-width: 768px)').matches) return
     let done = false
     const finish = () => {
       if (done) return
       done = true
       cancelPendingShell()
-      enterChatSessionMobile()
-      mountChatShell()
+      enterFormationMobile()
     }
     const unbind = bindFolioVisualViewport(() => {
       if (folioKeyboardLatched()) finish()
@@ -477,37 +488,42 @@ export function HomeDock() {
     shellTimer.current = window.setTimeout(finish, 900)
   }
 
-  function closeChat() {
+  function releaseComposerShell() {
     cancelPendingShell()
-    if (!chatMounted && !chatOpen) return
-    setChatOpen(false)
-    setLogoIn(false)
-    if (closeTimer.current) window.clearTimeout(closeTimer.current)
-    closeTimer.current = window.setTimeout(() => {
-      closeTimer.current = 0
-      clearTurn()
-      setChatMounted(false)
-    }, reducedMotion() ? 0 : LOGO_POP_MS)
+    if (chatMountedRef.current) return
+    leaveFormationMobile()
   }
 
-  function present(about: boolean) {
-    const page = document.querySelector<HTMLElement>('.folio-page')
-    if (!page || (page.dataset.folioView === 'about') === about) return
-    const gen = ++fadeGen.current
-    page.dataset.folioFade = 'true'
-    window.scrollTo(0, 0)
-    void page.offsetHeight
-    if (about) page.dataset.folioView = 'about'
-    else delete page.dataset.folioView
-    window.setTimeout(() => {
-      if (fadeGen.current === gen) delete page.dataset.folioFade
-    }, 450)
+  function dismissChatFromStage() {
+    cancelPendingShell()
+    setChatMounted(false)
+    clearTurn()
   }
+
+  const dismissChatRef = useRef(dismissChatFromStage)
+  dismissChatRef.current = dismissChatFromStage
+  useEffect(() => {
+    window.__folioDismissChat = () => dismissChatRef.current()
+    return () => {
+      delete window.__folioDismissChat
+    }
+  }, [])
 
   function selectItem(item: DockItem) {
-    present(item === 'about')
-    if (item === 'chat') openChat()
-    else closeChat()
+    setDockItem(item)
+    if (item === 'chat') {
+      armMobileChatShell()
+      return
+    }
+    // Keep stage ownership — don't restore orb when leaving chat for about/work.
+    cancelPendingShell()
+    setChatMounted(false)
+    resetTurnState()
+    if (formationOpen()) clearFormation()
+    else leaveFormationMobile()
+    if (item === 'orb') void window.__folioTransition?.({ to: 'orb' })
+    else if (item === 'work') void window.__folioTransition?.({ to: 'piles' })
+    else if (item === 'about') void window.__folioTransition?.({ to: 'about' })
   }
 
   async function send(value: string) {
@@ -516,9 +532,9 @@ export function HomeDock() {
     // Drop the software keyboard before loading/results reflow.
     document.querySelector<HTMLInputElement>('.dockComposerField')?.blur()
     const id = ++turnId.current
-    if (!chatSessionOpen()) {
-      const restoring = !!document.querySelector('.CardStackLabelContainer.expanded')
-      exitChatSession()
+    if (!formationOpen()) {
+      const restoring = document.body.dataset.folioCarouselSource === 'carousel-pile'
+      clearFormation()
       if (restoring) await new Promise((resolve) => window.setTimeout(resolve, 420))
       if (turnId.current !== id) return
     }
@@ -554,7 +570,6 @@ export function HomeDock() {
 
       skipBegin.current = true
       if (!chatMountedRef.current) {
-        setChatOpen(true)
         setChatMounted(true)
         setLogoIn(true)
       }
@@ -564,7 +579,6 @@ export function HomeDock() {
       setAssistantMessage(null)
       setFailure(null)
       setEmptyMiss(false)
-      // Empty orbit may already be mid-spin — hold clock has to restart for this turn.
       if (!fromResult) armOrbitHold()
       setOrbitLoading(true)
 
@@ -574,7 +588,7 @@ export function HomeDock() {
       const nextFrame = column.current
       const nextGrid = masonry.current
       if (!fromResult && nextGrid && !nextGrid.classList.contains('is-orbit')) {
-        beginFolioSession(nextGrid)
+        enterOrbit(nextGrid)
         setOrbitLoading(true)
       }
       if (nextFrame) await presentLoadingTurn(nextFrame, value, origin)
@@ -607,7 +621,9 @@ export function HomeDock() {
         ? card.cardURLs.filter((url): url is string => typeof url === 'string')
         : []
       if (turnId.current !== id) return
-      const chosen = cardsForAnswer(urls.length ? urls : turn.current.cardURL ? [turn.current.cardURL] : [])
+      const chosen = cardIdsForAnswer(
+        urls.length ? urls : turn.current.cardURL ? [turn.current.cardURL] : [],
+      )
       const waitMs = orbitRevealWaitMs()
       revealTimer.current = window.setTimeout(() => {
         revealTimer.current = 0
@@ -663,11 +679,6 @@ export function HomeDock() {
                 <div className="chatResponseLogoContainer">
                   <ChatResponseMark spinning={loading && !reducedMotion()} />
                 </div>
-                {waiting ? (
-                  <p className="Title folio-empty-prompt" aria-hidden={loading}>
-                    What can I help you find?
-                  </p>
-                ) : null}
                 {browsing && emptyMiss && assistantMessage !== null ? (
                   <MissBlurb text={assistantMessage} />
                 ) : browsing && assistantMessage !== null ? (
@@ -685,7 +696,14 @@ export function HomeDock() {
         </p>
       ) : null}
       <div className="folio-dock">
-        <Dock onActiveItemChange={selectItem} onSend={send} />
+        <FolioDock
+          activeItem={dockItem}
+          onActiveItemChange={selectItem}
+          onSend={send}
+          onComposerFocus={armMobileChatShell}
+          onComposerBlur={releaseComposerShell}
+          onBack={backSource ? runFolioBack : undefined}
+        />
       </div>
     </>
   )

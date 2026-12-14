@@ -10,15 +10,15 @@ This is the personal portfolio of Maximillian Piras, a product designer speciali
 - **Key Features**: Interactive portfolio cards, AI chat integration, animated UI components
 
 ### Core Architecture
-- **Frontend**: Next.js folio shell + FolioEngine card-stack
+- **Frontend**: Next.js folio shell + Orchestrator card-stage
 - **Backend**: Express.js server with OpenAI API proxy
 - **Database**: Vercel Postgres for data storage
 - **Deployment**: Vercel hosting
 
 ### Key Files & Components
-- `app/(folio)/` - Live homepage (React dock/chat over folio card-stack markup)
-- `content/folio/portfolio.html` - Card-stack markup source for FolioMarkup
-- `public/components/FolioEngine.js` - Vanilla card-stack behavior
+- `app/(folio)/` - Live homepage shell (React dock/chat/about + Orchestrator stage)
+- `app/(folio)/orchestrator/` - DOM actor runtime, piles layout, and chat formations
+- `content/folio/catalog.ts` - Card source-of-truth for stage and retrieval
 
 ## Design System (Reference)
 The canonical reference for visual design — color/type/radius/elevation/motion tokens, reusable components (`registry/`), and recurring patterns — lives in `content/system.mdx` and renders at the unlisted `/system` route. Read it before designing or generating new UI. `app/globals.css` holds the canonical token values.

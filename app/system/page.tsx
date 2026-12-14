@@ -14,11 +14,12 @@ import { ComponentPreview } from './components/ComponentPreview';
 import { AnchorHeading } from './components/AnchorHeading';
 import { LogoDemo, DockDemo, SegmentedControllerDemo, MenuDemo } from './components/ChromeDemos';
 import { ButtonDemo, KbdDemo, SwitchDemo } from './components/FormDemos';
-import { CardStackDemo } from './components/CardStackDemos';
+import { CardDemo } from './components/CardDemo';
 import { SettingsPanelDemo } from './components/SettingsPanelDemo';
 import { SliderGeneralDemo } from './components/SliderGeneralDemo';
 import { SliderScaleDemo } from './components/SliderScaleDemo';
 import { ChatDemo } from './components/ChatDemos';
+import { CarouselStepperDemo } from './components/CarouselStepperDemo';
 import './system.css';
 
 // Unlisted reference page: live at /system, but kept out of search + AI crawlers.
@@ -61,8 +62,9 @@ const mdxComponents: MDXComponents = {
   SwitchDemo,
   KbdDemo,
   Badge,
-  CardStackDemo,
+  CardDemo,
   ChatDemo,
+  CarouselStepperDemo,
   LLMLoader,
   SettingsPanelDemo,
 };
