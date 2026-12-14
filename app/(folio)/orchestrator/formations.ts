@@ -1501,24 +1501,7 @@ export function openFolioCarousel(
   window.scrollTo(0, 0)
   window.__folioUnlockStageOffset?.()
 
-  // Orb: screen centers for place, logical pose boxes for size; perspective AABBs are wrong here.
-  const focusCard = cards[startIndex]
-  const focusId = focusCard?.dataset.cardId
-  const preSnapshots =
-    source === 'orb' ? (window.__folioLocalSnapshot?.() ?? new Map()) : null
-  const screenCenters =
-    source === 'orb'
-      ? new Map(
-          cards
-            .map((card) => {
-              const id = card.dataset.cardId
-              if (!id) return null
-              const r = card.getBoundingClientRect()
-              return [id, { x: r.left + r.width / 2, y: r.top + r.height / 2 }] as const
-            })
-            .filter((entry): entry is readonly [string, { x: number; y: number }] => Boolean(entry)),
-        )
-      : null
+  const focusId = cards[startIndex]?.dataset.cardId
 
   const run = () => {
     if (token !== motionToken) return
@@ -1540,52 +1523,16 @@ export function openFolioCarousel(
     // Stage-local poses avoid viewport↔stage drift after scroll.
     const stageEl = document.querySelector<HTMLElement>('.folio-card-stage')
     const sr = stageEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
-    const snapshots = preSnapshots ?? window.__folioLocalSnapshot?.() ?? new Map()
+    // Like orb→piles: lerp from presenter current (post-flatten) to the ring — no screen-center rebuild.
+    const snapshots = window.__folioLocalSnapshot?.() ?? new Map()
     const hidePoses = new Map<string, Pose>()
-    const fromPoses = new Map<string, Pose>()
     for (const card of orchestratorCards()) {
       const id = card.dataset.cardId
-      if (!id) continue
+      if (!id || keep.has(card)) continue
       card.style.transition = 'none'
-      if (!keep.has(card)) {
-        card.style.pointerEvents = 'none'
-        const snap = snapshots.get(id)
-        if (snap) hidePoses.set(id, { ...snap, opacity: 0, blur: 0 })
-        continue
-      }
-      const hero = id === focusId
-      const center = screenCenters?.get(id)
+      card.style.pointerEvents = 'none'
       const snap = snapshots.get(id)
-      if (center && snap) {
-        const w = Math.max(1, snap.width * (snap.scale || 1))
-        const h = Math.max(1, snap.height * (snap.scale || 1))
-        fromPoses.set(id, {
-          x: center.x - sr.left - w / 2,
-          y: center.y - sr.top - h / 2,
-          width: w,
-          height: h,
-          rotate: 0,
-          rotateX: 0,
-          rotateY: 0,
-          translateZ: 0,
-          scale: 1,
-          opacity: 1,
-          blur: 0,
-          z: hero ? 60 : 40,
-        })
-        continue
-      }
-      if (snap) {
-        fromPoses.set(id, {
-          ...snap,
-          rotateX: 0,
-          rotateY: 0,
-          translateZ: 0,
-          opacity: 1,
-          blur: 0,
-          z: hero ? 60 : 40,
-        })
-      }
+      if (snap) hidePoses.set(id, { ...snap, opacity: 0, blur: 0 })
     }
     if (hidePoses.size) window.__folioSetLocalPoses?.(hidePoses, { snap: true, lerp: false })
 
@@ -1613,9 +1560,6 @@ export function openFolioCarousel(
       size: metrics.size,
     }
 
-    if (fromPoses.size) window.__folioSetLocalPoses?.(fromPoses, { snap: true, lerp: false })
-    else window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
-
     const finish = () => {
       if (token !== motionToken) return
       window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
@@ -1631,7 +1575,7 @@ export function openFolioCarousel(
       mountFolioBack(backSourceForCarouselOrigin(source))
     }
 
-    if (motion() || !fromPoses.size) {
+    if (motion()) {
       window.__folioSetLocalPoses?.(toPoses, { snap: true, lerp: false })
       finish()
       return

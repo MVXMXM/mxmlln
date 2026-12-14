@@ -72,7 +72,6 @@ const ORB_CAM_MIX = 0.22
 const ORB_IDLE_SPIN = 0.02
 const ORB_LOGO_AIM_MIX = 0.213
 const ORB_LOGO_RETURN_DELAY_MS = 280
-const ORB_CENTER_MS = 1040
 const ORB_HOVER_OFF_MIX = 0.35
 const ORB_HOVER_ON_MIX = ORB_HOVER_OFF_MIX / 2
 const ORB_HOVER_OFF_FADE_MS = 300
@@ -267,7 +266,6 @@ export function Orchestrator() {
     let orbIntroLocked = false
     let orbEntrancePlaying = false
     let orbCarouselLock = false
-    let orbCenterRaf = 0
     let orbAtmosphere = 1
 
     const workPane = document.createElement('div')
@@ -1312,6 +1310,7 @@ export function Orchestrator() {
     }
 
     // Call before reparent: boxes are read while cards still sit in `.folio-orb-world` (center origin).
+    // Rect center for place; pose size for box — 3D AABBs (esp. Firefox) inflate width/height.
     function snapshotCardScreenBoxes() {
       const boxes = new Map<
         string,
@@ -1328,11 +1327,15 @@ export function Orchestrator() {
       for (const actor of attachedActors()) {
         const rect = actor.el.getBoundingClientRect()
         if (rect.width < 2 || rect.height < 2) continue
+        const width = Math.max(1, actor.current.width * (actor.current.scale || 1))
+        const height = Math.max(1, actor.current.height * (actor.current.scale || 1))
+        const cx = rect.left + rect.width / 2
+        const cy = rect.top + rect.height / 2
         boxes.set(actor.id, {
-          left: rect.left,
-          top: rect.top,
-          width: rect.width,
-          height: rect.height,
+          left: cx - width / 2,
+          top: cy - height / 2,
+          width,
+          height,
           rotate: actor.current.rotate,
           opacity: actor.current.opacity,
           z: actor.current.z,
@@ -1771,10 +1774,6 @@ export function Orchestrator() {
       if (from === 'orb' && (to === 'about' || to === 'piles') && animate) {
         stopOrbIdle()
         setOrbHover(null)
-        if (orbCenterRaf) {
-          cancelAnimationFrame(orbCenterRaf)
-          orbCenterRaf = 0
-        }
         stage.style.pointerEvents = 'none'
         shrinkOrbMark()
         // Don't mount Back during the 3D orb prelude: preserve-3d layers (WebKit) paint over fixed chrome.
@@ -1941,17 +1940,6 @@ export function Orchestrator() {
       })
     }
 
-    function cardScreenError(cardId: string) {
-      const el = actors.get(cardId)?.el
-      if (!el) return null
-      const rect = el.getBoundingClientRect()
-      if (rect.width <= 0 || rect.height <= 0) return null
-      return {
-        x: rect.left + rect.width / 2 - window.innerWidth / 2,
-        y: rect.top + rect.height / 2 - window.innerHeight / 2,
-      }
-    }
-
     function shrinkOrbMark() {
       cancelOrbLogoReturn()
       stopOrbLogoAim()
@@ -1974,95 +1962,13 @@ export function Orchestrator() {
       orbMark.classList.add('is-in')
     }
 
-    // Screen-space servo only: absolute slot facing flipped to the back hemisphere.
-    function preludeOrbCarousel(cardId: string) {
-      return new Promise<void>((resolve) => {
-        stopOrbIdle()
-        if (orbRaf) {
-          cancelAnimationFrame(orbRaf)
-          orbRaf = 0
-        }
-        if (orbCenterRaf) {
-          cancelAnimationFrame(orbCenterRaf)
-          orbCenterRaf = 0
-        }
-        setOrbHover(null)
-        shrinkOrbMark()
-        const t0 = performance.now()
-        // Calibrate X/Y signs independently: yaw can be right while pitch is inverted.
-        const yawGain = 0.0275
-        const pitchGain = 0.035
-        const donePx = 3
-        let yawSign = -1
-        let pitchSign = 1
-        let calibrated = false
-
-        const tick = (now: number) => {
-          orbCenterRaf = 0
-          if (currentStage() !== 'orb') {
-            resolve()
-            return
-          }
-          const err = cardScreenError(cardId)
-          const elapsed = now - t0
-          if (
-            !err ||
-            (Math.abs(err.x) < donePx && Math.abs(err.y) < donePx) ||
-            elapsed >= ORB_CENTER_MS
-          ) {
-            paintOrb(true)
-            resolve()
-            return
-          }
-          const fade = 1 - Math.min(1, elapsed / ORB_CENTER_MS) * 0.45
-          const gy = yawGain * fade
-          const gp = pitchGain * fade
-          // No pitch clamp: idle PITCH_MAX blocks top/bottom cards from reaching center.
-          orbCamera = {
-            yaw: orbCamera.yaw + yawSign * err.x * gy,
-            pitch: orbCamera.pitch + pitchSign * err.y * gp,
-          }
-          orbCamTarget = { ...orbCamera }
-          spinOrbWorld({ syncLogo: false })
-          if (!calibrated) {
-            calibrated = true
-            const after = cardScreenError(cardId)
-            if (after) {
-              let fixed = false
-              if (Math.abs(after.x) > Math.abs(err.x) + 0.5) {
-                yawSign *= -1
-                orbCamera = {
-                  ...orbCamera,
-                  yaw: orbCamera.yaw + 2 * yawSign * err.x * gy,
-                }
-                fixed = true
-              }
-              if (Math.abs(after.y) > Math.abs(err.y) + 0.5) {
-                pitchSign *= -1
-                orbCamera = {
-                  ...orbCamera,
-                  pitch: orbCamera.pitch + 2 * pitchSign * err.y * gp,
-                }
-                fixed = true
-              }
-              if (fixed) {
-                orbCamTarget = { ...orbCamera }
-                spinOrbWorld({ syncLogo: false })
-              }
-            }
-          }
-          orbCenterRaf = requestAnimationFrame(tick)
-        }
-        orbCenterRaf = requestAnimationFrame(tick)
-      })
-    }
-
     async function openOrbCarousel(card: FolioCard) {
       if (currentStage() !== 'orb' || orbIntroLocked || orbCarouselLock) return
       orbCarouselLock = true
       try {
-        await preludeOrbCarousel(card.id)
-        if (currentStage() !== 'orb') return
+        stopOrbIdle()
+        setOrbHover(null)
+        shrinkOrbMark()
         // Mobile face is a stratified sample — open the whole pile, not just the face.
         const pileCards = cardsInPile(orbCards, card.pile)
         const pileIds = pileCards.map((item) => item.id)
@@ -2412,7 +2318,6 @@ export function Orchestrator() {
       if (orbEntranceTimer) window.clearTimeout(orbEntranceTimer)
       if (orbLogoStop) clearTimeout(orbLogoStop)
       if (orbLogoReturnTimer) clearTimeout(orbLogoReturnTimer)
-      if (orbCenterRaf) cancelAnimationFrame(orbCenterRaf)
       stopOrbLogoAim()
       orbLogoAnim.destroy()
       presenter.dispose()
