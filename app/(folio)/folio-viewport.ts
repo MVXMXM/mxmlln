@@ -1,11 +1,19 @@
-export function folioViewport() {
+/** Live visual viewport — use for on-screen centering (carousel focus, etc.). */
+export function folioLiveViewport() {
   const vv = window.visualViewport
-  const height = vv?.height ?? window.innerHeight
-  const top = vv?.offsetTop ?? 0
-  const left = vv?.offsetLeft ?? 0
-  const width = vv?.width ?? window.innerWidth
-  const liveRest = restHeight || height
-  const inset = Math.max(0, liveRest - height)
+  return {
+    width: vv?.width ?? window.innerWidth,
+    height: vv?.height ?? window.innerHeight,
+    top: vv?.offsetTop ?? 0,
+    left: vv?.offsetLeft ?? 0,
+  }
+}
+
+/** Layout band — latches to resting size while the keyboard is up so the stage doesn’t jump. */
+export function folioViewport() {
+  const live = folioLiveViewport()
+  const liveRest = restHeight || live.height
+  const inset = Math.max(0, liveRest - live.height)
   if (keyboardLatched || inset >= KEYBOARD_INSET_MIN) {
     return {
       width: window.innerWidth,
@@ -14,7 +22,7 @@ export function folioViewport() {
       left: 0,
     }
   }
-  return { width, height, top, left }
+  return live
 }
 
 const KEYBOARD_INSET_MIN = 24

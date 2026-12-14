@@ -4,6 +4,7 @@ import './bridge'
 import type { FolioOrigin, FolioView, Pose } from './types'
 import {
   bindFolioVisualViewport,
+  folioLiveViewport,
   folioViewport,
   syncFolioVisualViewport,
 } from '../folio-viewport'
@@ -13,6 +14,7 @@ import { ORCH } from './metrics'
 
 export {
   bindFolioVisualViewport,
+  folioLiveViewport,
   folioViewport,
   syncFolioVisualViewport,
 } from '../folio-viewport'
@@ -480,7 +482,8 @@ export function snapFolioGrid(
 }
 
 export function folioFocusMetrics() {
-  const { width: vw, height: vh, top, left } = folioViewport()
+  // Live vv — latched folioViewport centers the ring in the resting band and can sit below the fold.
+  const { width: vw, height: vh, top, left } = folioLiveViewport()
   // Even grid units so size/2 stays on-lattice.
   let size = snapFolioGrid(Math.min(336, Math.max(256, vw * 0.38)))
   if ((size / FOLIO_GRID) % 2 !== 0) size -= FOLIO_GRID
@@ -497,7 +500,7 @@ export function folioFocusMetrics() {
 }
 
 function dockTopY() {
-  const { top, height } = folioViewport()
+  const { top, height } = folioLiveViewport()
   return (
     document.querySelector<HTMLElement>('.mx-dock .dockDynamicContainer')?.getBoundingClientRect()
       .top ??
@@ -1035,8 +1038,8 @@ function mountCarousel(grid: HTMLElement, cards: HTMLElement[], startIndex = 0) 
   window.addEventListener('pointercancel', endDrag)
   window.addEventListener('lostpointercapture', endDrag)
   window.addEventListener('click', onClickCapture, true)
-  const unbindViewport = bindFolioVisualViewport((layoutChanged) => {
-    if (!layoutChanged) return
+  // Always reflow — focus metrics use live vv; layoutChanged is false while the keyboard is latched.
+  const unbindViewport = bindFolioVisualViewport(() => {
     onResize()
   })
 
