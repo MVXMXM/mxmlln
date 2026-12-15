@@ -1,10 +1,15 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
-
 .system-layout {
+  /* Same element that next/font tags with --font-jetbrains / --font-playfair,
+     so these vars resolve here instead of inheriting the :root fallback. */
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-serif: var(--font-playfair), Georgia, serif;
+  /* Body centers its children, so an auto width shrink-wraps to the longest line. */
+  width: 100%;
   min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-archivo), 'Archivo', sans-serif;
+  font-feature-settings: 'zero';
 }
 
 /* Logo — fixed, links home */
@@ -45,49 +50,73 @@
   border-bottom: 1px solid #e0e0e0;
 }
 .system-header-eyebrow {
-  font-family: var(--font-homemade-apple), 'Homemade Apple', cursive;
+  font-family: var(--font-handwritten);
   font-weight: 500;
-  font-size: 20px;
+  font-size: var(--text-scrawl);
+  line-height: var(--leading-scrawl);
   color: #1a1a1a;
   margin-bottom: 6px;
 }
 .system-header h1 {
-  font-family: var(--font-archivo), 'Archivo', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 800;
-  font-size: 44px;
-  line-height: 1.1;
-  letter-spacing: -0.5px;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  letter-spacing: 0;
+  text-wrap: balance;
   margin: 0;
 }
 .system-header-desc {
-  font-size: 17px;
-  line-height: 1.6;
-  color: #666;
   margin: 16px 0 0;
   max-width: 60ch;
 }
 
+.system-header-desc a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.system-header-desc a:hover {
+  opacity: 0.6;
+}
+
 /* Prose — mirrors .blog-prose so MDX reads consistently */
 .system-prose {
-  font-size: 16px;
-  line-height: 1.75;
-  color: #333;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+  color: var(--slate-700);
 }
 .system-prose > *:last-child {
   margin-bottom: 0;
 }
 .system-prose h2 {
-  font-size: 28px;
+  font-size: var(--text-h2);
   font-weight: 700;
+  line-height: var(--leading-h2);
   margin: 64px 0 16px;
-  letter-spacing: -0.3px;
+  letter-spacing: 0;
+  text-wrap: balance;
   scroll-margin-top: 32px;
 }
 .system-prose h3 {
-  font-size: 20px;
+  font-size: var(--text-h3);
   font-weight: 600;
+  line-height: var(--leading-h3);
+  text-wrap: balance;
   margin: 40px 0 12px;
   scroll-margin-top: 32px;
+}
+.system-prose h4 {
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: var(--leading-caption);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 28px 0 8px;
 }
 
 /* Copyable section anchors */
@@ -146,6 +175,11 @@
 .system-prose a:hover {
   opacity: 0.6;
 }
+.system-prose .folio-card-demo__link,
+.system-prose .folio-card-demo__link:hover {
+  opacity: 1;
+  text-decoration: none;
+}
 .system-prose strong {
   font-weight: 600;
 }
@@ -164,7 +198,8 @@
   margin-bottom: 8px;
 }
 .system-prose code {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
+  font-weight: 500;
   font-size: 0.875em;
   background: #f5f5f5;
   padding: 2px 6px;
@@ -176,39 +211,10 @@
   margin: 56px 0;
 }
 
-/* ─── Token grid ─────────────────────────────────────────── */
-.token-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 16px;
-  margin: 8px 0 32px;
-}
-.token {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.token--wide {
-  grid-column: 1 / -1;
-}
-.token-chip {
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  border-radius: 10px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-}
-.token-radius {
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  background: #1a1a1a;
-}
-.token-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: #1a1a1a;
-}
+/* ─── Token labels (type specimens) ──────────────────────── */
 .token-value {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
+  font-weight: 500;
   font-size: 12px;
   color: #666;
   background: #f5f5f5;
@@ -336,26 +342,82 @@
   font-weight: 600;
 }
 .type-specimen-sample {
+  font-size: var(--sample-size, inherit);
   color: #1a1a1a;
   line-height: 1.2;
 }
+.type-amp {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.type-families {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 32px;
+  margin-bottom: 8px;
+}
+.type-family {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: 10px;
+  padding: 20px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.type-family > .type-specimen-name {
+  grid-column: 1 / -1;
+}
+.type-family-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.type-family-ag {
+  justify-self: center;
+  font-size: calc(72px * var(--family-scale, 1));
+  line-height: 1;
+  letter-spacing: 0;
+  color: #1a1a1a;
+}
+.type-family-set {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: calc(18px * var(--family-scale, 1));
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: #1a1a1a;
+}
+/* Caps sit ~40% taller in the em than the other faces. */
+.type-family--script {
+  --family-scale: 0.72;
+}
 
 /* ─── Component preview ──────────────────────────────────── */
-.component-preview {
+.component-preview,
+.dock-demo-stage {
   margin: 24px 0 40px;
-  border: 1px solid #e5e7eb;
   border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--slate-950) 6%, transparent),
+    0 1px 2px -1px color-mix(in srgb, var(--slate-950) 8%, transparent),
+    0 2px 4px color-mix(in srgb, var(--slate-950) 6%, transparent);
+}
+
+.component-preview {
+  container-type: inline-size;
   overflow: hidden;
 }
 .component-preview-canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 160px;
+  box-sizing: border-box;
+  min-height: 100cqi;
   padding: 40px 24px;
-}
-.component-preview-canvas--light {
-  background: var(--surface);
 }
 .component-preview-canvas--dark {
   background: #1a1a1a;
@@ -383,23 +445,239 @@
 /* Top-aligned, taller canvas so left/downward popovers aren't clipped by the
    card's overflow:hidden. */
 .component-preview-canvas--tall {
-  min-height: 280px;
+  min-height: max(280px, 100cqi);
   align-items: flex-start;
   padding-top: 28px;
 }
+.component-preview-canvas--block {
+  display: block;
+  min-height: 0;
+  padding: 8px 32px 12px;
+}
+.component-preview-canvas--block .type-family:last-child,
+.component-preview-canvas--block .type-specimen:last-child {
+  border-bottom: none;
+}
 
 /* ─── Chrome demos ───────────────────────────────────────── */
-/* Nav bar — the real production component, rendered in an iframe so its glass,
-   morph, and overlay are byte-for-byte the live site (see public/system-
-   navbar.html). The iframe is its own viewport; the nav positions fixed in it. */
-.navbar-demo-frame {
-  display: block;
+.dock-demo-stage {
+  position: relative;
   width: 100%;
-  height: 520px;
-  margin: 24px 0 40px;
-  border: 1px solid #e5e7eb;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.dock-demo-scroll {
+  height: 100%;
+  overflow: auto;
+  overflow-anchor: none;
+  padding: 8px 32px 148px;
+  transition: opacity 0.22s ease;
+}
+.dock-demo-scroll[data-fading] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-demo-scroll { transition: none; }
+}
+
+.dock-demo-scroll {
+  scrollbar-width: none;
+}
+.dock-skeleton {
+  display: grid;
+  grid-template-columns: 168px 1fr;
+  gap: 20px;
+  align-items: center;
+  padding: 22px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.dock-skeleton-media {
+  height: 112px;
   border-radius: 16px;
-  background: var(--surface);
+  background: #90a1b9;
+}
+.dock-skeleton-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dock-skeleton-line {
+  height: 10px;
+  border-radius: 6px;
+  background: #90a1b9;
+}
+.dock-skeleton-line--title {
+  width: 46%;
+  height: 14px;
+}
+.dock-skeleton-line--short {
+  width: 68%;
+}
+.dock-skeleton:nth-child(2n) .dock-skeleton-line--title {
+  width: 58%;
+}
+.dock-skeleton:nth-child(3n) .dock-skeleton-line--title {
+  width: 34%;
+}
+.dock-skeleton:nth-child(2n) .dock-skeleton-line--short {
+  width: 52%;
+}
+.dock-skel-about {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  padding-top: 32px;
+}
+.dock-skel-note-title,
+.dock-skel-note-line {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--slate-400);
+}
+.dock-skel-note-title {
+  width: 42%;
+  height: 14px;
+  margin-bottom: 16px;
+}
+.dock-skel-note-line { width: 78%; }
+.dock-skel-note:nth-child(2n) .dock-skel-note-title { width: 58%; }
+.dock-skel-note:nth-child(3n) .dock-skel-note-title { width: 32%; }
+.dock-skel-media {
+  height: 220px;
+  border-radius: 16px;
+  background: var(--slate-400);
+}
+.dock-skel-carousel-row {
+  display: flex;
+  gap: 12px;
+  height: 200px;
+  width: calc(100% + 32px);
+  margin-right: -32px;
+  overflow: hidden;
+}
+.dock-skel-slide {
+  flex: 0 0 78%;
+  border-radius: 16px;
+  background: var(--slate-400);
+}
+.dock-skel-slide + .dock-skel-slide {
+  background: var(--slate-300);
+}
+.dock-skel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+.dock-skel-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--slate-300);
+}
+.dock-skel-dots span:first-child {
+  background: var(--slate-500);
+}
+.dock-skel-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding-top: 32px;
+}
+.dock-skel-bubble {
+  display: block;
+  height: 52px;
+  width: 62%;
+  border-radius: 24px 24px 24px 4px;
+  background: var(--slate-200);
+}
+.dock-skel-bubble--end {
+  align-self: flex-end;
+  border-radius: 24px 24px 4px 24px;
+  background: var(--slate-400);
+}
+.dock-skel-bubble:nth-child(3n) { width: 44%; }
+.dock-skel-bubble:nth-child(4n) { width: 76%; }
+
+/* Folio card — StyleMatters 2021 specimen (30px radius, soft shadow, hover grow). */
+.folio-card-demo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 450px;
+  max-width: 100%;
+  height: 450px;
+  max-height: min(450px, 100cqi);
+  overflow: hidden;
+}
+.folio-card-demo__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+.folio-card-demo__face {
+  box-shadow: 0 3px 10px 0 rgba(0, 0, 0, 0.15);
+  background-color: #f5f5f5;
+  background-size: cover;
+  background-position: center;
+  width: 400px;
+  max-width: calc(100% - 50px);
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 30px;
+  display: flex;
+  align-content: flex-end;
+  transition: box-shadow 0.25s, width 0.25s, height 0.25s, max-width 0.25s;
+}
+.folio-card-demo__link:hover .folio-card-demo__face {
+  box-shadow: 0 3px 20px 0 rgba(0, 0, 0, 0.15);
+  width: 415px;
+  max-width: calc(100% - 35px);
+  cursor: pointer;
+}
+.folio-card-demo__content {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  max-height: 175px;
+  margin: 30px;
+}
+.folio-card-demo__badge {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  box-sizing: content-box;
+  height: 15px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  color: #fff;
+  /* backdrop-filter is set inline — LightningCSS strips it from this file. */
+  background-color: rgba(0, 255, 255, 0.25);
+}
+.folio-card-demo__badge-text {
+  padding-left: 2px;
+  font-family: var(--font-archivo), Archivo, sans-serif;
+  font-weight: 600;
+  letter-spacing: 2px;
+  font-size: 14px;
+  line-height: 1;
+}
+.folio-card-demo__title {
+  color: #fff;
+  font-family: var(--font-archivo), Archivo, sans-serif;
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.15;
+  text-align: left;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  text-wrap: balance;
 }
 
 /* Logo demo: live Lottie mark with a segmented control to swap faces.
@@ -411,53 +689,25 @@
   gap: 16px;
   margin: 40px 0 12px;
 }
-.logo-demo-header h2 {
+.logo-demo-header h3 {
   margin: 0;
 }
 .logo-demo {
-  width: 88px;
-  height: 88px;
+  width: 200px;
+  height: 200px;
 }
 .logo-demo svg {
   display: block;
 }
 
-/* Segmented control — pill track with a sliding active option. */
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  background: rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 999px;
-}
-.segmented-option {
-  appearance: none;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 6px 16px;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  color: #555;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.segmented-option:hover {
-  color: #1a1a1a;
-}
-.segmented-option--active {
-  background: var(--surface);
-  color: #1a1a1a;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+/* ─── Buttons ────────────────────────────────────────────── */
+.ui-button,
+.ui-switch-row label,
+.dock-demo .mx-dock .dockInfoButton,
+.dock-demo .mx-dock .dockComposerField {
+  font-family: var(--font-inter), sans-serif;
 }
 
-/* ─── Buttons ────────────────────────────────────────────── */
 .ui-button-row {
   display: flex;
   flex-wrap: wrap;
@@ -466,11 +716,10 @@
 }
 .ui-button {
   appearance: none;
-  font-family: var(--font-archivo), 'Archivo', sans-serif;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-button);
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.2px;
+  letter-spacing: normal;
   padding: 13px 22px;
   border-radius: 40px;
   border: 1px solid transparent;
@@ -500,14 +749,13 @@
 .ui-button--primary:not(:disabled):hover {
   background: #333;
 }
-/* Secondary — hairline outline on white. */
 .ui-button--secondary {
   background: var(--surface);
-  border-color: #e5e7eb;
-  color: #1a1a1a;
+  border-color: var(--hairline);
+  color: var(--foreground);
 }
 .ui-button--secondary:not(:disabled):hover {
-  background: #f5f5f5;
+  background: var(--background-alt);
 }
 /* Ghost — text-only until hovered. */
 .ui-button--ghost {
@@ -518,122 +766,46 @@
   background: #f5f5f5;
 }
 
-/* ─── Inputs ─────────────────────────────────────────────── */
-/* Mirrors .chatInputField in public/components/NavBar.css. */
-.ui-field-stack {
+/* ─── Settings panel (pattern) ───────────────────────────── */
+/* ─── Switch ─────────────────────────────────────────────── */
+.ui-switch-list {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  width: 100%;
-  max-width: 380px;
+  width: min(100%, 280px);
 }
-.ui-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.ui-field-label {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  color: #666;
-}
-.ui-input {
-  width: 100%;
-  height: 52px;
-  padding: 0 18px;
-  font-family: var(--font-archivo), 'Archivo', sans-serif;
-  font-size: 16px;
-  color: #1a1a1a;
-  background: var(--surface);
-  border: 2px solid rgba(0, 0, 0, 0.15);
-  border-radius: 16px;
-  outline: none;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.ui-input::placeholder {
-  color: #999;
-}
-.ui-input:focus {
-  border-color: #1a1a1a;
-  box-shadow: 0 0 0 3px rgba(26, 26, 26, 0.08);
-}
-/* Composer — text field with an embedded, input-gated submit arrow. */
-.ui-composer {
-  position: relative;
+.ui-switch-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 12px 0;
 }
-.ui-composer-input {
-  padding-right: 56px;
+.ui-switch-row + .ui-switch-row {
+  border-top: 1px solid #ececec;
 }
-.ui-composer-submit {
-  position: absolute;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: #1a1a1a;
-  color: #fff;
+.ui-switch-row label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+  color: var(--foreground);
   cursor: pointer;
-  transition:
-    opacity 0.2s ease,
-    background 0.2s ease;
+  user-select: none;
 }
-.ui-composer-submit:not(:disabled):hover {
-  background: #333;
-}
-.ui-composer-submit:disabled {
-  opacity: 0.25;
+.ui-switch-row label.is-disabled {
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-/* ─── Card ───────────────────────────────────────────────── */
-/* Resting elevation combines the two card shadows from the Elevation section:
-   the wide "Folio card" lift + inset hairline, layered over the tighter
-   "Card hover" shadow. Radius is the 16px "Card" token. */
-.ui-card {
-  width: 100%;
-  max-width: 340px;
-  aspect-ratio: 3 / 2;
-  padding: 24px;
-  background: var(--surface);
-  border-radius: 16px;
-  box-shadow:
-    0 20px 40px rgba(0, 0, 0, 0.08),
-    0 12px 24px rgba(0, 0, 0, 0.08),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.04);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.ui-card:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 28px 52px rgba(0, 0, 0, 0.1),
-    0 16px 30px rgba(0, 0, 0, 0.1),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.04);
-}
-
 /* ─── Chat bubbles ───────────────────────────────────────── */
-/* Pulled verbatim from the production chatbot styles in
-   public/components/NavBar.css. The only additions are the .chat-demo-thread
-   wrapper (which stands in for the live .chatResponseLog, minus its hidden
-   animation state) and a few resets so the .system-prose p/a rules don't
-   bleed into the bubbles. Keep these in sync with NavBar.css. */
 .chat-demo-thread {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   width: 100%;
   max-width: 600px;
+  font: 400 var(--text-body) / var(--leading-body) var(--font-inter), sans-serif;
+  letter-spacing: normal;
 }
 .chat-demo-thread p {
   margin: 0;
@@ -650,7 +822,7 @@
 
 .chatQuery {
   background-color: #f5f5f5;
-  border-radius: 24px;
+  border-radius: 24px 24px 4px 24px;
   padding: 16px 24px;
 }
 
@@ -672,7 +844,7 @@
   min-width: 40px;
   min-height: 40px;
   margin: 0px;
-  border: 2px solid rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(0, 0, 0, 0.15);
   border-radius: 100%;
   background-color: #f5f5f5;
 }
@@ -680,289 +852,6 @@
 .chatResponseLogo {
   height: 30px;
   width: 30px;
-}
-
-.chatCardURL {
-  width: 100%;
-}
-/* The .system-prose a rule underlines links and fades them on hover; the card
-   uses a border-color hover instead. */
-.chatCardURL a,
-.chatCardURL a:hover {
-  text-decoration: none;
-  opacity: 1;
-}
-
-.chatSuggestionCard {
-  display: flex;
-  flex-direction: row;
-  max-width: 600px;
-  width: 100%;
-  height: 200px;
-  background-color: #f5f5f5;
-  border-radius: 40px;
-  padding: 0px;
-  border: 2px solid rgba(0, 0, 0, 0.15);
-  box-shadow: 0px 4px 30px rgba(0, 0, 0, 0.1);
-  transition: border 0.5s;
-}
-
-.chatSuggestionCard:hover {
-  border: 2px solid #06aeef;
-}
-
-.chatCardImageContainer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 150px;
-  height: 200px;
-  border-radius: 40px 0px 0px 40px;
-  overflow: hidden;
-}
-
-.chatCardImage {
-  height: 100%;
-}
-
-.chatCardTextBlock {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: 100%;
-  align-items: flex-start;
-  justify-content: left;
-  padding: 24px;
-}
-
-.chatCardHeader {
-  margin: 0px 0px 8px 0px;
-}
-
-.chatCardHeaderTitle {
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0px;
-  line-height: 1.2;
-  text-align: left;
-}
-
-.chatCardDescription {
-  margin: 0px;
-}
-
-.chatCardDescriptionText {
-  text-align: left;
-  font-size: 14px;
-  line-height: 1.2;
-}
-
-/* ─── Minimap (shared visual language with /blog) ────────── */
-.minimap {
-  position: fixed;
-  top: 50%;
-  left: 24px;
-  transform: translateY(-50%);
-  z-index: 100;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.minimap-notches {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 8px 6px;
-  cursor: pointer;
-}
-.minimap-notch {
-  width: 16px;
-  height: 2px;
-  background: #ccc;
-  border-radius: 1px;
-  transition: background 0.2s, width 0.2s;
-}
-.minimap-notch--sub {
-  width: 10px;
-}
-.minimap-notch--active {
-  background: #1a1a1a;
-}
-.minimap:hover .minimap-notch {
-  background: #999;
-}
-.minimap:hover .minimap-notch--active {
-  background: #1a1a1a;
-}
-.minimap-popover {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  margin-left: 8px;
-  background: var(--surface);
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  padding: 8px 0;
-  min-width: 200px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  white-space: nowrap;
-}
-/* Menu demo: the same popover, shown in normal flow (the live one is
-   position:fixed and revealed on Minimap hover). Defined after the base rule
-   so the static override wins on source order. */
-.minimap-popover--demo {
-  position: static;
-  left: auto;
-  margin-left: 0;
-}
-/* The demo lives inside .system-prose, whose `a` rule (underline, hover
-   opacity) out-specifies .minimap-link. Restore the real link styling. */
-.minimap-popover--demo .minimap-link {
-  text-decoration: none;
-}
-.minimap-popover--demo .minimap-link:hover {
-  opacity: 1;
-}
-.minimap-link {
-  display: block;
-  padding: 6px 16px;
-  font-size: 13px;
-  color: #666;
-  text-decoration: none;
-  transition: color 0.15s, background 0.15s;
-}
-.minimap-link--sub {
-  padding-left: 28px;
-  font-size: 12px;
-}
-.minimap-link:hover {
-  color: #1a1a1a;
-  background: #f5f5f5;
-}
-.minimap-link--active {
-  color: #1a1a1a;
-  font-weight: 600;
-}
-
-/* Reverb variant. Notch widths are set inline (see Minimap.tsx); the rules
-   here cover layout, color, and the label card. */
-.minimap--reverb .minimap-notches {
-  position: relative;
-  gap: 2px;
-  padding: 0;
-  align-items: flex-start;
-}
-.minimap-notch-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 34px; /* constant, so the label anchors at a fixed x as bars grow */
-  padding: 3px 0;
-  cursor: pointer;
-  text-decoration: none;
-}
-.minimap--reverb .minimap-notch {
-  display: block;
-}
-/* While hovering the rail, only the hovered notch goes dark — the scroll-active
-   notch drops to grey so there's a single point of emphasis. */
-.minimap--reverb:hover .minimap-notch {
-  background: #ccc;
-}
-.minimap--reverb .minimap-notch-row--hovered .minimap-notch {
-  background: #1a1a1a;
-}
-/* Transitions make moving down the rail read as one label morphing rather
-   than a new card popping in per notch. */
-.minimap-label {
-  --minimap-label-blur: 2px;
-  position: absolute;
-  left: 100%;
-  top: 0;
-  margin-left: 12px;
-  box-sizing: content-box;
-  background: var(--surface);
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 13px;
-  color: #1a1a1a;
-  white-space: nowrap;
-  overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  pointer-events: none;
-  opacity: 0;
-  transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.2s ease;
-}
-.minimap-label--visible {
-  opacity: 1;
-}
-/* Outgoing copy overlays absolutely so it can roll away without widening the
-   content-fit box. */
-.minimap-label-reel {
-  position: relative;
-  display: inline-block;
-}
-.minimap-label-text {
-  display: inline-block;
-  white-space: nowrap;
-}
-.minimap-label-text--out {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-.minimap-label-text--in.is-down {
-  animation: minimap-label-in-down 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.minimap-label-text--in.is-up {
-  animation: minimap-label-in-up 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.minimap-label-text--out.is-down {
-  animation: minimap-label-out-down 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.minimap-label-text--out.is-up {
-  animation: minimap-label-out-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-@keyframes minimap-label-in-down {
-  from { opacity: 0; filter: blur(var(--minimap-label-blur)); transform: translateY(70%); }
-  to { opacity: 1; filter: blur(0); transform: none; }
-}
-@keyframes minimap-label-in-up {
-  from { opacity: 0; filter: blur(var(--minimap-label-blur)); transform: translateY(-70%); }
-  to { opacity: 1; filter: blur(0); transform: none; }
-}
-@keyframes minimap-label-out-down {
-  from { opacity: 1; filter: blur(0); transform: none; }
-  to { opacity: 0; filter: blur(var(--minimap-label-blur)); transform: translateY(-70%); }
-}
-@keyframes minimap-label-out-up {
-  from { opacity: 1; filter: blur(0); transform: none; }
-  to { opacity: 0; filter: blur(var(--minimap-label-blur)); transform: translateY(70%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .minimap-label {
-    transition: opacity 0.2s ease;
-  }
-  .minimap-label-text--in,
-  .minimap-label-text--out {
-    animation: none;
-  }
-  .minimap-label-text--out {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .minimap {
-    display: none;
-  }
 }
 
 /* ─── Responsive ─────────────────────────────────────────── */
@@ -982,9 +871,143 @@
 }
 @media (max-width: 640px) {
   .system-header h1 {
-    font-size: 30px;
+    font-size: var(--text-h1-sm);
   }
   .system-prose {
-    font-size: 15px;
+    font-size: var(--text-body-sm);
+  }
+  .type-specimen-sample {
+    font-size: min(var(--sample-size, 16px), 64px);
+  }
+  .component-preview-canvas--block {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .type-families {
+    column-gap: 16px;
+  }
+  .type-family-ag {
+    font-size: calc(44px * var(--family-scale, 1));
+  }
+  .type-family-set {
+    font-size: calc(14px * var(--family-scale, 1));
+  }
+}
+
+/* ─── Carousel stepper (folio chrome, parked) ─────────────── */
+.carousel-stepper-demo {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 0;
+}
+
+.carousel-stepper-demo__stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.carousel-stepper-demo__pill {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 60px;
+  padding: 0 22px;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #1a1a1a;
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.32),
+    0 4px 12px oklch(0.25 0.04 260 / 0.12);
+}
+
+.carousel-stepper-demo__pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+.carousel-stepper-demo__dot {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, #1a1a1a 22%, transparent);
+  cursor: pointer;
+  transition:
+    width 0.4s cubic-bezier(0.645, 0.045, 0.355, 1),
+    background 0.15s ease;
+}
+
+.carousel-stepper-demo__dot:hover:not(.is-active) {
+  background: color-mix(in srgb, #1a1a1a 40%, transparent);
+}
+
+.carousel-stepper-demo__dot.is-active {
+  width: 40px;
+  background: color-mix(in srgb, #1a1a1a 14%, transparent);
+}
+
+.carousel-stepper-demo__dot-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 999px;
+  background: #1a1a1a;
+  pointer-events: none;
+}
+
+.carousel-stepper-demo__dot.is-active .carousel-stepper-demo__dot-fill[data-progress='done'] {
+  width: 100%;
+}
+
+.carousel-stepper-demo__dot.is-active .carousel-stepper-demo__dot-fill[data-progress='run'] {
+  width: 10px;
+  animation-name: carousel-stepper-demo-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes carousel-stepper-demo-fill {
+  from {
+    width: 10px;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.carousel-stepper-demo__dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-stepper-demo__dot,
+  .carousel-stepper-demo__dot-fill {
+    transition: none;
+    animation: none !important;
   }
 }

@@ -4,20 +4,22 @@ import matter from 'gray-matter';
 import type { Metadata } from 'next';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import type { MDXComponents } from 'mdx/types';
+import { Badge, LLMLoader } from '@mvxmxm/maxos';
+import '@mvxmxm/maxos/badge.css';
+import '@mvxmxm/maxos/llm-loader.css';
 import Minimap from '../blog/Minimap';
-import {
-  Swatches,
-  Swatch,
-  RadiusBox,
-  Type,
-} from './components/TokenSwatch';
+import { Families, Type } from './components/TokenSwatch';
 import { Palette } from './components/ColorScale';
 import { ComponentPreview } from './components/ComponentPreview';
 import { AnchorHeading } from './components/AnchorHeading';
-import { LogoDemo, NavDemo, MenuDemo } from './components/ChromeDemos';
-import { ButtonDemo, InputDemo } from './components/FormDemos';
-import { CardDemo } from './components/CardDemos';
+import { LogoDemo, DockDemo, SegmentedControllerDemo, MenuDemo } from './components/ChromeDemos';
+import { ButtonDemo, KbdDemo, SwitchDemo } from './components/FormDemos';
+import { CardDemo } from './components/CardDemo';
+import { SettingsPanelDemo } from './components/SettingsPanelDemo';
+import { SliderGeneralDemo } from './components/SliderGeneralDemo';
+import { SliderScaleDemo } from './components/SliderScaleDemo';
 import { ChatDemo } from './components/ChatDemos';
+import { CarouselStepperDemo } from './components/CarouselStepperDemo';
 import './system.css';
 
 // Unlisted reference page: live at /system, but kept out of search + AI crawlers.
@@ -46,19 +48,25 @@ const mdxComponents: MDXComponents = {
     );
   },
   // Doc helpers
-  Swatches,
-  Swatch,
   Palette,
-  RadiusBox,
+  Families,
   Type,
   ComponentPreview,
   LogoDemo,
-  NavDemo,
+  DockDemo,
+  SegmentedControllerDemo,
+  SliderScaleDemo,
+  SliderGeneralDemo,
   MenuDemo,
   ButtonDemo,
-  InputDemo,
+  SwitchDemo,
+  KbdDemo,
+  Badge,
   CardDemo,
   ChatDemo,
+  CarouselStepperDemo,
+  LLMLoader,
+  SettingsPanelDemo,
 };
 
 export default function SystemPage() {
@@ -68,7 +76,7 @@ export default function SystemPage() {
 
   return (
     <article className="system-page">
-      <Minimap selector=".system-prose h2[id], .system-prose h3[id]" reverb />
+      <Minimap selector=".system-prose h2[id], .system-prose h3[id]" />
       <header className="system-header">
         <div className="system-header-eyebrow">{data.eyebrow ?? 'Design System'}</div>
         <h1>{data.title ?? 'Design System'}</h1>

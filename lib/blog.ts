@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
 
-const BLOG_DIR = path.join(process.cwd(), 'content', 'blog');
+const BLOG_DIR = path.join(process.cwd(), 'content', 'folio', 'writing');
 
 export function formatBlogDate(dateStr: string): string {
   const [year, month, day] = dateStr.split('-').map(Number);

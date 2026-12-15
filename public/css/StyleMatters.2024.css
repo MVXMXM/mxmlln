@@ -1,12 +1,56 @@
 @charset "UTF-8";
 	
+/* Same gradient on the document so iOS 26 chrome has live pixels to
+   show through Liquid Glass — a solid html color samples as a gray slab.
+   gradeBG is position:fixed; inset:0 so it covers the visual viewport
+   without 100dvh/100lvh height math (absolute + % height collapsed). */
 html, body {
 	scroll-behavior: smooth;
+	margin: 0;
 	top: 0px;
 	left: 0px;
-	width: 100vw;
-	height: 100dvh;
-	overflow-x: hidden;
+	width: 100%;
+	min-height: 100%;
+	min-height: 100lvh;
+	overflow-x: clip;
+	background-color: oklch(0.86 0.027 260);
+	background-image: linear-gradient(10deg, oklch(0.86 0.042 220), oklch(0.82 0.04 275), oklch(0.84 0.032 345), oklch(0.93 0.023 285));
+	background-size: 400% 400%;
+	animation: gradient 5s ease infinite;
+}
+
+/* Native document bar paints its track with the canvas color, a purple
+   lane beside the fixed grade. Hide that bar and draw a thumb over the page. */
+html.overlayScroll,
+html.overlayScroll body {
+	scrollbar-width: none;
+}
+
+.scrollThumb {
+	position: fixed;
+	z-index: 1200;
+	top: 0;
+	right: 4px;
+	width: 4px;
+	border-radius: 999px;
+	background: gray;
+	opacity: 0.7;
+	cursor: grab;
+	touch-action: none;
+}
+
+.scrollThumb.is-off {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.scrollThumb:active {
+	cursor: grabbing;
+}
+
+body * {
+	scrollbar-width: thin;
+	scrollbar-color: gray transparent;
 }
 
 button:disabled {
@@ -16,32 +60,49 @@ button:disabled {
 .gradeBG {
 	position: fixed;
 	z-index: 1;
-	top: 0px;
-	left: 0px;
-	width: 100vw;
-	height: 100dvh;
+	inset: 0;
+	width: auto;
+	height: auto;
 	overflow: hidden;
-	background: linear-gradient(10deg, #30d6ff, #5357EB, #DD8ABA, #D8D8FF);
-	/* background: linear-gradient(10deg, #aeebfa, #ccc4fb, #fde1d8, #fdcad9); */
+	background: linear-gradient(10deg, oklch(0.86 0.042 220), oklch(0.82 0.04 275), oklch(0.84 0.032 345), oklch(0.93 0.023 285));
 	background-size: 400% 400%;
 	animation: gradient 5s ease infinite;
 	filter: contrast(1.1) brightness(1.1) url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxmaWx0ZXIgaWQ9Im4iPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjU1IiBudW1PY3RhdmVzPSIzIiBzdGl0Y2hUaWxlcz0ic3RpdGNoIj48L2ZlVHVyYnVsZW5jZT48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWx0ZXI9InVybCgjbikiIG9wYWNpdHk9IjAuMzMiLz48L3N2Zz4=);
 	will-change: background-position;
 }
 
+
 .gradeFront {
 	position: fixed;
 	z-index: 2;
 	top: 50%;
 	left: 50%;
-	transform: translate(-50%, -50%);
-	width: 525px;
-	height: 525px;
-	/* width: calc( 100vw - 8px ); */
-	/* height: calc( 100dvh - 8px ); */
+	width: 100%;
+	height: 100%;
+	transform: translate(-50%, -50%) scale(0);
+	border-radius: 400px;
 	background-color: rgba(255, 255, 255, 0.75);
+	opacity: 0;
 	overflow: hidden;
 	filter: blur(150px) contrast(1.1) brightness(1.1) url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxmaWx0ZXIgaWQ9Im4iPjxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjU1IiBudW1PY3RhdmVzPSIzIiBzdGl0Y2hUaWxlcz0ic3RpdGNoIj48L2ZlVHVyYnVsZW5jZT48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWx0ZXI9InVybCgjbikiIG9wYWNpdHk9IjAuMjUiLz48L3N2Zz4=);
+}
+
+/* body > beats base .gradeFront { opacity:0; scale(0) } after deferred sheets.
+   Keep in sync with the homepage stage first-paint styles. */
+@media (max-width: 768px) {
+	html,
+	body {
+		background-color: oklch(0.93 0.034 285);
+	}
+	body > .gradeFront {
+		width: 100%;
+		height: 100%;
+		transform: translate(-50%, -50%) scale(1);
+		border-radius: 0;
+		opacity: 1;
+		background-color: rgba(255, 255, 255, 0.85);
+		pointer-events: none;
+	}
 }
 
 @keyframes gradient {
@@ -59,11 +120,11 @@ button:disabled {
 .IntroLoader {
 	position: absolute;
 	z-index: 9999;
-	width: 0px;
-	height: 0px;
+	width: 300px;
+	height: 300px;
 	top: 50%;
 	left: 50%;
-	transform: translate(-50%, -50%);
+	transform: translate(-50%, -50%) scale(0);
 }
 
 .gradient-blur {
@@ -328,17 +389,30 @@ h3 {
 	position: absolute;
 	border-radius: 24px;
 	border: #ffffff 8px solid;
-	box-shadow: 0px 3px 30px 0px rgba(0, 0, 0, .025);
+	box-shadow: 0 4px 12px oklch(0.25 0.04 260 / 0.12);
 	width: 35%;
-	cursor: url('../js/IntenseImages/plus_cursor.png') 25 25, pointer;
+	cursor: url('../assets/icons/plus_cursor-48.png') 24 24, pointer;
+	transition: box-shadow 0.25s ease;
 }
 
-#cardZoom {
-	cursor: url('../js/IntenseImages/plus_cursor.png') 25 25, pointer;
+.timelinePhoto:hover {
+	box-shadow: 0 14px 36px oklch(0.25 0.04 260 / 0.18);
 }
 
-#cardLinkOut {
-	cursor: url('../assets/icons/LinkOutFill50.png') 25 25, pointer;
+/* Safari won't inherit cursor:url(); hover hits .CardInnerContainer / .card-cursor-hit. */
+#cardZoom,
+#cardZoom * {
+	cursor: url('../assets/icons/plus_cursor-48.png') 24 24, pointer;
+}
+
+#cardPlay,
+#cardPlay * {
+	cursor: url('../assets/icons/PlayFill50-48.png') 24 24, pointer;
+}
+
+#cardLinkOut,
+#cardLinkOut * {
+	cursor: url('../assets/icons/LinkOutFill50-48.png') 24 24, pointer;
 }
 
 .card-blog-link {
@@ -424,7 +498,33 @@ h3 {
 	flex-direction: column;
 	align-items: center;
 	width:100%;
+	min-height: 100lvh;
 	padding-bottom: 0px;
+}
+
+.TitleBlock3 .Name {
+	line-height: 32px;
+}
+
+.TitleBlock3 .Title {
+	line-height: 32px;
+}
+
+@media (min-width: 1000px) {
+	.TitleBlock3 .Title {
+		line-height: 48px;
+	}
+}
+
+.Title {
+	font-family: Archivo;
+	font-weight: 800;
+	letter-spacing: 0px;
+	line-height: 1.1;
+	color: #1a1a1a;
+	background: none;
+	mix-blend-mode: soft-light;
+	opacity: 0.5;
 }
 
 .ampersand {
@@ -597,18 +697,8 @@ body {
 	
 .Title {
 	padding-left: 30px;
-	font-family: Archivo;
-	font-weight: 800;
-	letter-spacing: 0px;
 	font-size: 28px;
-	line-height: 1.1;
 	width: 450px;
-	background: linear-gradient(90deg, #19008b, #2D00F7, #6A00F4, #8900F2, #A100F2, #6d008e, #B100E8, #BC00DD, #7f007f);
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-	background-size: 400% 400%;
-	animation: gradient 10s ease infinite;
 }
 	
 .Desc {
@@ -770,19 +860,9 @@ hr {
 	
 .Title {
 	padding-left: 35px;
-	font-family: Archivo;
-	font-weight: 800;
-	letter-spacing: 0px;
 	font-size: 44px;
-	line-height: 1.1;
-	background: linear-gradient(90deg, #19008b, #2D00F7, #6A00F4, #8900F2, #A100F2, #6d008e, #B100E8, #BC00DD, #7f007f);
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-	background-size: 400% 400%;
-	animation: gradient 10s ease infinite;
 }
-	
+
 .Desc {
 	/*padding-left: 35px;*/
 	font-family: Archivo;
@@ -797,7 +877,7 @@ hr {
 	align-content: center;
 	justify-content: center;
 	width: 250px;
-	}	
+	}
 	
 .Logo {
 	height: 180px;
@@ -931,21 +1011,6 @@ hr {
 .ampersand {
 	font-size: 44px;
 }	
-	
-.Title {
-	padding-left: 35px;
-	font-family: Archivo;
-	font-weight: 800;
-	letter-spacing: 0px;
-	font-size: 44px;
-	line-height: 1.1;
-	background: linear-gradient(90deg, #19008b, #2D00F7, #6A00F4, #8900F2, #A100F2, #6d008e, #B100E8, #BC00DD, #7f007f);
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-	background-size: 400% 400%;
-	animation: gradient 10s ease infinite;
-}
 	
 .Desc {
 	/*padding-left: 35px;*/
@@ -1324,11 +1389,12 @@ input:focus {
 	will-change: transform, opacity;
 }	
 	
-.CardInnerContainer:hover {
-	box-shadow: 0px 3px 20px 0px rgba(0, 0, 0, .15);
-	width: 415px;
-	height: 415px;
-	/* cursor: pointer; */
+@media (min-width: 769px) {
+	.CardInnerContainer:hover {
+		box-shadow: 0px 3px 20px 0px rgba(0, 0, 0, .15);
+		width: 415px;
+		height: 415px;
+	}
 }
 	
 .CardContent {
@@ -1376,7 +1442,8 @@ input:focus {
 	font-family: Archivo;
 	font-weight: 600;
 	letter-spacing: 2px;
-	font-size: 14px;	
+	font-size: 14px;
+	text-transform: uppercase;
 }	
 	
 .CardTitle {
@@ -1386,4 +1453,139 @@ input:focus {
 	font-size: 32px;
 	text-shadow: 0px 3px 10px rgba(0, 0, 0, .25);
 	text-align: left;
+}
+
+.lightbox {
+	position: fixed;
+	inset: 0;
+	z-index: 10050;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	backdrop-filter: blur(28px);
+	-webkit-backdrop-filter: blur(28px);
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.2s ease;
+}
+
+.lightbox.is-open {
+	opacity: 1;
+}
+
+.lightbox-stage {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	opacity: 0;
+	will-change: transform, opacity;
+}
+
+.lightbox-hint {
+	pointer-events: none;
+	position: absolute;
+	top: -44px;
+	left: 50%;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	opacity: 0;
+	transform: translateX(-50%);
+	font-family: Archivo, sans-serif;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1;
+	color: #ffffff;
+	white-space: nowrap;
+	transition: opacity 0.35s ease;
+}
+
+.lightbox-hint kbd {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 18px;
+	padding: 0 4px;
+	border-radius: 4px;
+	border: 1px solid rgba(0, 0, 0, 0.14);
+	background: #ffffff;
+	box-shadow: 0 1px 0 rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+	font-family: Archivo, sans-serif;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	line-height: 1;
+	color: #1a1a1a;
+}
+
+.lightbox.is-hint .lightbox-hint {
+	opacity: 1;
+}
+
+.lightbox-player {
+	overflow: hidden;
+	cursor: default;
+	background: #000;
+	border: 10px solid #ffffff;
+	border-radius: 24px;
+	width: min(90vw, 151vh, 1280px);
+	aspect-ratio: 16 / 9;
+	box-shadow: 0 0 30px rgba(0, 0, 0, 0.15);
+	transform: translateY(0);
+	transition: transform 0.35s ease;
+}
+
+.lightbox.is-hint .lightbox-player {
+	transform: translateY(8px);
+}
+
+.lightbox-player iframe,
+.lightbox-player video,
+.lightbox-player img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+.lightbox-player.is-image,
+.lightbox-player.is-file-video {
+	width: auto;
+	max-width: min(90vw, 1280px);
+	max-height: min(85vh, 1280px);
+	aspect-ratio: auto;
+	background: #000;
+}
+
+.lightbox-player.is-image img,
+.lightbox-player.is-file-video video {
+	width: auto;
+	height: auto;
+	max-width: min(90vw, 1280px);
+	max-height: min(85vh, 1280px);
+	object-fit: contain;
+}
+
+@media (min-width: 640px) {
+	.lightbox-player {
+		width: min(93.5vw, 160vh, 1280px);
+	}
+}
+
+@media (max-width: 639px) {
+	.lightbox-hint {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lightbox,
+	.lightbox-stage,
+	.lightbox-hint,
+	.lightbox-player {
+		transition: none;
+	}
 }
