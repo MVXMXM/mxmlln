@@ -21,7 +21,6 @@ export type FolioCard = {
   header: string
   /** Short retrieval blurb for System 1 / System 2. */
   description?: string
-  urls?: string[]
 }
 
 export const FOLIO_CARDS: FolioCard[] = [
@@ -35,7 +34,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.thetokyoiter.com/2016-2020#/gallerymx/",
     header: "Cover animation",
     description: "An animated ramen cover illustration for The Tokyoiter.",
-    urls: ["https://www.thetokyoiter.com/2016-2020#/gallerymx", "./assets/img/Ramen.webm", "./assets/img/Ramen.gif", "/assets/img/Ramen.gif"],
   },
   {
     id: "milan-records-ryuichi-sakamoto-music-video",
@@ -47,7 +45,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.youtube.com/watch?v=BbvRQ7c-8IU",
     header: "Ryuichi Sakamoto music video",
     description: "A music video for Ryuichi Sakamoto's Andata remix by Electric Youth, produced with Milan Records & Roast 'n Post.",
-    urls: ["https://www.youtube.com/watch?v=BbvRQ7c-8IU", "./assets/AndataFill.webm", "https://www.youtube.com/watch?v=i1jvn3bsmem"],
   },
   {
     id: "consequence-ft-royce-da-5-9-cover",
@@ -58,7 +55,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Consequence ft. Royce Da 5'9\" cover",
     description: "An animated cover for Consequence featuring Royce Da 5'9\".",
-    urls: ["./assets/img/ConsABN.webm", "./assets/img/consabn_v4.gif", "/assets/img/ConsABN_v4.gif"],
   },
   {
     id: "saud-ft-king-los-visualizer",
@@ -70,7 +66,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.youtube.com/watch?v=yINnHHAg6LQ",
     header: "SAÜD ft. King Los visualizer",
     description: "A music visualizer for SAÜD featuring King Los.",
-    urls: ["https://www.youtube.com/watch?v=yINnHHAg6LQ", "./assets/img/Saud.webm", "./assets/img/Saud.gif", "/assets/img/Saud.gif"],
   },
   {
     id: "giphy-various-gif-commissions",
@@ -82,7 +77,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://giphy.com/MaximillianNYC",
     header: "My GIPHY profile",
     description: "Animated GIFs with over two billion views, including commissions for Giphy/Meta & ACE Hotel.",
-    urls: ["https://giphy.com/MaximillianNYC", "./assets/img/Bangkok.webm", "./assets/img/Bangkok.gif", "/assets/img/Bangkok.gif"],
   },
   {
     id: "ace-hotel-artist-in-residence-commission",
@@ -94,7 +88,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.youtube.com/watch?v=6E9SNenPAkU",
     header: "Artist-in-residence commission",
     description: "An animated artist-in-residence commission for ACE Hotel.",
-    urls: ["https://www.youtube.com/watch?v=6E9SNenPAkU", "./assets/img/Ace.webm", "./assets/img/Ace.gif", "/assets/img/Ace.gif"],
   },
   {
     id: "8tracks-playlists-by-people-campaign",
@@ -105,7 +98,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "\"Playlists by People\" campaign",
     description: "An animated Playlists by People campaign for 8tracks.",
-    urls: ["./assets/img/HomeAnimation8tracks.webm", "./assets/img/HomeAnimation_v1_AltColors500.gif", "/assets/img/HomeAnimation_v1_AltColors500.gif"],
   },
   {
     id: "8tracks-still-listening-graphic",
@@ -116,7 +108,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "\"Still listening?\" graphic",
     description: "An animated Still listening? graphic for 8tracks.",
-    urls: ["./assets/img/StillListening.webm", "./assets/img/StillListening_v2_Square.gif", "/assets/img/StillListening_v2_Square.gif"],
   },
   {
     id: "a-tribe-called-quest-monogram",
@@ -127,7 +118,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Monogram",
     description: "A monogram for A Tribe Called Quest.",
-    urls: ["./assets/id/ATCQ_v66E.card.webp", "./assets/id/ATCQ_v66E.webp", "./assets/id/ATCQ_v66E.jpeg", "/assets/id/ATCQ_v66E.jpeg"],
   },
   {
     id: "athenian-logomark",
@@ -138,7 +128,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Logomark",
     description: "A logomark for Athenian.",
-    urls: ["./assets/id/Athenian_EditP.card.webp", "./assets/id/Athenian_EditP.webp", "./assets/id/Athenian5editB.jpeg", "./assets/id/Athenian_EditP.jpeg", "/assets/id/Athenian5editB.jpeg"],
   },
   {
     id: "8tracks-mission-statement",
@@ -149,7 +138,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Mission statement",
     description: "An illustrated mission statement for 8tracks.",
-    urls: ["./assets/img/VinylEyeInsta.card.webp", "./assets/img/VinylEyeInsta.webp", "./assets/id/VinylEyeInsta.jpeg", "/assets/id/VinylEyeInsta.jpeg"],
   },
   {
     id: "8tracks-anniversary-poster",
@@ -160,7 +148,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Anniversary poster",
     description: "An anniversary poster for 8tracks.",
-    urls: ["./assets/id/8tracksTape.card.webp", "./assets/id/8tracksTape.webp", "./assets/id/8tracksTape.jpeg", "./assets/id/8tracksTape3.jpeg", "/assets/id/8tracksTape.jpeg"],
   },
   {
     id: "8tracks-iconset",
@@ -171,7 +158,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Iconset",
     description: "An icon set for 8tracks.",
-    urls: ["./assets/img/8tracksIcons.card.webp", "./assets/img/8tracksIcons.webp", "./assets/id/8tracksIcons.jpeg", "/assets/id/8tracksIcons.jpeg"],
   },
   {
     id: "8tracks-branded-sketchbooks",
@@ -182,7 +168,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Branded sketchbooks",
     description: "Branded sketchbooks for 8tracks.",
-    urls: ["./assets/id/8tracksSketchbooks.card.webp", "./assets/id/8tracksSketchbooks.webp", "./assets/id/8tracksSketchbooks.jpeg", "/assets/id/8tracksSketchbooks.jpeg"],
   },
   {
     id: "lost-cat-logomark",
@@ -193,7 +178,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Logomark",
     description: "A neon logomark for Lost Cat.",
-    urls: ["./assets/id/LostCatNeon1.card.webp", "./assets/id/LostCatNeon1.webp", "./assets/id/LostCatNeon1.jpeg", "/assets/id/LostCatNeon1.jpeg"],
   },
   {
     id: "lost-cat-logotypes",
@@ -204,7 +188,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Logotypes",
     description: "Logotypes for Lost Cat.",
-    urls: ["./assets/id/LostCatLogos.webm", "./assets/id/ids.webp", "./assets/id/LostCatLogos.gif", "/assets/id/LostCatLogos.gif"],
   },
   {
     id: "lost-cat-guerrilla-marketing",
@@ -215,7 +198,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Guerrilla marketing",
     description: "Guerrilla marketing ads & street posters for Lost Cat.",
-    urls: ["./assets/id/LostCatAds.card.webp", "./assets/id/LostCatAds.webp", "./assets/id/LostCatAds.jpeg", "/assets/id/LostCatAds.jpeg"],
   },
   {
     id: "lost-cat-catintosh-graphic",
@@ -226,7 +208,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Catintosh graphic",
     description: "A Catintosh computer illustration for Lost Cat.",
-    urls: ["./assets/img/Catintosh.card.webp", "./assets/img/Catintosh.webp", "./assets/img/Catintosh.jpeg", "/assets/img/Catintosh.jpeg"],
   },
   {
     id: "labor-graphic-tee",
@@ -237,7 +218,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Graphic tee",
     description: "A graphic tee for Labor.",
-    urls: ["./assets/id/LaborShirt1.card.webp", "./assets/id/LaborShirt1.webp", "./assets/id/LaborShirt1.jpeg", "./assets/id/LaborShirt2.jpeg", "/assets/id/LaborShirt2.jpeg"],
   },
   {
     id: "blue-london-brand-kit",
@@ -248,7 +228,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Brand kit",
     description: "A brand kit for Blue London.",
-    urls: ["./assets/id/BlueLondon.webm", "./assets/id/BlueLondon.gif", "/assets/id/BlueLondon.gif"],
   },
   {
     id: "information-data-systems-logotype",
@@ -259,7 +238,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Logotype",
     description: "A logotype for Information Data Systems.",
-    urls: ["./assets/id/IDS.card.webp", "./assets/id/IDS.webp", "./assets/id/lostcatlogos.webm", "./assets/id/IDS.png", "/assets/id/IDS.png"],
   },
   {
     id: "west-point-rugby-crest",
@@ -270,7 +248,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Rugby crest",
     description: "A rugby crest for West Point.",
-    urls: ["./assets/id/WestPoint.card.webp", "./assets/id/WestPoint.webp", "./assets/id/WestPoint.jpeg", "./assets/id/WestPointHelmet.jpeg", "/assets/id/WestPointHelmet.jpeg"],
   },
   {
     id: "damn-jackals-band-logo",
@@ -281,7 +258,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Band logo",
     description: "A band logo for Damn Jackals.",
-    urls: ["./assets/id/DamnJackals_VinylMock.card.webp", "./assets/id/DamnJackals_VinylMock.webp", "./assets/id/DamnJackals_VinylMock.jpeg", "/assets/id/DamnJackals_VinylMock.jpeg"],
   },
   {
     id: "bitter-layout-aie-worlds-fair",
@@ -293,7 +269,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.youtube.com/watch?v=BZtD0yYAgCQ",
     header: "The Bitter Layout @ AIE World's Fair",
     description: "A talk on The Bitter Layout at AIE World's Fair.",
-    urls: ["https://www.youtube.com/watch?v=BZtD0yYAgCQ", "./assets/BitterLayoutSML.webm"],
   },
   {
     id: "workspaces-visits-my-home-office",
@@ -305,7 +280,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.workspaces.xyz/p/299-maximillian-piras",
     header: "Interview with Workspaces.XYZ",
     description: "Workspaces.XYZ asks me about my home office & my favorite gear.",
-    urls: ["https://www.workspaces.xyz/p/299-maximillian-piras", "./assets/Workspace.card.webp", "./assets/Workspace.webp"],
   },
   {
     id: "can-nfts-save-artists-from-ai",
@@ -317,7 +291,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.youtube.com/watch?v=fiQfhegWbPA",
     header: "Can NFTs save artists from AI?",
     description: "A talk asking whether NFTs can save artists from AI.",
-    urls: ["https://www.youtube.com/watch?v=fiQfhegWbPA", "./assets/NFTNYCTalkSq.card.webp", "./assets/NFTNYCTalkSq.webp"],
   },
   {
     id: "experience-by-design-asks-me-about-ai-ux",
@@ -329,7 +302,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://play.headliner.app/podcast/8ee932b5444f4cb186230b1a2a8b0cf9/episode/lne%3Ac84e42238ce24001b7a1fba3365c50c7",
     header: "Experience by Design asks me about AI, UX, & our creative future",
     description: "A podcast conversation about AI, UX, & the creative future.",
-    urls: ["https://play.headliner.app/podcast/8ee932b5444f4cb186230b1a2a8b0cf9/episode/lne%3Ac84e42238ce24001b7a1fba3365c50c7", "./assets/Dribbble.png"],
   },
   {
     id: "product-explained-asks-me-about-headliner",
@@ -341,7 +313,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://play.headliner.app/podcast/1de99e587cbc4afb87a2ae11cad50688/episode/https%3A%2F%2Fpinecast.com%2Fguid%2F25ad7cbb-cfcf-4c8f-b2a9-e9513aca0989",
     header: "Product, Explained S2E2 - Maximillian Piras, Explained",
     description: "In this podcast, Jeff Leff & Mike Alcazarin interview me about my role at Headliner where I lead cross-platform UI & UX. Headliner is a video creation tool designed for audio creators to make audio easily shareable across the web by automatically transforming audio clips, like this, into engaging videos. We also talk about the importance of side projects, user research, & the latest podcasting trends.",
-    urls: ["https://play.headliner.app/podcast/1de99e587cbc4afb87a2ae11cad50688/episode/https%3A%2F%2Fpinecast.com%2Fguid%2F25ad7cbb-cfcf-4c8f-b2a9-e9513aca0989", "./assets/VideoFiles.card.webp", "./assets/VideoFiles.webp", "./assets/VideoFiles.png", "/assets/VideoFiles.png"],
   },
   {
     id: "designing-ai-beyond-conversational-interfaces",
@@ -359,7 +330,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "When words cannot describe: AI beyond conversational UI",
     description:
       "Many suggest LLMs necessitate a shift from graphical interfaces to conversational ones; however, plenty of evidence suggests conversation is a poor interface for many interaction patterns. How can we shape the future of human-computer interaction beyond conversation alone?",
-    urls: ["/blog/designing-ai-beyond-conversational-interfaces", "./assets/Abstraction.card.webp", "./assets/Abstraction.webp", "./assets/Abstraction.gif", "/assets/Abstraction.gif", "./assets/Abstraction.webm"],
   },
   {
     id: "friction-feature-machine-learning-algorithms",
@@ -373,7 +343,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "Using Friction As A Feature In Machine Learning Algorithms",
     description:
       "A common assumption in user experience design is that less friction makes apps more delightful. But in practice, the happy path isn't always the smoothest. Adding strategic friction to interfaces can lead to profound efficiency gains in machine learning algorithms, ultimately leading to better personalization.",
-    urls: ["/blog/friction-feature-machine-learning-algorithms", "./assets/Friction3.card.webp", "./assets/Friction3.webp"],
   },
   {
     id: "designing-algorithm-friendly-interfaces",
@@ -387,7 +356,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "Designing algorithm-friendly interfaces",
     description:
       "As artificially intelligent experiences become commonplace, designers must craft interfaces to empower them.",
-    urls: ["/blog/designing-algorithm-friendly-interfaces", "./assets/Algo.card.webp", "./assets/Algo.webp", "./assets/Algo.png", "/assets/Algo.png"],
   },
   {
     id: "redesigning-a-breaking-twitter",
@@ -401,7 +369,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "Redesigning a breaking Twitter",
     description:
       "As Elon Musk burns down the Twitter we know, will a drastically different user experience emerge from the ashes?",
-    urls: ["/blog/redesigning-a-breaking-twitter", "https://uxdesign.cc/redesigning-a-breaking-twitter-4521b258e5aa", "/blog/redesigning-a-breaking-twitter/hero.png"],
   },
   {
     id: "video-calls-beyond-conference-rooms",
@@ -415,7 +382,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "Video calls beyond conference rooms",
     description:
       "Video conferencing's antiquated UX doesn't fit today's use cases, could new designs with engaging spatial interfaces change that?",
-    urls: ["/blog/video-calls-beyond-conference-rooms", "https://uxdesign.cc/video-calls-beyond-conference-rooms-4bb6f6f87077", "/blog/video-calls-beyond-conference-rooms/hero.png"],
   },
   {
     id: "hammers-dont-interrupt",
@@ -429,7 +395,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "Hammers don't interrupt (digital tools shouldn't either)",
     description:
       "Interrupting users with banners, alerts, & notifications has negative consequences for your product's user experience.",
-    urls: ["/blog/hammers-dont-interrupt", "https://medium.com/user-experience-design-1/hammers-dont-interrupt-design-without-dual-task-interference-cc94de614cdb", "/blog/hammers-dont-interrupt/hero.jpeg"],
   },
   {
     id: "designing-in-parallel",
@@ -443,7 +408,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "Designing in parallel (or a designer discovers worktrees)",
     description:
       "Augmenting my design process with tirelessness and parallelism by leveraging multiple coding agents in Git worktrees.",
-    urls: ["/blog/designing-in-parallel", "/blog/designing-in-parallel/workspace.png"],
   },
   {
     id: "8t-til-infinity",
@@ -457,7 +421,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     header: "8t 'til infinity",
     description:
       "The problem with beautiful dreams is that eventually they get interrupted by your alarm clock.",
-    urls: ["/blog/8t-til-infinity", "/blog/8t-til-infinity/hero.jpeg"],
   },
   {
     id: "phone-zone",
@@ -468,7 +431,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Phone Zone",
     description: "An illustrated Phone Zone animation.",
-    urls: ["./assets/img/PhoneZone.webm", "./assets/img/PhoneZone.gif", "/assets/img/PhoneZone.gif"],
   },
   {
     id: "red-pilroy",
@@ -479,7 +441,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Red Pilroy",
     description: "A Red Pilroy illustration.",
-    urls: ["./assets/img/12.jpg", "/assets/img/12.jpg"],
   },
   {
     id: "girl",
@@ -490,7 +451,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Girl",
     description: "A portrait illustration of a girl.",
-    urls: ["./assets/img/Girl2.jpg", "/assets/img/Girl2.jpg"],
   },
   {
     id: "penny-in-the-park",
@@ -501,7 +461,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Penny in the park",
     description: "An animated illustration of Penny in the park.",
-    urls: ["./assets/img/Penny.webm", "./assets/img/Penny.gif", "/assets/img/Penny.gif", "./assets/shop/Penny.gif"],
   },
   {
     id: "8tracks-featured-djs",
@@ -512,7 +471,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "8tracks DJs",
     description: "Featured DJs illustration for 8tracks.",
-    urls: ["./assets/img/8tracks_FeaturedDJs.jpg", "/assets/img/8tracks_FeaturedDJs.jpg"],
   },
   {
     id: "i-am-who-i-am",
@@ -523,7 +481,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "I Am Who I Am",
     description: "An I Am Who I Am portrait painting.",
-    urls: ["./assets/img/Guy2.jpg", "/assets/img/Guy2.jpg"],
   },
   {
     id: "wall-collab-bryan-walton",
@@ -534,7 +491,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Wall collab with Bryan Walton",
     description: "A wall collaboration painting with Bryan Walton.",
-    urls: ["./assets/img/Genie.jpg", "/assets/img/Genie.jpg"],
   },
   {
     id: "pride",
@@ -545,7 +501,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Pride",
     description: "A Pride animation.",
-    urls: ["./assets/img/Pride.webm", "./assets/img/Pride.gif", "/assets/img/Pride.gif"],
   },
   {
     id: "consequence-ask-somebody-cover",
@@ -556,7 +511,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Ask Somebody cover art",
     description: "Ask Somebody cover art for Consequence.",
-    urls: ["./assets/img/Cons_v3C.jpg", "/assets/img/Cons_v3C.jpg"],
   },
   {
     id: "doggo",
@@ -567,7 +521,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Doggo",
     description: "A dog illustration.",
-    urls: ["./assets/img/Dog.jpg", "/assets/img/Dog.jpg"],
   },
   {
     id: "taipei",
@@ -578,7 +531,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Taipei",
     description: "A Taipei illustration.",
-    urls: ["./assets/img/Taipei.jpeg", "/assets/img/Taipei.jpeg"],
   },
   {
     id: "dawgz",
@@ -589,7 +541,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Dawgz",
     description: "An animated dogs illustration.",
-    urls: ["./assets/img/Dogs2.webm", "./assets/img/Dogs2.gif", "/assets/img/Dogs2.gif"],
   },
   {
     id: "lady-v",
@@ -600,7 +551,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Lady",
     description: "A lady portrait illustration.",
-    urls: ["./assets/img/V.jpg", "/assets/img/V.jpg"],
   },
   {
     id: "tuttle",
@@ -611,7 +561,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Tuttle",
     description: "A Tuttle illustration.",
-    urls: ["./assets/img/Tuttle2.jpeg", "/assets/img/Tuttle2.jpeg"],
   },
   {
     id: "rocket",
@@ -622,7 +571,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Rocket",
     description: "A rocket illustration.",
-    urls: ["./assets/img/Rocket1.jpeg", "/assets/img/Rocket1.jpeg"],
   },
   {
     id: "consequence-say-my-name-cover",
@@ -633,7 +581,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Say My Name cover art",
     description: "Say My Name cover art for Consequence.",
-    urls: ["./assets/img/ConsSMN_v3.webm", "./assets/img/ConsSMN_v3.gif", "/assets/img/ConsSMN_v3.gif"],
   },
   {
     id: "sf-css",
@@ -644,7 +591,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "SF.css",
     description: "An SF.css animation.",
-    urls: ["./assets/img/SF.webm", "./assets/img/SF.gif", "/assets/img/SF.gif"],
   },
   {
     id: "austin",
@@ -655,7 +601,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Austin",
     description: "An Austin painting.",
-    urls: ["./assets/img/IAm.jpeg", "/assets/img/IAm.jpeg"],
   },
   {
     id: "new-york-winter",
@@ -666,7 +611,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "New York Winter",
     description: "A New York winter illustration.",
-    urls: ["./assets/img/NY.jpeg", "/assets/img/NY.jpeg"],
   },
   {
     id: "sleeper",
@@ -677,7 +621,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Sleeper",
     description: "A sleeper painting.",
-    urls: ["./assets/img/Sleep.jpeg", "/assets/img/Sleep.jpeg"],
   },
   {
     id: "playlist-kids",
@@ -688,7 +631,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Playlist Kids",
     description: "Playlist Kids illustrations for 8tracks.",
-    urls: ["./assets/img/PlaylistKids2.jpg", "./assets/img/PlaylistKids1.jpg", "/assets/img/PlaylistKids2.jpg", "/assets/img/PlaylistKids1.jpg"],
   },
   {
     id: "hot-dog",
@@ -699,7 +641,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Hot Dog",
     description: "A hot dog animation.",
-    urls: ["./assets/img/HotDog.webm", "./assets/img/HotDog.gif", "/assets/img/HotDog.gif"],
   },
   {
     id: "taipei-101",
@@ -710,7 +651,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Taipei 101",
     description: "A Taipei 101 illustration.",
-    urls: ["./assets/img/101.jpeg", "/assets/img/101.jpeg"],
   },
   {
     id: "chewbacca",
@@ -721,7 +661,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Chewbacca",
     description: "A Chewbacca illustration.",
-    urls: ["./assets/img/Chewbacca.jpeg", "/assets/img/Chewbacca.jpeg"],
   },
   {
     id: "vino",
@@ -732,7 +671,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Vino",
     description: "A vino illustration.",
-    urls: ["./assets/img/Vino2.jpeg", "/assets/img/Vino2.jpeg"],
   },
   {
     id: "scale",
@@ -743,7 +681,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Scale",
     description: "A Scale illustration.",
-    urls: ["./assets/img/Condom.jpeg", "/assets/img/Condom.jpeg"],
   },
   {
     id: "sneak",
@@ -754,7 +691,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Sneak",
     description: "A Sneak painting.",
-    urls: ["./assets/img/Sneak.jpeg", "/assets/img/Sneak.jpeg"],
   },
   {
     id: "tamtam-blue-cover",
@@ -765,7 +701,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "TamTam Blue cover art",
     description: "TamTam Blue cover art animation.",
-    urls: ["./assets/img/TamTam_BlueV2.webm", "./assets/img/TamTam_BlueV2.gif", "/assets/img/TamTam_BlueV2.gif"],
   },
   {
     id: "butterfly",
@@ -776,7 +711,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Butterfly",
     description: "A butterfly animation.",
-    urls: ["./assets/img/Butterfly.webm", "./assets/img/Butterfly.gif", "/assets/img/Butterfly.gif"],
   },
   {
     id: "consequence-spaceship-iii-cover",
@@ -787,7 +721,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Spaceship III cover art",
     description: "Spaceship III cover art for Consequence.",
-    urls: ["./assets/img/ConsSiii_v3.jpg", "/assets/img/ConsSiii_v3.jpg"],
   },
   {
     id: "lady-l4",
@@ -798,7 +731,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Lady",
     description: "A lady portrait illustration.",
-    urls: ["./assets/img/L4.jpeg", "/assets/img/L4.jpeg"],
   },
   {
     id: "cry-fi",
@@ -809,7 +741,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Cry-Fi",
     description: "A Cry-Fi illustration.",
-    urls: ["./assets/img/CryFi.jpeg", "/assets/img/CryFi.jpeg"],
   },
   {
     id: "lost-cat-apartment",
@@ -820,7 +751,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Lost Cat's Apartment",
     description: "An illustration of Lost Cat's apartment.",
-    urls: ["./assets/img/LostCatApt.jpeg", "/assets/img/LostCatApt.jpeg"],
   },
   {
     id: "8tracks-gang-sign",
@@ -831,7 +761,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "8tracks Gang Sign",
     description: "An 8tracks gang sign illustration.",
-    urls: ["./assets/img/8GangSign.jpeg", "/assets/img/8GangSign.jpeg"],
   },
   {
     id: "church-of-caturday-saints-logo-process",
@@ -842,7 +771,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Church of Caturday Saints logo process",
     description: "Logo process for the Church of Caturday Saints.",
-    urls: ["./assets/id/CatChurchCompile3.webm", "./assets/id/CatChurchCompile3.gif", "/assets/id/CatChurchCompile3.gif", "./assets/id/!CatChurchCompile3.gif"],
   },
   {
     id: "athenian-menu",
@@ -853,7 +781,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "The Athenian NYC menu",
     description: "A menu design for The Athenian NYC.",
-    urls: ["./assets/id/FinalMenu2.jpeg", "/assets/id/FinalMenu2.jpeg"],
   },
   {
     id: "brooklyn-custom-type",
@@ -864,7 +791,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Brooklyn custom type",
     description: "Custom Brooklyn lettering.",
-    urls: ["./assets/id/Brooklyn.jpeg", "/assets/id/Brooklyn.jpeg"],
   },
   {
     id: "8tracks-investor-appreciation",
@@ -875,7 +801,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "8tracks investor appreciation",
     description: "An investor appreciation graphic for 8tracks.",
-    urls: ["./assets/id/8tracksInvestors.jpeg", "/assets/id/8tracksInvestors.jpeg"],
   },
   {
     id: "prospect-park",
@@ -886,7 +811,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Prospect Park",
     description: "A Prospect Park lettering piece.",
-    urls: ["./assets/id/ProspectPark.jpeg", "/assets/id/ProspectPark.jpeg"],
   },
   {
     id: "mario-piras-chiropractic-monogram",
@@ -897,7 +821,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Mario Piras Chiropractic monogram",
     description: "A monogram for Mario Piras Chiropractic.",
-    urls: ["./assets/id/MarioB.jpeg", "/assets/id/MarioB.jpeg"],
   },
   {
     id: "8tracks-donut-logo",
@@ -908,7 +831,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "8tracks logo made out of donuts",
     description: "An 8tracks logo made out of donuts.",
-    urls: ["./assets/id/DonutTracks.jpeg", "/assets/id/DonutTracks.jpeg"],
   },
   {
     id: "mario-piras-chiropractic-logo",
@@ -919,7 +841,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Mario Piras Chiropractic logo",
     description: "A logo for Mario Piras Chiropractic.",
-    urls: ["./assets/id/MarioA.jpeg", "/assets/id/MarioA.jpeg"],
   },
   {
     id: "lost-cat-annual-report",
@@ -930,7 +851,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Lost Cat Annual Report",
     description: "Annual report design for Lost Cat.",
-    urls: ["./assets/id/LostCatAR1.jpeg", "./assets/id/LostCatAR2.jpeg", "/assets/id/LostCatAR1.jpeg", "/assets/id/LostCatAR2.jpeg"],
   },
   {
     id: "lost-cat-pin",
@@ -941,7 +861,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Lost Cat pin",
     description: "A pin design for Lost Cat.",
-    urls: ["./assets/id/LostCatPin.jpeg", "/assets/id/LostCatPin.jpeg"],
   },
   {
     id: "first-steps-baby",
@@ -952,7 +871,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "First steps to first login",
     description: "Early years on the family computer — from dial-up to hacking together a skate video site before YouTube.",
-    urls: ["./assets/timeline/Baby.jpeg", "/assets/timeline/Baby.jpeg"],
   },
   {
     id: "lost-cat-sweater",
@@ -963,7 +881,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Lost Cat sweater",
     description: "Streetwear from the Lost Cat brand era.",
-    urls: ["./assets/timeline/LostCatSweater.webm", "./assets/timeline/LostCatSweater.gif", "/assets/timeline/LostCatSweater.gif"],
   },
   {
     id: "headliner",
@@ -974,7 +891,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Design Lead @ Headliner",
     description: "Product design for Headliner — helping audio creators share work with automated visual assets, NLP, LLMs, & generative media.",
-    urls: ["./assets/Headliner.webm", "./assets/Headliner.gif", "/assets/Headliner.gif", "./assets/HeadlinerSML.gif", "/assets/HeadlinerSML.gif"],
   },
   {
     id: "headliner-mobile-screens",
@@ -985,7 +901,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     action: "zoom",
     header: "Headliner mobile screens",
     description: "Mobile UI screens from Headliner.",
-    urls: ["./assets/timeline/HeadlinerMobileScreens.png", "/assets/timeline/HeadlinerMobileScreens.png"],
   },
   {
     id: "cc-1-concept-calculator",
@@ -997,7 +912,6 @@ export const FOLIO_CARDS: FolioCard[] = [
     href: "https://www.conceptcalculator.ai",
     header: "CC-1 Concept Calculator",
     description: "A side project exploring AI UX — the CC-1 Concept Calculator.",
-    urls: ["https://www.conceptcalculator.ai", "./assets/CC1.png", "/assets/CC1.png", "./assets/CC1Thumb.png", "./assets/CC1ThumbSML.png"],
   },
 ]
 

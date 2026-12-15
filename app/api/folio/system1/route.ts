@@ -13,22 +13,6 @@ type PredicateAnswer = {
   probability?: number
 }
 
-function chromeForIds(ids: string[]) {
-  return ids.map((id) => {
-    const card = getFolioCard(id)
-    if (!card) return { id }
-    return {
-      id: card.id,
-      header: card.header,
-      description: card.description ?? card.title,
-      badge: card.badge,
-      pile: card.pile,
-      href: card.href,
-      media: card.media,
-    }
-  })
-}
-
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
   const query = typeof body?.query === 'string' ? body.query.trim() : ''
@@ -103,10 +87,7 @@ export async function POST(req: NextRequest) {
       .map((answer) => answer.name)
       .filter((id) => Boolean(getFolioCard(id)))
 
-    return NextResponse.json({
-      cardIds,
-      cards: chromeForIds(cardIds),
-    })
+    return NextResponse.json({ cardIds })
   } catch (error) {
     console.error(error)
     return NextResponse.json({ error: 'Failed to select cards' }, { status: 500 })
