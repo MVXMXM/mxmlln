@@ -1,4 +1,3 @@
-import { folioCardForUrl } from '@/content/folio/catalog'
 import { applyCardSurface, cardShadowForSize } from './actors'
 import './bridge'
 import type { FolioOrigin, FolioView, Pose } from './types'
@@ -268,18 +267,6 @@ function thumbCard(card: HTMLElement) {
   dehydrateCard(card)
   const metrics = orbitMetrics(Math.max(1, orbitCards.length))
   applyCardSurface(card, 'orbit', metrics)
-}
-
-export function cardIdsForAnswer(urls: string[]): string[] {
-  const seen = new Set<string>()
-  const ids: string[] = []
-  for (const url of urls.slice(0, 6)) {
-    const card = folioCardForUrl(url)
-    if (!card || seen.has(card.id)) continue
-    seen.add(card.id)
-    ids.push(card.id)
-  }
-  return ids
 }
 
 export function cardsFromIds(ids: string[]): HTMLElement[] {

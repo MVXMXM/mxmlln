@@ -6,26 +6,15 @@ Reference plan for the homepage card system and chat recommend path. Meant to sp
 
 ## Workstreams
 
-1. ~~Add `content/folio` catalog (stage + retrieval fields); migrate off HTML + `folio-meta` + `folio-card-map` as source of truth~~ — **done:** [`content/folio/catalog.ts`](../content/folio/catalog.ts) (work + writing records); writing MDX in [`content/folio/writing/`](../content/folio/writing/). ~~`folio-card-map` shim~~ deleted. *(URL bridge + `folio-meta` wall still live for chat until System 1/2.)*
+1. ~~Add `content/folio` catalog (stage + retrieval fields); migrate off HTML + `folio-meta` + `folio-card-map` as source of truth~~ — **done:** [`content/folio/catalog.ts`](../content/folio/catalog.ts) (work + writing records); writing MDX in [`content/folio/writing/`](../content/folio/writing/). ~~`folio-card-map` shim~~ deleted.
 2. ~~Build **Orchestrator** in [`app/(folio)/orchestrator/`](../app/(folio)/orchestrator/) (not WebGL): intents → poses → rAF presenter → actors~~ — **done:** viewport scale `1`; piles cutover on `/` via `folioPileCards()`; FolioEngine no longer boots the homepage.
 3. ~~Port orbit + carousel onto Orchestrator; wire HomeDock by card id~~ — **done:** formations in [`orchestrator/formations.ts`](../app/(folio)/orchestrator/formations.ts); HomeDock resolves by catalog id (`data-card-id`); chat paint routes through the shared presenter. *(Carousel still uses a temporary `.folio-carousel-host` for the session; further no-reparent cleanup is optional polish.)*
-4. Add `/api/folio/system1` (Decisions) + `/api/folio/system2` (Responses blurb); remove `/api/openai/meta` and legacy request/response shapes
+4. ~~Add `/api/folio/system1` (Decisions) + `/api/folio/system2` (Responses blurb); remove `/api/openai/meta` and legacy request/response shapes~~ — **done** (HomeDock chains S1→S2; URL bridge / `folio-meta` / meta route removed). Residual: strip unused `urls[]` fields from catalog records when convenient.
 5. ~~Add **orb** and **about** as Orchestrator modes~~ — **done** (`FolioMode` includes `orb` / `about`; layouts in `orchestrator/layouts/`). Still open: **`read`** mode + compose `/blog/[slug]` onto the folio shell.
 
 ## Chat flow: typed records + System 1 + System 2
 
-### Today (still legacy)
-
-Stage/chat already key cards by catalog `id`, but selection + blurb still go through one legacy hop:
-
-- Knowledge wall in [`content/prompts/folio-meta.ts`](../content/prompts/folio-meta.ts)
-- Single `generateObject` at [`/api/openai/meta`](../app/api/openai/meta/route.ts)
-- Answer URLs reverse-mapped via `folioCardForUrl` / `cardIdsForAnswer` (no title scrape)
-- Shapes: `{ defineProblem }` in, `{ AiResponse: "<json string>" }` out
-
-System 1 + System 2 replace that path; the URL bridge and `folio-meta` wall go with it.
-
-### Target request path
+### Request path
 
 One user submit. One user-facing **loading** state until the answer is ready. System 1 → System 2 is an automatic pipeline behind that loading state — not two UI phases, and not a second user prompt.
 
@@ -117,7 +106,7 @@ Once selection is by `cardIds` and the URL bridge is gone, strip this migration 
 - ~~mode-specific ad hoc style writers~~ — **mostly done** (presenter + layout poses; residual formation host for carousel)
 - ~~Mode-specific DOM reparenting + style save/restore as the transition model~~ — **mostly done** (orb/about/piles stay on stage; carousel host remains)
 - ~~A separate infinite-orb page that bypasses Next~~ — **done** (orb is an Orchestrator mode on `/`)
-- `/api/openai/meta`, `defineProblem`, double-encoded `AiResponse`, and the hand-maintained `folio-meta` case-study wall + URL scrape as the chat → card bridge — **still open**
+- ~~`/api/openai/meta`, `defineProblem`, double-encoded `AiResponse`, and the hand-maintained `folio-meta` case-study wall + URL scrape as the chat → card bridge~~ — **done**
 
 The orb WIP’s useful idea (camera + eased poses over one deck) becomes *one layout* on the shared stage, not a second app. — **done**
 

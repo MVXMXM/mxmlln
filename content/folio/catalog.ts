@@ -21,8 +21,7 @@ export type FolioCard = {
   header: string
   /** Short retrieval blurb for System 1 / System 2. */
   description?: string
-  /** URL aliases for legacy meta lookups until System 1 returns card ids. */
-  urls: string[]
+  urls?: string[]
 }
 
 export const FOLIO_CARDS: FolioCard[] = [
@@ -1022,20 +1021,6 @@ export const FOLIO_CARD_COUNTS = {
 
 const byId = new Map(FOLIO_CARDS.map((card) => [card.id, card]))
 
-function normUrl(url: string) {
-  return url.trim().replace(/\/$/, '').toLowerCase()
-}
-
-const byUrl = new Map<string, FolioCard>()
-for (const card of FOLIO_CARDS) {
-  for (const url of card.urls) byUrl.set(normUrl(url), card)
-  if (card.href) byUrl.set(normUrl(card.href), card)
-  if (card.media.src) {
-    byUrl.set(normUrl(card.media.src), card)
-    byUrl.set(normUrl('.' + card.media.src), card)
-  }
-}
-
 /** Work face piles (About albums own the `about` cards separately). */
 export const FOLIO_WORK_PILES = ['animation', 'branding', 'illustration', 'painting', 'speaking', 'writing'] as const
 export type FolioWorkPile = (typeof FOLIO_WORK_PILES)[number]
@@ -1094,11 +1079,6 @@ export function getFolioCard(id: string): FolioCard | undefined {
 export function folioCardForSlug(slug: string | undefined): FolioCard | null {
   if (!slug) return null
   return FOLIO_CARDS.find((card) => card.slug === slug) ?? null
-}
-
-export function folioCardForUrl(url: string | undefined): FolioCard | null {
-  if (!url) return null
-  return byUrl.get(normUrl(url)) ?? null
 }
 
 /** Compact projection for Decisions / System 1. */
