@@ -32,7 +32,7 @@ a {
 
 .navBarItem {
 	cursor: pointer;
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-sans, 'Archivo', sans-serif);
 	font-weight: 700;
 	letter-spacing: 1.5px;
 	font-size: 14px;
@@ -47,7 +47,7 @@ a {
 }
 	
 .navBarItem_OnState {
-	font-family: 'Sora', sans-serif;
+	font-family: var(--font-sans, 'Archivo', sans-serif);
 	font-weight: 700;
 	letter-spacing: 1.5px;
 	font-size: 14px;
@@ -74,7 +74,7 @@ a {
 }
 
 .viewHeaderText {
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-sans, 'Archivo', sans-serif);
 	font-weight: 700;
     text-transform: uppercase;
     padding: 8px 8px 8px 4px;

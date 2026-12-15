@@ -6,7 +6,7 @@
     <title>MVXMXM Reading List</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&family=Sora:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     <style>
         html, body {
             margin: 0;
@@ -125,7 +125,7 @@
         #emptyState .empty-inner {
             text-align: center;
             color: rgba(255,255,255,0.55);
-            font-family: 'Sora', sans-serif;
+            font-family: var(--font-sans, 'Archivo', sans-serif);
             padding: 0 24px;
         }
         #emptyState .empty-title {
@@ -173,7 +173,7 @@
         .segmented-control button {
             position: relative;
             z-index: 1;
-            font-family: 'Sora', sans-serif;
+            font-family: var(--font-sans, 'Archivo', sans-serif);
             font-weight: 700;
             letter-spacing: 1.5px;
             font-size: 13px;
@@ -205,7 +205,7 @@
             pointer-events: none;
         }
         .search-input {
-            font-family: 'Sora', sans-serif;
+            font-family: var(--font-sans, 'Archivo', sans-serif);
             font-weight: 500;
             font-size: 14px;
             color: #fff;
@@ -272,7 +272,7 @@
         }
         .filter-menu.open { display: flex; }
         .filter-menu button {
-            font-family: 'Sora', sans-serif;
+            font-family: var(--font-sans, 'Archivo', sans-serif);
             font-weight: 700;
             letter-spacing: 1.5px;
             font-size: 13px;
