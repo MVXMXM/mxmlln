@@ -2,7 +2,9 @@
   "name": "maximin-portfolio",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["packages/maxos"],
+  "workspaces": [
+    "packages/maxos"
+  ],
   "engines": {
     "node": "24.x"
   },
@@ -14,13 +16,14 @@
     "start": "next start",
     "lint": "eslint .",
     "thumbs:preview": "node scripts/generate-preview-thumbs.mjs",
-    "videos:from-gif": "node scripts/convert-gif-videos.mjs"
+    "videos:from-gif": "node scripts/convert-gif-videos.mjs",
+    "thumbs:card": "node scripts/generate-card-thumbs.mjs"
   },
   "dependencies": {
-    "@mvxmxm/maxos": "0.5.1",
     "@ai-sdk/openai": "^2.0.67",
     "@ai-sdk/react": "^3.0.29",
     "@codedgar/glassworks": "^2.0.0",
+    "@mvxmxm/maxos": "0.5.1",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.8.2",
     "@types/three": "^0.187.0",
@@ -50,6 +53,7 @@
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.5",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
