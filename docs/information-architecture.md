@@ -2,6 +2,8 @@
 
 MVXMXM is an 'intelligent' design portfolio, which functions like a digital assistant who's sole focus is to pitch visitors on Maximillian Piras' design skills. It's essentially Maximillian's agent, in the sense that it leverages AI to autonomously function as an authorized representative on his behalf.
 
+**Implementation roadmap** (gap vs today, PR-sized workstreams): [`folio-ia-progression.md`](./folio-ia-progression.md).
+
 ## Behavior
 
 All interactions are grounded in presenting design artifacts that best match a visitor's intent. A prompt composer allows visitors to make natural language requests for which the system will present the most relevant work (or ask follow up questions if the intent is unclear). When intent is not specified in language, the GUI is the frictionless fallback to browse manually. Pairing composer + GUI makes content discoverable without locking interaction to one path.

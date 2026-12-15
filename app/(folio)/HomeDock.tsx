@@ -13,7 +13,6 @@ import './orchestrator/bridge'
 import {
   armOrbitHold,
   enterOrbit,
-  cardIdsForAnswer,
   clearFormation,
   enterFormationMobile,
   leaveFormationMobile,
@@ -35,10 +34,6 @@ import {
 type FolioTurn = {
   userMessage: string
   assistantMessage: string
-  cardHeader: string
-  cardDescription: string
-  cardURL: string
-  cardImage: string
 }
 
 const FAILURE = 'Something went wrong on my side. Try again in a moment.'
@@ -547,12 +542,6 @@ export function HomeDock() {
     const frame = column.current
     const fromResult = !!grid?.classList.contains('is-result')
 
-    const request = fetch('/api/openai/meta', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ defineProblem: value }),
-    })
-
     try {
       // Skip the column-exit wait on follow-ups — it read as input lag.
       if (fromResult && frame) {
@@ -595,40 +584,43 @@ export function HomeDock() {
       setDockLaunch(false)
       if (turnId.current !== id) return
       await cards
+      if (turnId.current !== id) return
 
+      const selectRes = await fetch('/api/folio/system1', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: value }),
+      })
       if (turnId.current !== id) return
-      const res = await request
+      const selectData = (await selectRes.json()) as { cardIds?: unknown; error?: string }
+      if (!selectRes.ok) throw new Error(selectData.error ?? 'system1 failed')
+      const chosen = Array.isArray(selectData.cardIds)
+        ? selectData.cardIds.filter((item): item is string => typeof item === 'string')
+        : []
+
+      const blurbRes = await fetch('/api/folio/system2', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: value, cardIds: chosen }),
+      })
       if (turnId.current !== id) return
-      const data = (await res.json()) as { AiResponse?: unknown }
-      if (!res.ok || typeof data.AiResponse !== 'string') throw new Error('bad response')
-      const card = JSON.parse(data.AiResponse) as {
-        blurb?: string
-        cardHeader?: string
-        cardDescription?: string
-        cardURL?: string
-        cardURLs?: string[]
-        cardImage?: string
+      const blurbData = (await blurbRes.json()) as { blurb?: unknown; error?: string }
+      if (!blurbRes.ok || typeof blurbData.blurb !== 'string') {
+        throw new Error(blurbData.error ?? 'system2 failed')
       }
+      const blurb = blurbData.blurb.trim()
+      const miss = !chosen.length && !blurb
+
       turn.current = {
         userMessage: value,
-        assistantMessage: card.blurb ?? '',
-        cardHeader: card.cardHeader ?? '',
-        cardDescription: card.cardDescription ?? '',
-        cardURL: card.cardURL ?? '',
-        cardImage: card.cardImage ?? '',
+        assistantMessage: blurb,
       }
-      const urls = Array.isArray(card.cardURLs)
-        ? card.cardURLs.filter((url): url is string => typeof url === 'string')
-        : []
       if (turnId.current !== id) return
-      const chosen = cardIdsForAnswer(
-        urls.length ? urls : turn.current.cardURL ? [turn.current.cardURL] : [],
-      )
       const waitMs = orbitRevealWaitMs()
       revealTimer.current = window.setTimeout(() => {
         revealTimer.current = 0
         if (turnId.current !== id) return
-        if (!chosen.length) {
+        if (miss) {
           setEmptyMiss(true)
           setAnswers([])
           return
