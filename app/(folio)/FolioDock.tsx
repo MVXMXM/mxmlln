@@ -227,6 +227,7 @@ export function FolioDock({
       data-composer-focus={composerExpanded ? 'true' : undefined}
     >
       <div className="dockCluster" ref={clusterRef}>
+        <div className="dockPeripheralBuffer" aria-hidden="true" />
         <div
           className="dockModeRail"
           role="toolbar"
