@@ -68,7 +68,20 @@
   isolation: isolate;
 }
 
+.mx-dock .dockPeripheralBuffer {
+  position: absolute;
+  inset: -32px -36px -24px;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+.mx-dock[data-composer-focus='true'] .dockPeripheralBuffer {
+  inset: -40px -36px -24px;
+}
+
 .mx-dock .dockModeRail {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
