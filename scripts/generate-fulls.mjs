@@ -1,9 +1,9 @@
 /**
- * Build *.card.webp stills for catalog image faces that still point at
- * full-size jpeg/png/webp sources. Long edge 800px — matches existing
- * hand-made *.card.webp faces.
+ * Build *.full.webp stills for catalog image faces that still point at
+ * archival jpeg/png/webp sources. Long edge 800px — canonical face for
+ * catalog, aspect probe, and lightbox zoom.
  *
- * Usage: node scripts/generate-card-thumbs.mjs
+ * Usage: node scripts/generate-fulls.mjs
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,10 +20,10 @@ function publicFile(urlPath) {
   return path.join(PUBLIC, urlPath.replace(/^\//, ''))
 }
 
-function cardThumbPath(src) {
+function fullPath(src) {
   const clean = src.replace(/^\.\//, '/').replace(/^\//, '/')
-  if (/\.card\.webp$/i.test(clean)) return clean
-  return clean.replace(/\.(webp|png|jpe?g|gif|avif)$/i, '.card.webp')
+  if (/\.full\.webp$/i.test(clean)) return clean
+  return clean.replace(/\.(webp|png|jpe?g|gif|avif)$/i, '.full.webp')
 }
 
 function catalogImageSrcs() {
@@ -35,7 +35,7 @@ function catalogImageSrcs() {
   return faces.filter((src) => src.startsWith('/assets/') || src.startsWith('/blog/'))
 }
 
-async function writeCardThumb(sourceFile, outFile) {
+async function writeFull(sourceFile, outFile) {
   await fs.promises.mkdir(path.dirname(outFile), { recursive: true })
   await sharp(sourceFile, { animated: false, pages: 1 })
     .rotate()
@@ -59,9 +59,9 @@ async function main() {
   const mapping = []
 
   for (const face of faces) {
-    const outUrl = cardThumbPath(face)
+    const outUrl = fullPath(face)
     const outFile = publicFile(outUrl)
-    if (/\.card\.webp$/i.test(face)) {
+    if (/\.full\.webp$/i.test(face)) {
       skipped += 1
       continue
     }
@@ -71,7 +71,7 @@ async function main() {
       console.warn('missing source', face)
       continue
     }
-    await writeCardThumb(sourceFile, outFile)
+    await writeFull(sourceFile, outFile)
     const inSize = fs.statSync(sourceFile).size
     const outSize = fs.statSync(outFile).size
     bytesIn += inSize

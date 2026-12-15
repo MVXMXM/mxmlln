@@ -1,8 +1,8 @@
 /**
- * Build *.preview.webp stills for every catalog card face.
- * Long edge 400px — shared preview for Field, piles, carousel, About.
+ * Build *.thumb.webp stills for every catalog card face.
+ * Long edge 400px — on-stage paint for piles, orb, carousel, About.
  *
- * Usage: node scripts/generate-preview-thumbs.mjs
+ * Usage: node scripts/generate-thumbs.mjs
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,14 +15,13 @@ const PUBLIC = path.join(ROOT, 'public')
 const LONG_EDGE = 400
 const WEBP_QUALITY = 78
 
-/** Canonical preview still path for a media/poster src. */
-export function previewThumbPath(src) {
+/** On-stage thumb path for a media/poster/full src. */
+export function thumbPath(src) {
   const clean = src.replace(/^\.\//, '/').replace(/^\//, '/')
-  if (/\.preview\.webp$/i.test(clean)) return clean
-  if (/\.field\.webp$/i.test(clean)) return clean.replace(/\.field\.webp$/i, '.preview.webp')
-  if (/\.card\.webp$/i.test(clean)) return clean.replace(/\.card\.webp$/i, '.preview.webp')
-  if (/\.poster\.webp$/i.test(clean)) return clean.replace(/\.poster\.webp$/i, '.preview.webp')
-  return clean.replace(/\.(webp|png|jpe?g|gif|avif)$/i, '.preview.webp')
+  if (/\.thumb\.webp$/i.test(clean)) return clean
+  if (/\.full\.webp$/i.test(clean)) return clean.replace(/\.full\.webp$/i, '.thumb.webp')
+  if (/\.poster\.webp$/i.test(clean)) return clean.replace(/\.poster\.webp$/i, '.thumb.webp')
+  return clean.replace(/\.(webp|png|jpe?g|gif|avif)$/i, '.thumb.webp')
 }
 
 function publicFile(urlPath) {
@@ -45,12 +44,12 @@ function catalogFaceSrcs() {
 
 function pickSource(faceSrc) {
   const candidates = []
-  if (/\.poster\.webp$/i.test(faceSrc) || /\.card\.webp$/i.test(faceSrc)) {
+  if (/\.poster\.webp$/i.test(faceSrc) || /\.full\.webp$/i.test(faceSrc)) {
     candidates.push(faceSrc)
   } else {
     const stem = faceSrc.replace(/\.(webp|png|jpe?g|gif|avif)$/i, '')
     candidates.push(
-      `${stem}.card.webp`,
+      `${stem}.full.webp`,
       `${stem}.poster.webp`,
       faceSrc,
       `${stem}.webp`,
@@ -67,7 +66,7 @@ function pickSource(faceSrc) {
   return null
 }
 
-async function writePreviewThumb(sourceFile, outFile) {
+async function writeThumb(sourceFile, outFile) {
   await fs.promises.mkdir(path.dirname(outFile), { recursive: true })
   await sharp(sourceFile, { animated: false, pages: 1 })
     .rotate()
@@ -90,7 +89,7 @@ async function main() {
   let bytesOut = 0
 
   for (const face of faces) {
-    const outUrl = previewThumbPath(face)
+    const outUrl = thumbPath(face)
     const outFile = publicFile(outUrl)
     const source = pickSource(face)
     if (!source) {
@@ -102,7 +101,7 @@ async function main() {
       skipped += 1
       continue
     }
-    await writePreviewThumb(source.file, outFile)
+    await writeThumb(source.file, outFile)
     const inSize = fs.statSync(source.file).size
     const outSize = fs.statSync(outFile).size
     bytesIn += inSize

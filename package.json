@@ -15,9 +15,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "thumbs:preview": "node scripts/generate-preview-thumbs.mjs",
+    "thumbs": "node scripts/generate-thumbs.mjs",
     "videos:from-gif": "node scripts/convert-gif-videos.mjs",
-    "thumbs:card": "node scripts/generate-card-thumbs.mjs"
+    "fulls": "node scripts/generate-fulls.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.67",
