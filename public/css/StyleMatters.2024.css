@@ -788,7 +788,7 @@ hr {
 	}
 	
 	.navItem {
-		font-family: 'Sora', sans-serif;
+		font-family: var(--font-sans, 'Archivo', sans-serif);
 		font-weight: 700;
 		letter-spacing: 1.5px;
 		font-size: 14px;
@@ -803,7 +803,7 @@ hr {
 	}
 		
 	.navItem_OnState {
-		font-family: 'Sora', sans-serif;
+		font-family: var(--font-sans, 'Archivo', sans-serif);
 		font-weight: 700;
 		letter-spacing: 1.5px;
 		font-size: 14px;
@@ -942,7 +942,7 @@ hr {
 }
 
 .navItem {
-	font-family: 'Sora', sans-serif;
+	font-family: var(--font-sans, 'Archivo', sans-serif);
 	font-weight: 700;
 	letter-spacing: 1.5px;
 	font-size: 14px;
@@ -957,7 +957,7 @@ hr {
 }
 	
 .navItem_OnState {
-	font-family: 'Sora', sans-serif;
+	font-family: var(--font-sans, 'Archivo', sans-serif);
 	font-weight: 700;
 	letter-spacing: 1.5px;
 	font-size: 14px;
