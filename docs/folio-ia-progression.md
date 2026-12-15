@@ -1,6 +1,6 @@
 # Folio IA progression
 
-Roadmap from today’s System 1 → System 2 chat path toward [`information-architecture.md`](./information-architecture.md). Span across PRs; check workstreams off as they land. The IA doc stays the target behavior; this file tracks the gap and order of work. Evals for each slice: [`folio-evals.md`](./folio-evals.md).
+Roadmap from today’s System 1 → System 2 chat path toward [`information-architecture.md`](./information-architecture.md). Span across PRs; check workstreams off as they land. The IA doc stays the target behavior; this file tracks the gap and order of work. Evals for each slice: [`design-agent-evals-plan.md`](./design-agent-evals-plan.md).
 
 **Overview:** Collapse today’s select→blurb→carousel into named IA tools, then add context, intent clarity / clarify, and detail-view resolution without rebuilding the assistant in one shot.
 
@@ -46,14 +46,14 @@ Hello/contact is a **deliberate interim lane** outside the IA artifact flowchart
 - **After:** workstream 4 (ResolveDetailView), then 5 as capacity allows.
 - **Last:** workstream 6 once views are distinct enough to scope a corpus.
 
-## Near-term product polish (non-carousel)
+## Near-term product polish (chat-only)
 
 Independent of the numbered workstreams; can ship with the eval seed:
 
 - ~~**Hello pushes forward**~~ — **done in prompt:** [`folio-system2.ts`](../content/prompts/folio-system2.ts) intro + design-needs ask; contact cites full `mailto`/`https` URLs.
 - **Linkify contact channels** in assistant replies (email, X, LinkedIn, etc.) — plain `<p>` today; miss copy already links X. Prompt now emits full URLs; UI still needs to turn them into `<a>`.
 
-Details & eval hard checks: [`folio-evals.md`](./folio-evals.md#non-carousel-replies).
+Details & eval hard checks: [`design-agent-evals-plan.md`](./design-agent-evals-plan.md#chat-only-turns).
 
 ## Explicit non-goals (until the tool list stabilizes)
 

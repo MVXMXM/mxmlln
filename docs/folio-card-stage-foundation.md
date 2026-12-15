@@ -4,7 +4,7 @@ Reference plan for the homepage card system and chat recommend path. Meant to sp
 
 **Overview:** One persistent card stage driven by pose layouts, with a typed catalog shared by stage and chat — `/api/folio/system1` (Decisions) selects cards, `/api/folio/system2` (Responses) writes the blurb, React owns chrome/mode, and a DOM runtime writes transforms.
 
-Further chat/IA workstreams (context, clarify, detail views, evals): [`folio-ia-progression.md`](./folio-ia-progression.md) and [`folio-evals.md`](./folio-evals.md).
+Further chat/IA workstreams (context, clarify, detail views, evals): [`folio-ia-progression.md`](./folio-ia-progression.md) and [`design-agent-evals-plan.md`](./design-agent-evals-plan.md).
 
 ## Workstreams
 
