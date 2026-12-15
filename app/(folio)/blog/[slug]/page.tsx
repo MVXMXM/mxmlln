@@ -9,6 +9,7 @@ import {
 } from '@/lib/blog';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import type { MDXComponents } from 'mdx/types';
+import { ampString, ampText, plainText } from '@/app/components/AmpText';
 import BlogImage from './BlogImage';
 import BlogVideo from './BlogVideo';
 import Minimap from '../Minimap';
@@ -19,11 +20,8 @@ function slugify(text: string): string {
 
 function HeadingWithId(Tag: 'h2' | 'h3') {
   return function Heading(props: ComponentPropsWithoutRef<'h2'>) {
-    const text = typeof props.children === 'string'
-      ? props.children
-      : String(props.children);
-    const id = slugify(text);
-    return <Tag id={id} {...props} />;
+    const id = slugify(plainText(props.children));
+    return <Tag id={id} {...props}>{ampText(props.children)}</Tag>;
   };
 }
 
@@ -103,7 +101,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         <div className="blog-post-header-meta">
           Maximillian Piras{'  •  '}<time dateTime={post.date}>{formatDate(post.date)}</time>{'  •  '}{post.location ?? 'NYC'}
         </div>
-        <h1>{post.title}</h1>
+        <h1>{ampString(post.title)}</h1>
         {post.originalPublication && (
           <p className="originally-published">
             Originally published in{' '}
@@ -136,7 +134,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                   className="blog-post-preview"
                 >
                   <time dateTime={next.date}>{formatBlogDate(next.date)}</time>
-                  <h2>{next.title}</h2>
+                  <h2>{ampString(next.title)}</h2>
                   {next.description ? <p>{next.description}</p> : null}
                 </Link>
               ))}

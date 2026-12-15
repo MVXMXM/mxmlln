@@ -1,9 +1,10 @@
-import { formatBlogDate, getAllPosts } from '@/lib/blog';
-import Link from 'next/link';
-import Minimap from './Minimap';
+import { formatBlogDate, getAllPosts } from '@/lib/blog'
+import Link from 'next/link'
+import { ampString } from '@/app/components/AmpText'
+import Minimap from './Minimap'
 
 export default function BlogIndex() {
-  const posts = getAllPosts();
+  const posts = getAllPosts()
 
   return (
     <main className="blog-index">
@@ -25,12 +26,12 @@ export default function BlogIndex() {
               data-minimap-label={post.title}
             >
               <time dateTime={post.date}>{formatBlogDate(post.date)}</time>
-              <h2>{post.title}</h2>
-              {post.description && <p>{post.description}</p>}
+              <h2>{ampString(post.title)}</h2>
+              {post.description ? <p>{post.description}</p> : null}
             </Link>
           ))}
         </div>
       )}
     </main>
-  );
+  )
 }

@@ -124,8 +124,7 @@ function openCard(card: FolioCard, el: HTMLElement) {
 
   if (card.action === 'link' || card.action === 'read') {
     if (!href) return
-    if (href.startsWith('/blog')) window.open(href, '_blank', 'noopener,noreferrer')
-    else if (href.startsWith('/')) window.location.href = href
+    if (href.startsWith('/')) window.location.assign(href)
     else window.open(href, '_blank', 'noopener,noreferrer')
     return
   }
