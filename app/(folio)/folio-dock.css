@@ -1106,17 +1106,17 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
    Fixed corners resolve against the viewport only while no ancestor is
    transformed — the folio rise animation moves to the composer for that reason. */
 @media (max-width: 768px) {
-  .mx-dock:not(.mx-dock--contained) .dockTray {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome) .dockTray {
     width: calc(100dvw - 24px);
   }
 
-  .mx-dock:not(.mx-dock--contained) .dockComposerShell,
-  .mx-dock:not(.mx-dock--contained)[data-composer-focus='true'] .dockComposerShell {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome) .dockComposerShell,
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome)[data-composer-focus='true'] .dockComposerShell {
     width: calc(100dvw - 24px);
   }
 
-  .mx-dock:not(.mx-dock--contained) .dockOrbButton,
-  .mx-dock:not(.mx-dock--contained)[data-composer-focus='true'] .dockOrbButton {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome) .dockOrbButton,
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome)[data-composer-focus='true'] .dockOrbButton {
     position: fixed;
     top: calc(16px + env(safe-area-inset-top, 0px));
     width: 64px;
@@ -1126,28 +1126,28 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
     pointer-events: auto;
   }
 
-  .mx-dock:not(.mx-dock--contained) .dockOrbButton:first-child {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome) .dockOrbButton:first-child {
     left: calc(16px + env(safe-area-inset-left, 0px));
   }
 
-  .mx-dock:not(.mx-dock--contained) .dockOrbButton:last-child {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome) .dockOrbButton:last-child {
     right: calc(16px + env(safe-area-inset-right, 0px));
   }
 
-  .mx-dock:not(.mx-dock--contained)[data-panel] .dockTray,
-  .mx-dock:not(.mx-dock--contained)[data-origin][data-panel] .dockTray {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome)[data-panel] .dockTray,
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome)[data-origin][data-panel] .dockTray {
     transform: none;
   }
 
-  .mx-dock:not(.mx-dock--contained)[data-panel] .dockDynamicContainer,
-  .mx-dock:not(.mx-dock--contained)[data-closing='true'] .dockDynamicContainer {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome)[data-panel] .dockDynamicContainer,
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome)[data-closing='true'] .dockDynamicContainer {
     position: fixed;
     top: calc(16px + env(safe-area-inset-top, 0px));
     bottom: auto;
     transform-origin: top center;
   }
 
-  .mx-dock:not(.mx-dock--contained)[data-origin][data-closing='true'] .dockDynamicContainer {
+  .mx-dock:not(.mx-dock--contained):not(.mx-dock--blog-chrome)[data-origin][data-closing='true'] .dockDynamicContainer {
     transform: translateX(-50%) scale(0.72);
   }
 }
@@ -1169,17 +1169,23 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   position: absolute;
 }
 
-/* Reading pages: glass logo top-left, contact @ top-right + popper */
+/* Reading pages: glass logo top-left, contact @ top-right + popper.
+   Above mobile topFade (898). Opt out of homepage dock corner pinning. */
 .mx-dock--blog-chrome {
   line-height: normal;
   color: #000;
+}
+
+.mx-dock--blog-chrome .blog-chrome-logoOrb,
+.mx-dock--blog-chrome .blog-chrome-contactAnchor {
+  z-index: 960;
 }
 
 .mx-dock--blog-chrome .blog-chrome-logoOrb {
   position: fixed;
   top: 24px;
   left: 24px;
-  z-index: 100;
+  right: auto;
   pointer-events: auto;
 }
 
@@ -1187,10 +1193,24 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   position: fixed;
   top: 24px;
   right: 24px;
-  z-index: 100;
+  left: auto;
   width: 64px;
   height: 64px;
   pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .mx-dock--blog-chrome .blog-chrome-logoOrb {
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    left: calc(16px + env(safe-area-inset-left, 0px));
+    right: auto;
+  }
+
+  .mx-dock--blog-chrome .blog-chrome-contactAnchor {
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    left: auto;
+  }
 }
 
 .mx-dock--blog-chrome .blog-chrome-contactOrb,
@@ -1243,7 +1263,7 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   transform: scale(0.72);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 960px) and (min-width: 769px) {
   .mx-dock--blog-chrome .blog-chrome-logoOrb {
     top: 10px;
     left: 10px;

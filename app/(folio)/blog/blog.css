@@ -412,13 +412,13 @@ html:has(.blog-layout) {
   margin-top: 10px;
 }
 
-.blog-prose hr {
-  border: none;
-  border-top: 1px solid var(--hairline);
-  margin: 48px 0;
-}
-
+/* StyleMatters sets bare `hr` to 870px/1325px — keep rules in the column. */
+.blog-prose hr,
 .blog-read-next-hr {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   border: none;
   border-top: 1px solid var(--hairline);
   margin: 48px 0;
