@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import { Inter, Playfair_Display } from 'next/font/google'
 import localFont from 'next/font/local'
 import './folio.css'
 
@@ -19,6 +19,14 @@ const inter = Inter({
   display: 'swap',
 })
 
+/** Ampersands in headings — same Playfair as /system `.type-amp`. */
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  weight: '600',
+  variable: '--font-playfair',
+  display: 'swap',
+})
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -30,7 +38,9 @@ export const viewport: Viewport = {
 
 export default function FolioLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={`folio-page ${jetbrains.variable} ${inter.variable}`}>
+    <div
+      className={`folio-page ${jetbrains.variable} ${inter.variable} ${playfair.variable}`}
+    >
       <link rel="stylesheet" href="/css/StyleMatters.2024.css" />
       <link rel="stylesheet" href="/css/ProgressiveBlur.css" />
       <link

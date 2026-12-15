@@ -7,7 +7,7 @@ import type { MDXComponents } from 'mdx/types';
 import { Badge, LLMLoader } from '@mvxmxm/maxos';
 import '@mvxmxm/maxos/badge.css';
 import '@mvxmxm/maxos/llm-loader.css';
-import Minimap from '../blog/Minimap';
+import Minimap from '../(folio)/blog/Minimap';
 import { Families, Type } from './components/TokenSwatch';
 import { Palette } from './components/ColorScale';
 import { ComponentPreview } from './components/ComponentPreview';

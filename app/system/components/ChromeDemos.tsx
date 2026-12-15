@@ -12,7 +12,7 @@ import { ComponentPreview } from './ComponentPreview';
 /**
  * Lightly-interactive replicas of the site chrome, for the /system previews.
  * They convey behavior (hover, active selection, popover) without navigating
- * away. The real components live in app/blog/ — see each ComponentPreview's
+ * away. The real components live in app/(folio)/blog/ — see each ComponentPreview's
  * `source`. The live Minimap is also mounted on this page's left rail.
  */
 

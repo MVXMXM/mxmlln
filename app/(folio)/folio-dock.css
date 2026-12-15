@@ -1168,3 +1168,89 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 .mx-dock.mx-dock--contained .dockCluster {
   position: absolute;
 }
+
+/* Reading pages: glass logo top-left, contact @ top-right + popper */
+.mx-dock--blog-chrome {
+  line-height: normal;
+  color: #000;
+}
+
+.mx-dock--blog-chrome .blog-chrome-logoOrb {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  z-index: 100;
+  pointer-events: auto;
+}
+
+.mx-dock--blog-chrome .blog-chrome-contactAnchor {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 100;
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+}
+
+.mx-dock--blog-chrome .blog-chrome-contactOrb,
+.mx-dock--blog-chrome .dockDynamicContainer {
+  pointer-events: auto;
+}
+
+.mx-dock--blog-chrome .blog-chrome-contactOrb {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Beat dock bottom-center transforms (translateX(-50%)) — grow from the @ orb. */
+.mx-dock--blog-chrome .dockDynamicContainer,
+.mx-dock--blog-chrome[data-panel] .dockDynamicContainer,
+.mx-dock--blog-chrome[data-origin='contact'][data-panel] .dockDynamicContainer,
+.mx-dock--blog-chrome[data-closing='true'] .dockDynamicContainer,
+.mx-dock--blog-chrome[data-origin='contact'][data-closing='true'] .dockDynamicContainer,
+.mx-dock--blog-chrome:not(.mx-dock--contained)[data-panel] .dockDynamicContainer,
+.mx-dock--blog-chrome:not(.mx-dock--contained)[data-closing='true'] .dockDynamicContainer,
+.mx-dock--blog-chrome:not(.mx-dock--contained)[data-origin][data-closing='true'] .dockDynamicContainer {
+  left: auto;
+  right: 0;
+  bottom: auto;
+  top: 0;
+  transform-origin: top right;
+}
+
+.mx-dock--blog-chrome .dockDynamicContainer {
+  transform: scale(0.6);
+}
+
+.mx-dock--blog-chrome[data-panel] .dockDynamicContainer,
+.mx-dock--blog-chrome[data-origin='contact'][data-panel] .dockDynamicContainer,
+.mx-dock--blog-chrome:not(.mx-dock--contained)[data-panel] .dockDynamicContainer {
+  transform: scale(1);
+}
+
+.mx-dock--blog-chrome[data-panel] .blog-chrome-contactOrb,
+.mx-dock--blog-chrome[data-closing='true'] .blog-chrome-contactOrb {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mx-dock--blog-chrome[data-closing='true'] .dockDynamicContainer,
+.mx-dock--blog-chrome[data-origin='contact'][data-closing='true'] .dockDynamicContainer,
+.mx-dock--blog-chrome:not(.mx-dock--contained)[data-closing='true'] .dockDynamicContainer,
+.mx-dock--blog-chrome:not(.mx-dock--contained)[data-origin][data-closing='true'] .dockDynamicContainer {
+  transform: scale(0.72);
+}
+
+@media (max-width: 960px) {
+  .mx-dock--blog-chrome .blog-chrome-logoOrb {
+    top: 10px;
+    left: 10px;
+  }
+
+  .mx-dock--blog-chrome .blog-chrome-contactAnchor {
+    top: 10px;
+    right: 10px;
+  }
+}
