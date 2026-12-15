@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "thumbs": "node scripts/generate-thumbs.mjs",
     "videos:from-gif": "node scripts/convert-gif-videos.mjs",
-    "fulls": "node scripts/generate-fulls.mjs"
+    "fulls": "node scripts/generate-fulls.mjs",
+    "aspects": "node scripts/write-catalog-aspects.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.67",

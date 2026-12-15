@@ -1458,9 +1458,8 @@ export function Orchestrator() {
       void whenAboutSlotsReady(stage, aboutIdSet.size).then((measured) => {
         if (currentStage() !== 'about' || !measured.size) return
         paintAbout(fromAbout)
-        void primeCardAspects(orbCards).then(() => {
-          if (currentStage() === 'about') repaintForAspects()
-        })
+        primeCardAspects(orbCards)
+        if (currentStage() === 'about') repaintForAspects()
       })
     }
 
@@ -2303,10 +2302,8 @@ export function Orchestrator() {
     // Boot from a non-orb stage so enterOrb parks the intro veil.
     let cancelled = false
     void enterOrb('piles')
-    void primeCardAspects(orbCards).then(() => {
-      if (cancelled) return
-      repaintForAspects()
-    })
+    primeCardAspects(orbCards)
+    if (!cancelled) repaintForAspects()
 
     return () => {
       cancelled = true

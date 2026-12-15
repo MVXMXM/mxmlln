@@ -225,7 +225,6 @@ export function mountCardVideo(card: HTMLElement) {
   video.loop = true
   video.playsInline = true
   video.controls = false
-  video.preload = 'auto'
   video.setAttribute('muted', '')
   video.setAttribute('playsinline', '')
   video.setAttribute('webkit-playsinline', '')
