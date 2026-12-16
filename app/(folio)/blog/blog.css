@@ -1,28 +1,5 @@
 /* Reading surface on the folio shell — tokens from /system (globals.css). */
 
-html:has(.blog-layout) {
-  scrollbar-width: thin;
-}
-
-.folio-page:has(.blog-layout) .IntroLoader {
-  display: none;
-}
-
-/* Homepage gradeFront rest is set in JS; reading pages pin it static in CSS. */
-.folio-page:has(.blog-layout) .gradeFront {
-  top: 50%;
-  left: 50%;
-  width: 100vw;
-  height: 100lvh;
-  transform: translate(-50%, -50%) scale(1);
-  border-radius: 0;
-  opacity: 1;
-  background-color: rgba(255, 255, 255, 0.75);
-  filter: blur(150px);
-  pointer-events: none;
-  z-index: 2;
-}
-
 .blog-layout {
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
   --font-serif: var(--font-playfair), Georgia, serif;
@@ -40,72 +17,6 @@ html:has(.blog-layout) {
   font-family: var(--font-serif);
   font-weight: 600;
   letter-spacing: 0.04em;
-}
-
-/* Logo sits in the glass orb (see .mx-dock--blog-chrome) — dark mark, not invert/difference. */
-.blog-logo {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-}
-
-.blog-logo a {
-  display: block;
-  line-height: 0;
-  transition: opacity 0.3s ease;
-}
-
-.blog-logo a:hover {
-  opacity: 0.6;
-}
-
-.blog-logo img,
-.blog-logo-lottie {
-  filter: brightness(0);
-}
-
-.blog-logo-lottie {
-  width: 44px;
-  height: 44px;
-}
-
-/* Blog index */
-.blog-index {
-  max-width: 700px;
-  margin: 0 auto;
-  padding: 24px 24px 80px;
-}
-
-.blog-index-title-block {
-  margin-top: 14px;
-  margin-bottom: 0;
-  padding-bottom: 48px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.blog-index-title-script {
-  font-family: var(--font-handwritten);
-  font-weight: 400;
-  font-size: var(--text-scrawl);
-  letter-spacing: 0;
-  line-height: var(--leading-scrawl);
-  color: var(--foreground);
-  margin-bottom: 4px;
-}
-
-.blog-index h1 {
-  font-family: var(--font-sans);
-  font-weight: 800;
-  font-size: var(--text-h1);
-  letter-spacing: 0;
-  line-height: var(--leading-h1);
-  text-wrap: balance;
-  color: var(--foreground);
-  margin: 0;
 }
 
 .blog-post-list {
@@ -433,18 +344,6 @@ html:has(.blog-layout) {
   padding-top: 0;
 }
 
-.blog-empty {
-  color: var(--muted);
-  font-size: var(--text-body-sm);
-  font-family: var(--font-inter), sans-serif;
-}
-
-@media (max-width: 960px) {
-  .blog-index {
-    padding-top: 104px;
-  }
-}
-
 @media (max-width: 768px) {
   .blog-post {
     padding-top: 104px;
@@ -452,10 +351,6 @@ html:has(.blog-layout) {
 }
 
 @media (max-width: 640px) {
-  .blog-index h1 {
-    font-size: var(--text-h1-sm);
-  }
-
   .blog-post-header h1 {
     font-size: var(--text-h1-sm);
   }

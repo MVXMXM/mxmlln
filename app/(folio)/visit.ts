@@ -4,7 +4,7 @@ export const FOLIO_VISIT_CLASS = 'folio-visit'
 export function isFolioPath(pathname: string) {
   const cut = pathname.split('?')[0].split('#')[0]
   const path = cut.length > 1 && cut.endsWith('/') ? cut.slice(0, -1) : cut
-  return path === '/' || path === '/about' || path === '/blog' || path.startsWith('/blog/')
+  return path === '/' || path === '/about' || path.startsWith('/blog/')
 }
 
 /** Next folio load continues this visit. A refresh or an outside arrival does not. */
@@ -78,4 +78,4 @@ export function consumeFolioOpen() {
 // navigation type counts too. The key is cleared here so a refresh is a new entrance.
 // folio-reply marks a chat arrival for this path. folio-reply-enter hides the page
 // until the user line has slid up and the blurb has streamed. Back/forward settles.
-export const folioVisitHeadScript = `(function(){try{var path=location.pathname;if(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);var folio=path==='/'||path==='/about'||path==='/blog'||path.indexOf('/blog/')===0;if(!folio)return;var nav=performance.getEntriesByType('navigation')[0];var type=nav&&nav.type;var flagged=sessionStorage.getItem('${FOLIO_VISIT_KEY}')==='1';var continuing=type!=='reload'&&(flagged||type==='back_forward');if(continuing)document.documentElement.classList.add('${FOLIO_VISIT_CLASS}');sessionStorage.removeItem('${FOLIO_VISIT_KEY}');if(!continuing)return;var raw=sessionStorage.getItem('folio-turn');if(!raw)return;var turn=JSON.parse(raw);if(!turn||turn.path!==path||typeof turn.blurb!=='string'||!turn.blurb)return;document.documentElement.classList.add('folio-reply');if(type==='back_forward'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.documentElement.classList.add('folio-reply-enter')}catch(e){}})()`
+export const folioVisitHeadScript = `(function(){try{var path=location.pathname;if(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);var folio=path==='/'||path==='/about'||path.indexOf('/blog/')===0;if(!folio)return;var nav=performance.getEntriesByType('navigation')[0];var type=nav&&nav.type;var flagged=sessionStorage.getItem('${FOLIO_VISIT_KEY}')==='1';var continuing=type!=='reload'&&(flagged||type==='back_forward');if(continuing)document.documentElement.classList.add('${FOLIO_VISIT_CLASS}');sessionStorage.removeItem('${FOLIO_VISIT_KEY}');if(!continuing)return;var raw=sessionStorage.getItem('folio-turn');if(!raw)return;var turn=JSON.parse(raw);if(!turn||turn.path!==path||typeof turn.blurb!=='string'||!turn.blurb)return;document.documentElement.classList.add('folio-reply');if(type==='back_forward'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.documentElement.classList.add('folio-reply-enter')}catch(e){}})()`
