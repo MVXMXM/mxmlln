@@ -1,22 +1,28 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { AboutView } from '../AboutView'
+import { DetailFrame } from '../DetailFrame'
 import { FolioChrome } from '../FolioChrome'
 import { FolioScripts } from '../FolioScripts'
-import { HomeDock } from '../HomeDock'
-import { Orchestrator } from '../orchestrator'
 
 export const metadata: Metadata = {
   title: 'About — Maximillian Piras',
   description: 'A brief history of Maximillian Piras.',
 }
 
+/** Same as other authored details — the homepage viewport lock must not apply. */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+}
+
 export default function AboutPage() {
   return (
     <>
       <FolioChrome />
-      <Orchestrator />
-      <AboutView />
-      <HomeDock />
+      <DetailFrame detailView="about">
+        <AboutView />
+      </DetailFrame>
       <FolioScripts />
     </>
   )

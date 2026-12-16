@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { ChatResponseMark } from './ChatResponseMark'
 import { FolioDock, FOLIO_SUGGESTIONS, type DockItem, type ModeItem } from './FolioDock'
 import { resolutionPath, type DetailResolution } from '@/content/folio/resolve-detail-view'
-import { markFolioOpen, markFolioVisit } from './visit'
+import { folioDetailView, markFolioOpen, markFolioVisit } from './visit'
 import { writeFolioTurn, writeReplyOrigin } from './turn'
 import {
   bindDockViewport,
@@ -513,8 +513,8 @@ export function HomeDock() {
     await afterPaint()
     if (turnId.current !== id) return false
 
-    const onArticle = pathname.startsWith('/blog/')
-    if (onArticle && !fromResult && !masonry.current?.classList.contains('is-orbit')) {
+    const onDetail = Boolean(folioDetailView())
+    if (onDetail && !fromResult && !masonry.current?.classList.contains('is-orbit')) {
       const ready = await waitForReadingStage(() => turnId.current === id)
       if (turnId.current !== id) return false
       if (!ready) throw new Error('stage')
@@ -523,7 +523,7 @@ export function HomeDock() {
     const nextFrame = column.current
     const nextGrid = masonry.current
     if (!fromResult && nextGrid && !nextGrid.classList.contains('is-orbit')) {
-      if (onArticle) document.documentElement.classList.add('folio-loading')
+      if (onDetail) document.documentElement.classList.add('folio-loading')
       enterOrbit(nextGrid)
       setOrbitLoading(true)
     }

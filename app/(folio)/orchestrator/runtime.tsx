@@ -9,7 +9,14 @@ import {
   type FolioCard,
 } from '@/content/folio/catalog'
 import { openLightbox } from '../lightbox'
-import { isFolioPath, markFolioVisit } from '../visit'
+import {
+  folioDetailView,
+  folioEntranceSettled,
+  folioIntraNavigation,
+  isFolioPath,
+  markFolioEntranceSettled,
+  markFolioVisit,
+} from '../visit'
 import {
   applyCardSurface,
   cardShadowForSize,
@@ -877,7 +884,7 @@ export function Orchestrator() {
     }
 
     function parkOrbIntro() {
-      if (document.body.classList.contains('folio-in')) return
+      if (folioEntranceSettled() || folioIntraNavigation() || folioDetailView()) return
       if (orbEntranceTimer) {
         window.clearTimeout(orbEntranceTimer)
         orbEntranceTimer = 0
@@ -949,8 +956,7 @@ export function Orchestrator() {
           orbEntranceTimer = 0
           orbVeil.clear()
           resetGradeFront()
-          // folio-in drops the CSS z:660 boost — apply only after REST is parked under.
-          document.body.classList.add('folio-in')
+          markFolioEntranceSettled()
           const loader = document.querySelector<HTMLElement>('.IntroLoader')
           if (loader) loader.style.display = 'none'
           setOrbIntroLock(false)
@@ -975,7 +981,7 @@ export function Orchestrator() {
       orbHeadline.style.visibility = ''
       orbHeadline.style.transform = ''
       resetGradeFront()
-      document.body.classList.add('folio-in')
+      markFolioEntranceSettled()
       const loader = document.querySelector<HTMLElement>('.IntroLoader')
       if (loader) loader.style.display = 'none'
       setOrbIntroLock(false)
@@ -1087,7 +1093,7 @@ export function Orchestrator() {
       if (stage.parentElement !== root) root.append(stage)
       mountOrbActors()
       document.documentElement.classList.add('folio-orb-active')
-      if (!document.documentElement.classList.contains('folio-reading')) window.scrollTo(0, 0)
+      if (!folioDetailView()) window.scrollTo(0, 0)
     }
 
     function attachStagePiles() {
@@ -1726,7 +1732,11 @@ export function Orchestrator() {
       orbHoverId = null
       applyHoverChrome(null, hitEls, pileEls)
       const awaitingIntro =
-        !fromPoses && from !== 'orb' && !document.body.classList.contains('folio-in')
+        !fromPoses &&
+        from !== 'orb' &&
+        !folioEntranceSettled() &&
+        !folioIntraNavigation() &&
+        !folioDetailView()
       // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
       if (!awaitingIntro) resetGradeFront()
       // Cover before folio-orb-active reveals the stage, or one frame flashes.
@@ -1773,8 +1783,8 @@ export function Orchestrator() {
       orbVeil.clear()
       orbMark.classList.add('is-in')
       orbLogoAnim.goToAndStop(0, true)
-      // Reading pages keep the sphere locked so it neither spins nor captures scroll.
-      setOrbIntroLock(document.documentElement.classList.contains('folio-reading'))
+      // A detail keeps the sphere locked so it neither spins nor captures scroll.
+      setOrbIntroLock(Boolean(folioDetailView()))
       paintOrb(from !== 'orb')
     }
 
@@ -1931,7 +1941,7 @@ export function Orchestrator() {
       orbCarouselLock = true
       const token = ++stageToken
       try {
-        const afterIntro = document.body.classList.contains('folio-in')
+        const afterIntro = folioEntranceSettled() || folioIntraNavigation()
         const fromPoses = await leaveStage(from, opts.to, token, afterIntro)
         if (token !== stageToken) return
 
@@ -2180,7 +2190,7 @@ export function Orchestrator() {
     const onOrbWheel = (event: WheelEvent) => {
       if (currentStage() !== 'orb' || orbIntroLocked) return
       const rootEl = document.documentElement
-      if (rootEl.classList.contains('folio-reading') && !rootEl.classList.contains('folio-loading')) return
+      if (folioDetailView() && !rootEl.classList.contains('folio-loading')) return
       event.preventDefault()
       nudgeOrbCam(-event.deltaX * 0.12, event.deltaY * 0.12)
     }
@@ -2279,7 +2289,7 @@ export function Orchestrator() {
     workPane.append(content, aboutHost, stage)
     root.append(workPane, orbVeil.el, orbHeadline)
     const removeCarouselHeadline = installCarouselHeadline()
-    if (!document.body.classList.contains('folio-in')) {
+    if (!folioEntranceSettled() && !folioIntraNavigation() && !folioDetailView()) {
       orbVeil.el.style.display = 'block'
       orbVeil.arm()
     }

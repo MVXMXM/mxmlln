@@ -94,19 +94,8 @@ export function FolioScripts() {
     const continueVisit = continuingFolioVisit()
 
     async function boot() {
+      if (document.documentElement.dataset.detailView) return
       await waitForContent()
-      if (window.location.pathname === '/about') {
-        const start = Date.now()
-        while (document.body.dataset.folioView !== 'orb' && Date.now() - start < 8000) {
-          await new Promise((resolve) => window.setTimeout(resolve, 40))
-        }
-        await window.__folioTransition?.({ to: 'about' })
-        const loader = document.querySelector<HTMLElement>('.IntroLoader')
-        if (loader) loader.style.display = 'none'
-        document.body.classList.add('folio-in')
-        document.querySelector('.folio-dock')?.classList.add('is-in')
-        return
-      }
       if (continueVisit) {
         const openPiles = consumeFolioOpen() === 'piles'
         const home = window.location.pathname === '/'
@@ -137,7 +126,10 @@ export function FolioScripts() {
       }
     }
 
-    boot().catch(skipIntroAnimation)
+    boot().catch(() => {
+      if (document.documentElement.dataset.detailView) return
+      skipIntroAnimation()
+    })
 
     return () => {
       document.documentElement.classList.remove('overlayScroll')

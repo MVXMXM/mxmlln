@@ -99,7 +99,7 @@ html.folio-orb-active .folio-orb-veil {
   transition: none;
 }
 
-html.folio-orb-active body:not(.folio-in) .gradeFront {
+html.folio-orb-active:not([data-detail-view]):not([data-folio-entrance='settled']) body:not(.folio-intra-navigation) .gradeFront {
   z-index: 660;
 }
 
@@ -122,8 +122,8 @@ html.folio-orb-active .folio-orb-headline {
   display: flex;
 }
 
-/* Article pages boot the sphere under the essay and reveal it only while a prompt is loading. */
-html.folio-reading .folio-orchestrator {
+/* Detail pages boot the sphere under the document and reveal it only while a prompt is loading. */
+html[data-detail-view] .folio-orchestrator {
   position: fixed;
   inset: 0;
   z-index: 600;
@@ -132,25 +132,52 @@ html.folio-reading .folio-orchestrator {
   pointer-events: none;
 }
 
-html.folio-reading:not(.folio-loading),
-html.folio-reading:not(.folio-loading) body {
+html[data-detail-view]:not(.folio-loading),
+html[data-detail-view]:not(.folio-loading) body {
   overflow: auto;
   overscroll-behavior: auto;
   height: auto;
   max-height: none;
 }
 
-html.folio-reading .folio-orb-headline {
+html[data-detail-view] .folio-orb-headline {
   display: none;
 }
 
-html.folio-reading.folio-loading .folio-orchestrator {
+html[data-detail-view].folio-loading .folio-orchestrator {
   visibility: visible;
   overflow: visible;
 }
 
-html.folio-reading.folio-loading .blog-layout {
+html[data-detail-view].folio-loading .folio-detail {
   visibility: hidden;
+}
+
+.folio-detail {
+  position: relative;
+  z-index: 10;
+}
+
+html:has(.folio-detail) {
+  scrollbar-width: thin;
+}
+
+.folio-page:has(.folio-detail) .IntroLoader {
+  display: none;
+}
+
+.folio-page:has(.folio-detail) .gradeFront {
+  top: 50%;
+  left: 50%;
+  width: 100vw;
+  height: 100lvh;
+  transform: translate(-50%, -50%) scale(1);
+  border-radius: 0;
+  opacity: 1;
+  background-color: rgba(255, 255, 255, 0.75);
+  filter: blur(150px);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .folio-orb-mark {
@@ -410,7 +437,16 @@ html.folio-reading.folio-loading .blog-layout {
   aspect-ratio: 1;
   height: auto;
   border-radius: 24px;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.about-card-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .about-card-slot:nth-child(2) {
@@ -592,8 +628,8 @@ html.folio-reply-enter .folio-work-chrome {
 
 html.folio-reply-enter,
 html.folio-reply-enter body,
-html.folio-reading.folio-reply-enter,
-html.folio-reading.folio-reply-enter body {
+html[data-detail-view].folio-reply-enter,
+html[data-detail-view].folio-reply-enter body {
   overflow: hidden;
 }
 

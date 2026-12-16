@@ -1,4 +1,5 @@
 import type { FolioIntroLottie } from './orchestrator/bridge'
+import { continuingFolioVisit, markFolioEntranceSettled, markIntraFolioNavigation } from './visit'
 
 function orbIntroActive() {
   return document.documentElement.classList.contains('folio-orb-active')
@@ -103,7 +104,8 @@ export function skipIntroAnimation(opts?: { animateOrb?: boolean }) {
     }
   }
 
-  document.body.classList.add('folio-in')
+  if (continuingFolioVisit()) markIntraFolioNavigation()
+  markFolioEntranceSettled()
   document.body.style.overflowY = orbIntroActive() ? 'hidden' : 'auto'
   document.querySelector('.folio-dock')?.classList.add('is-in')
   if (animateOrb) void playOrbReturnWhenShown()
@@ -163,7 +165,7 @@ export function initIntroAnimation() {
 
   if (orb) {
     settleContentForOrb()
-    // playOrbEntrance adds folio-in once the bloom is parked under the stage.
+    // playOrbEntrance settles the new-entry intro once the bloom is parked under the stage.
     window.setTimeout(() => {
       void (async () => {
         await handoffIntroLogo()
@@ -188,7 +190,7 @@ export function initIntroAnimation() {
       content.style.transform = 'translateY(0)'
       window.setTimeout(() => {
         content.style.transition = ''
-        document.body.classList.add('folio-in')
+        markFolioEntranceSettled()
       }, 1000)
     }, 1000)
   }

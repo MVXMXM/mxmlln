@@ -1170,19 +1170,26 @@ function mountPageGlass(dock: HTMLElement) {
     });
     masonryObserver.observe(masonry, { attributes: true, attributeFilter: ['class'] });
   };
+  // The about timeline is HTML, which this photograph cannot paint.
+  const aboutTimeline = () => {
+    const root = document.documentElement;
+    const detailAbout = root.dataset.detailView === 'about' && !root.classList.contains('folio-loading');
+    return detailAbout || document.body.dataset.folioView === 'about';
+  };
+  const syncAboutLens = () => {
+    if (aboutTimeline()) {
+      dock.dataset.dockPaging = 'true';
+      const canvas = window.__liquidGLRenderer__?.canvas;
+      if (canvas) canvas.style.opacity = '0';
+    } else if (dock.dataset.dockPaging) {
+      delete dock.dataset.dockPaging;
+      if (started) refresh();
+    }
+  };
   const pageObserver = page
     ? new MutationObserver(() => {
         watchMasonry();
-                // The about timeline is HTML, which this photograph cannot paint.
-        const about = page instanceof HTMLElement && page.dataset.folioView === 'about';
-        if (about) {
-          dock.dataset.dockPaging = 'true';
-          const canvas = window.__liquidGLRenderer__?.canvas;
-          if (canvas) canvas.style.opacity = '0';
-        } else if (dock.dataset.dockPaging) {
-          delete dock.dataset.dockPaging;
-          if (started) refresh();
-        }
+        syncAboutLens();
         // Chat mounted but not orbiting yet — nothing under the lens to recapture.
         if (
           page instanceof HTMLElement &&
@@ -1194,7 +1201,10 @@ function mountPageGlass(dock: HTMLElement) {
         schedule(360);
       })
     : null;
-  if (page) pageObserver?.observe(page, { attributes: true, attributeFilter: ['class', 'data-folio-view'], childList: true });
+  if (page) pageObserver?.observe(page, { attributes: true, attributeFilter: ['class', 'data-folio-view', 'data-detail-view'], childList: true });
+  const detailObserver = new MutationObserver(syncAboutLens);
+  detailObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-detail-view'] });
+  syncAboutLens();
   watchMasonry();
   document.addEventListener('scroll', onScroll, { passive: true, capture: true });
   document.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
@@ -1302,6 +1312,7 @@ function mountPageGlass(dock: HTMLElement) {
     resizeObserver.disconnect();
     contentObserver?.disconnect();
     pageObserver?.disconnect();
+    detailObserver.disconnect();
     masonryObserver?.disconnect();
     document.removeEventListener('scroll', onScroll, { capture: true });
     document.removeEventListener('touchstart', onTouchStart, { capture: true });

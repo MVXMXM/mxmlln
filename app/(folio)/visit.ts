@@ -20,6 +20,39 @@ export function continuingFolioVisit() {
   return document.documentElement.classList.contains(FOLIO_VISIT_CLASS)
 }
 
+export type FolioDetailView = 'article' | 'about'
+
+/** Authored detail currently on screen. Absent on overview. */
+export function folioDetailView(): FolioDetailView | null {
+  const value = document.documentElement.dataset.detailView
+  if (value === 'article' || value === 'about') return value
+  return null
+}
+
+/** This load is navigation already inside the folio. A fresh entry does not get it. */
+export const FOLIO_INTRA_NAVIGATION_CLASS = 'folio-intra-navigation'
+
+export function markIntraFolioNavigation() {
+  document.body.classList.add(FOLIO_INTRA_NAVIGATION_CLASS)
+}
+
+export function clearIntraFolioNavigation() {
+  document.body.classList.remove(FOLIO_INTRA_NAVIGATION_CLASS)
+}
+
+export function folioIntraNavigation() {
+  return document.body.classList.contains(FOLIO_INTRA_NAVIGATION_CLASS)
+}
+
+/** The new-entry intro has finished or been skipped. Distinct from intra-folio navigation. */
+export function markFolioEntranceSettled() {
+  document.documentElement.dataset.folioEntrance = 'settled'
+}
+
+export function folioEntranceSettled() {
+  return document.documentElement.dataset.folioEntrance === 'settled'
+}
+
 const FOLIO_OPEN_KEY = 'folio-open'
 
 /** Home should open this stage after an authored page leaves for `/`. */
