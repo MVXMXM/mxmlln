@@ -96,22 +96,23 @@ const ORB_DETAIL_HOST_MS = 280
 const LABEL_VALUE_REST: Partial<CSSStyleDeclaration> = {
   opacity: '1',
   zIndex: '50',
-  filter: 'blur(0px)',
+  filter: 'none',
   fontFamily: '"Homemade Apple", cursive',
   fontWeight: '500',
   letterSpacing: '1.5px',
   fontSize: '18px',
+  // The p descender draws outside the em box. A filter or flex item clips that ink.
+  lineHeight: '2.5',
   color: '#000000',
-  padding: '0px',
+  padding: '0.35em 0 0.35em 1.7em',
+  marginLeft: '-1.7em',
   height: 'auto',
   width: 'auto',
   flex: '0 0 auto',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-start',
+  display: 'block',
   overflow: 'visible',
   textTransform: 'lowercase',
-  transition: 'all 0.15s ease',
+  transition: 'opacity 0.3s ease, filter 0.3s ease',
 }
 
 function stackHoverEnabled() {
@@ -240,7 +241,7 @@ export function Orchestrator() {
         if (row) focusGradeFront(row)
         applyHoverChrome(pile, hitEls, pileEls)
       } else {
-        resetGradeFront()
+        resetGradeFront({ animate: true })
         applyHoverChrome(null, hitEls, pileEls)
       }
       paint()
