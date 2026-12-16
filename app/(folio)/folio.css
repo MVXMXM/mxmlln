@@ -99,7 +99,7 @@ html.folio-orb-active .folio-orb-veil {
   transition: none;
 }
 
-html.folio-orb-active body:not(.folio-in) .gradeFront {
+html.folio-orb-active:not([data-detail-view]):not([data-folio-entrance='settled']) body:not(.folio-intra-navigation) .gradeFront {
   z-index: 660;
 }
 
@@ -120,6 +120,81 @@ html.folio-orb-active .folio-work-pane {
 
 html.folio-orb-active .folio-orb-headline {
   display: flex;
+}
+
+/* Detail pages boot the sphere under the document and reveal it only while a prompt is loading. */
+html[data-detail-view] .folio-orchestrator {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html[data-detail-view]:not(.folio-loading),
+html[data-detail-view]:not(.folio-loading) body {
+  overflow: auto;
+  overscroll-behavior: auto;
+  height: auto;
+  max-height: none;
+}
+
+html[data-detail-view] .folio-orb-headline {
+  display: none;
+}
+
+html[data-detail-view].folio-loading .folio-orchestrator {
+  visibility: visible;
+  overflow: visible;
+}
+
+html[data-detail-view].folio-loading .folio-detail {
+  visibility: hidden;
+}
+
+.folio-detail {
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-serif: var(--font-playfair), Georgia, serif;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 700px;
+  min-height: 100vh;
+  margin: 0 auto calc(200px + env(safe-area-inset-bottom, 0px));
+  padding: 0 24px;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.type-amp {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+html:has(.folio-detail) {
+  scrollbar-width: thin;
+}
+
+.folio-page:has(.folio-detail) .IntroLoader {
+  display: none;
+}
+
+.folio-page:has(.folio-detail) .gradeFront {
+  top: 50%;
+  left: 50%;
+  width: 100vw;
+  height: 100lvh;
+  transform: translate(-50%, -50%) scale(1);
+  border-radius: 0;
+  opacity: 1;
+  background-color: rgba(255, 255, 255, 0.75);
+  filter: blur(150px);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .folio-orb-mark {
@@ -219,23 +294,13 @@ html.folio-orb-active .folio-orb-headline {
   width: 100%;
 }
 
-.folio-about {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
-  max-width: 700px;
-  margin: 0 auto 200px;
-  padding: 0 24px;
-}
-
-.folio-about > .folio-detail-header {
+.folio-detail .folio-detail-header {
   max-width: none;
   width: 100%;
   margin-left: 0;
   margin-right: 0;
   padding: 0;
+  scroll-margin-top: 48px;
 }
 
 .folio-page .folio-about .timeline {
@@ -319,47 +384,282 @@ html.folio-orb-active .folio-orb-headline {
   margin: 0 0 8px;
 }
 
-.folio-about .timelineCopy h2 {
-  font-family: var(--font-sans);
-  font-size: var(--text-h2);
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: var(--leading-h2);
-  text-wrap: balance;
-  margin: 0 0 16px;
-  color: #1a1a1a;
+.folio-detail-note {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-radius: 6px;
 }
 
-.folio-about .timelineCopy p {
-  margin: 0 0 24px;
-  text-align: left;
+.folio-detail-note p {
+  margin: 0;
+}
+
+.folio-detail-copy {
   font-family: var(--font-inter), sans-serif;
   font-size: var(--text-body);
   font-weight: 400;
-  letter-spacing: 0;
   line-height: var(--leading-body);
+  letter-spacing: 0;
   text-wrap: pretty;
+  text-align: left;
   color: var(--slate-700);
 }
 
-.folio-about .timelineCopy p:last-child {
+.folio-detail-copy > *:last-child {
   margin-bottom: 0;
 }
 
-.folio-about .timelineCopy a {
+.folio-detail-copy h2 {
+  font-family: var(--font-sans);
+  font-size: var(--text-h2);
+  font-weight: 700;
+  line-height: var(--leading-h2);
+  color: var(--foreground);
+  margin: 48px 0 16px;
+  letter-spacing: 0;
+  text-align: left;
+  text-wrap: balance;
+  scroll-margin-top: 32px;
+}
+
+.folio-detail-copy h3 {
+  font-family: var(--font-sans);
+  font-size: var(--text-h3);
+  font-weight: 600;
+  line-height: var(--leading-h3);
+  color: var(--foreground);
+  text-align: left;
+  text-wrap: balance;
+  margin: 36px 0 12px;
+  scroll-margin-top: 32px;
+}
+
+.folio-detail-copy p,
+.folio-detail-copy li {
+  font-family: var(--font-inter), sans-serif;
+  font-weight: 400;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  letter-spacing: 0;
+  color: var(--slate-700);
+  text-align: left;
+}
+
+.folio-detail-copy p {
+  margin: 0 0 24px;
+}
+
+.folio-detail-copy a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 0.2s;
+}
+
+.folio-detail-note a,
+.folio-detail-figure figcaption a {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
   transition: opacity 0.2s;
 }
 
-.folio-about .timelineCopy a:hover {
+.folio-detail-copy a:hover,
+.folio-detail-note a:hover,
+.folio-detail-figure figcaption a:hover {
   opacity: 0.6;
 }
 
+.folio-detail-copy strong {
+  font-weight: 600;
+}
+
+.folio-detail-copy blockquote {
+  margin: 32px 0;
+  padding: 0 0 0 20px;
+  border-left: 3px solid var(--hairline);
+  color: var(--muted);
+  font-style: italic;
+  text-align: left;
+}
+
+.folio-detail-copy ul {
+  margin: 0 0 24px;
+  padding-left: 1.5em;
+  list-style-type: disc;
+  list-style-position: outside;
+}
+
+.folio-detail-copy ol {
+  margin: 0 0 24px;
+  padding-left: 1.5em;
+  list-style-type: decimal;
+  list-style-position: outside;
+}
+
+.folio-detail-copy li {
+  margin-bottom: 8px;
+  padding-left: 0.25em;
+}
+
+.folio-detail-copy code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--background-alt);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.folio-detail-copy pre {
+  margin: 32px 0;
+  padding: 20px 24px;
+  background: var(--foreground);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.folio-detail-copy pre code {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--slate-200);
+  background: none;
+  padding: 0;
+}
+
+.folio-detail-copy img,
+.folio-detail-copy video {
+  max-width: 100%;
+}
+
+.folio-detail-copy img.full-width {
+  width: 100%;
+}
+
+.folio-detail-figure {
+  margin: 24px 0 40px;
+}
+
+.folio-detail-figure.is-inline {
+  margin: 32px 0 48px;
+}
+
+.folio-detail-media {
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--slate-950) 6%, transparent),
+    0 1px 2px -1px color-mix(in srgb, var(--slate-950) 8%, transparent),
+    0 2px 4px color-mix(in srgb, var(--slate-950) 6%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.folio-detail-media img,
+.folio-detail-media video {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  transition: opacity 0.2s;
+}
+
+.folio-detail-media:hover img,
+.folio-detail-media:hover video {
+  opacity: 0.85;
+}
+
+.folio-detail-figure figcaption {
+  text-align: center;
+  margin-top: 10px;
+}
+
+.folio-detail hr {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  border: none;
+  border-top: 1px solid var(--hairline);
+  margin: 48px 0;
+}
+
+.folio-detail-index {
+  display: flex;
+  flex-direction: column;
+}
+
+.folio-detail-index a {
+  display: block;
+  padding: 48px 0;
+  border-bottom: 1px solid var(--hairline);
+  color: inherit;
+  text-decoration: none;
+  scroll-margin-top: 32px;
+  transition: opacity 0.2s ease;
+}
+
+.folio-detail-index a:first-child {
+  padding-top: 0;
+}
+
+.folio-detail-index a:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.folio-detail-index a:hover {
+  opacity: 0.7;
+}
+
+.folio-detail-index time {
+  font-family: var(--font-handwritten);
+  font-weight: 400;
+  font-size: var(--text-scrawl);
+  letter-spacing: 0;
+  line-height: var(--leading-scrawl);
+  color: var(--foreground);
+}
+
+.folio-detail-index h2 {
+  font-family: var(--font-sans);
+  font-size: var(--text-h2);
+  font-weight: 700;
+  letter-spacing: 0;
+  margin: 0 0 8px;
+  line-height: var(--leading-h2);
+  text-wrap: balance;
+  color: var(--foreground);
+}
+
+.folio-detail-index p {
+  margin: 0;
+  text-align: left;
+  font-family: var(--font-inter), sans-serif;
+  font-weight: 400;
+  font-size: var(--text-body);
+  letter-spacing: 0;
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+  color: var(--slate-700);
+}
+
+.folio-about .folio-detail-copy h2 {
+  margin: 0 0 16px;
+}
+
 @media (max-width: 640px) {
-  .folio-about .timelineCopy h2 {
+  .folio-detail-copy h2,
+  .folio-detail-index h2 {
     font-size: var(--text-h2-sm);
+  }
+
+  .folio-detail-copy,
+  .folio-detail-copy p,
+  .folio-detail-copy li {
+    font-size: var(--text-body-sm);
   }
 }
 
@@ -379,7 +679,16 @@ html.folio-orb-active .folio-orb-headline {
   aspect-ratio: 1;
   height: auto;
   border-radius: 24px;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.about-card-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .about-card-slot:nth-child(2) {
@@ -393,6 +702,179 @@ html.folio-orb-active .folio-orb-headline {
 .about-card-slot.is-wide {
   width: 400px;
   max-width: 90%;
+}
+
+/* Chat arrival sits in the page: user line, blurb, rule, then the content.
+   Direct visits leave the slot empty. folio-reply-enter holds the page
+   down until the blurb has streamed. */
+.folio-reply-slot:not(:empty) {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 48px 24px 0;
+}
+
+.folio-detail > .folio-reply-slot:not(:empty) {
+  max-width: none;
+  margin: 0;
+  padding: 96px 0 0;
+}
+
+html.folio-reply .folio-detail-body > .folio-detail-header,
+html.folio-reply .ContentContainer > .folio-detail-header {
+  margin-top: 0;
+}
+
+.folio-piles-reply {
+  width: 100%;
+}
+
+.folio-piles-reply > .folio-reply-slot:not(:empty) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 96px 24px 0;
+}
+
+@media (max-width: 768px) {
+  .folio-detail > .folio-reply-slot:not(:empty),
+  .folio-piles-reply > .folio-reply-slot:not(:empty) {
+    padding-top: 104px;
+  }
+}
+
+.folio-reply-user {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 20px;
+}
+
+.folio-reply-slot[data-phase='fly'] .folio-reply-user {
+  opacity: 0;
+}
+
+.folio-reply-user .chatQuery,
+.folio-reply-fly {
+  border-radius: 24px 24px 4px 24px;
+  background-color: var(--accent);
+  color: #fff;
+  padding: 10px 20px;
+}
+
+.folio-reply-fly {
+  position: fixed;
+  z-index: 890;
+  box-sizing: border-box;
+  margin: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.folio-reply-user .chatQuery p,
+.folio-reply-fly p {
+  margin: 0;
+  padding: 0;
+  color: #fff;
+  font-family: var(--font-sans), Archivo, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.folio-reply-assistant {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-sans), Archivo, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.folio-reply-assistant p {
+  margin: 0;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.folio-reply-assistant .chatResponseLogoContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  min-width: 60px;
+  min-height: 60px;
+  margin: 0;
+  overflow: hidden;
+}
+
+.folio-reply-assistant .chatResponseLogo {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  filter: brightness(0);
+}
+
+.folio-reply-assistant .chatResponseLogoLottie,
+.folio-reply-assistant .chatResponseLogo img,
+.folio-reply-assistant .chatResponseLogo svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.folio-reply-rule {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  margin: 48px 0;
+}
+
+html.folio-reply .folio-detail-body,
+html.folio-reply .folio-reply-rule,
+html.folio-reply .folio-card-stage,
+html.folio-reply .ContentContainer > .folio-detail-header,
+html.folio-reply .folio-work-chrome {
+  transition:
+    opacity 640ms ease,
+    transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.folio-reply-enter .folio-detail-body,
+html.folio-reply-enter .folio-reply-rule,
+html.folio-reply-enter .folio-card-stage,
+html.folio-reply-enter .ContentContainer > .folio-detail-header,
+html.folio-reply-enter .folio-work-chrome {
+  opacity: 0;
+  transform: translateY(28px);
+  pointer-events: none;
+}
+
+html.folio-reply-enter,
+html.folio-reply-enter body,
+html[data-detail-view].folio-reply-enter,
+html[data-detail-view].folio-reply-enter body {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.folio-reply .folio-detail-body,
+  html.folio-reply .folio-reply-rule,
+  html.folio-reply .ContentContainer > .folio-detail-header,
+  html.folio-reply .folio-work-chrome {
+    transition: none;
+  }
 }
 
 .IntroLoader,
@@ -424,6 +906,16 @@ body > .IntroLoader svg {
 
 .folio-dock.is-in .dockCluster {
   animation: folio-dock-rise 250ms ease-in-out 250ms backwards;
+}
+
+/* Intra-folio load: the dock is already on screen, so don't drop and rise it. */
+html.folio-visit .folio-dock .dockCluster,
+html.folio-visit .folio-dock .dockComposerShell,
+html.folio-visit .folio-dock .dockOrbButton {
+  visibility: visible;
+  transform: none;
+  animation: none;
+  opacity: 1;
 }
 
 @keyframes folio-dock-rise {

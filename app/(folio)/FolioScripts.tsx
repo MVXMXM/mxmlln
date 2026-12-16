@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import type { FolioIntroLottie } from './orchestrator/bridge'
 import { initIntroAnimation, skipIntroAnimation } from './intro'
+import { consumeFolioOpen, continuingFolioVisit } from './page-load-flags'
 import { installLightboxGlobals } from './lightbox'
 
 declare global {
@@ -90,9 +91,28 @@ export function FolioScripts() {
     window.__folioBootStarted = true
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const continueVisit = continuingFolioVisit()
 
     async function boot() {
+      if (document.documentElement.dataset.detailView) return
       await waitForContent()
+      if (continueVisit) {
+        const openPiles = consumeFolioOpen() === 'piles'
+        const home = window.location.pathname === '/'
+        const start = Date.now()
+        while (
+          !document.documentElement.classList.contains('folio-orb-active') &&
+          Date.now() - start < 8000
+        ) {
+          await new Promise((resolve) => window.setTimeout(resolve, 40))
+        }
+        skipIntroAnimation({ animateOrb: home && !openPiles && !reduced })
+        if (openPiles) {
+          await window.__folioTransition?.({ to: 'piles' })
+          window.__folioSyncDock?.('work')
+        }
+        return
+      }
       if (reduced) {
         skipIntroAnimation()
         return
@@ -106,7 +126,10 @@ export function FolioScripts() {
       }
     }
 
-    boot().catch(skipIntroAnimation)
+    boot().catch(() => {
+      if (document.documentElement.dataset.detailView) return
+      skipIntroAnimation()
+    })
 
     return () => {
       document.documentElement.classList.remove('overlayScroll')

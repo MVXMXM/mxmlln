@@ -1,4 +1,5 @@
 import type { FolioIntroLottie } from './orchestrator/bridge'
+import { continuingFolioVisit, markFolioEntranceSettled, markIntraFolioNavigation } from './page-load-flags'
 
 function orbIntroActive() {
   return document.documentElement.classList.contains('folio-orb-active')
@@ -68,8 +69,9 @@ async function handoffIntroLogo() {
   })
 }
 
-export function skipIntroAnimation() {
+export function skipIntroAnimation(opts?: { animateOrb?: boolean }) {
   pinIntroChromeToBody()
+  const animateOrb = Boolean(opts?.animateOrb) && orbIntroActive()
   const loader = document.querySelector<HTMLElement>('.IntroLoader')
   if (loader) loader.style.display = 'none'
   window.__folioIntroLottie?.pause()
@@ -88,7 +90,8 @@ export function skipIntroAnimation() {
   }
 
   if (orbIntroActive()) {
-    window.__folioSettleOrbIntro?.()
+    // Leave the sphere parked at scale 0 so the return can grow the cards in.
+    if (!animateOrb) window.__folioSettleOrbIntro?.()
     settleContentForOrb()
   } else {
     const content = document.querySelector<HTMLElement>('.ContentContainer')
@@ -101,9 +104,21 @@ export function skipIntroAnimation() {
     }
   }
 
-  document.body.classList.add('folio-in')
+  if (continuingFolioVisit()) markIntraFolioNavigation()
+  markFolioEntranceSettled()
   document.body.style.overflowY = orbIntroActive() ? 'hidden' : 'auto'
   document.querySelector('.folio-dock')?.classList.add('is-in')
+  if (animateOrb) void playOrbReturnWhenShown()
+}
+
+// folio-reply-enter keeps the stage at opacity 0. Starting early finishes the gather unseen.
+async function playOrbReturnWhenShown() {
+  const root = document.documentElement
+  const start = Date.now()
+  while (root.classList.contains('folio-reply-enter') && Date.now() - start < 20000) {
+    await new Promise((resolve) => window.setTimeout(resolve, 40))
+  }
+  await window.__folioPlayOrbReturn?.()
 }
 
 export function initIntroAnimation() {
@@ -150,7 +165,7 @@ export function initIntroAnimation() {
 
   if (orb) {
     settleContentForOrb()
-    // playOrbEntrance adds folio-in once the bloom is parked under the stage.
+    // playOrbEntrance settles the new-entry intro once the bloom is parked under the stage.
     window.setTimeout(() => {
       void (async () => {
         await handoffIntroLogo()
@@ -175,7 +190,7 @@ export function initIntroAnimation() {
       content.style.transform = 'translateY(0)'
       window.setTimeout(() => {
         content.style.transition = ''
-        document.body.classList.add('folio-in')
+        markFolioEntranceSettled()
       }, 1000)
     }, 1000)
   }

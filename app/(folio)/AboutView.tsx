@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { type CSSProperties, type ReactNode } from 'react'
 import {
   Baby,
   Cat,
@@ -13,7 +12,8 @@ import {
   Wifi,
   type LucideIcon,
 } from 'lucide-react'
-import { folioAboutSlotsForEra } from '@/content/folio/catalog'
+import { folioAboutSlotsForEra, getFolioCard } from '@/content/folio/catalog'
+import { PassedBlurbPrefix } from './PassedBlurbPrefix'
 
 const ICON_SIZE = 26
 const ICON_STROKE = 1.75
@@ -26,7 +26,7 @@ type Era = {
   iconLabel: string
   body: ReactNode
   album?: { eraId: string; wide?: boolean }
-  contentStyle?: React.CSSProperties
+  contentStyle?: CSSProperties
 }
 
 function Album({ eraId, wide }: { eraId: string; wide?: boolean }) {
@@ -34,13 +34,19 @@ function Album({ eraId, wide }: { eraId: string; wide?: boolean }) {
   if (!slots.length) return null
   return (
     <div className="timelinePhotoAlbum">
-      {slots.map((slot) => (
-        <div
-          key={slot.cardId}
-          className={`about-card-slot${wide ? ' is-wide' : ''}`}
-          data-card-id={slot.cardId}
-        />
-      ))}
+      {slots.map((slot) => {
+        const card = getFolioCard(slot.cardId)
+        const src = card ? (card.media.kind === 'video' ? card.media.poster : card.media.src) : undefined
+        return (
+          <div
+            key={slot.cardId}
+            className={`about-card-slot${wide ? ' is-wide' : ''}`}
+            data-card-id={slot.cardId}
+          >
+            {src ? <img src={src} alt={card?.title ?? ''} /> : null}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -190,66 +196,43 @@ const ERAS: Era[] = [
 ]
 
 export function AboutView() {
-  const [host, setHost] = useState<HTMLElement | null>(null)
-
-  useEffect(() => {
-    let timer = 0
-    const bind = () => {
-      const el = document.querySelector<HTMLElement>('.folio-about-host')
-      if (!el) return false
-      setHost(el)
-      return true
-    }
-    if (!bind()) {
-      timer = window.setInterval(() => {
-        if (bind()) {
-          window.clearInterval(timer)
-          timer = 0
-        }
-      }, 50)
-    }
-    return () => {
-      if (timer) window.clearInterval(timer)
-    }
-  }, [])
-
-  if (!host) return null
-
-  return createPortal(
-    <div className="folio-about">
-      <header className="folio-detail-header">
-        <div className="folio-detail-header-meta">Maximillian Piras</div>
-        <h1>A brief history of my time</h1>
-      </header>
-      <div className="timeline">
-        {ERAS.map((era, index) => {
-          const Icon = era.Icon
-          const isLast = index === ERAS.length - 1
-          return (
-            <div className="timelineBlock" key={era.id}>
-              <div className="timelineRuler">
-                <div className="timelineIcon" aria-hidden="true" title={era.iconLabel}>
-                  <Icon
-                    className="timelineIcon-glyph"
-                    size={ICON_SIZE}
-                    strokeWidth={ICON_STROKE}
-                  />
+  return (
+    <div className="folio-about folio-detail">
+      <PassedBlurbPrefix />
+      <div className="folio-detail-body">
+        <header className="folio-detail-header">
+          <div className="folio-detail-header-meta">Maximillian Piras</div>
+          <h1>A brief history of my time</h1>
+        </header>
+        <div className="timeline">
+          {ERAS.map((era, index) => {
+            const Icon = era.Icon
+            const isLast = index === ERAS.length - 1
+            return (
+              <div className="timelineBlock" key={era.id}>
+                <div className="timelineRuler">
+                  <div className="timelineIcon" aria-hidden="true" title={era.iconLabel}>
+                    <Icon
+                      className="timelineIcon-glyph"
+                      size={ICON_SIZE}
+                      strokeWidth={ICON_STROKE}
+                    />
+                  </div>
+                  {isLast ? null : <div className="timeline-rail-segment" aria-hidden="true" />}
                 </div>
-                {isLast ? null : <div className="timeline-rail-segment" aria-hidden="true" />}
-              </div>
-              <div className="timelineContent" style={era.contentStyle}>
-                <div className="timelineCopy">
-                  <div className="folio-about-era">{era.era}</div>
-                  <h2>{era.title}</h2>
-                  <p>{era.body}</p>
+                <div className="timelineContent" style={era.contentStyle}>
+                  <div className="timelineCopy folio-detail-copy">
+                    <div className="folio-about-era">{era.era}</div>
+                    <h2>{era.title}</h2>
+                    <p>{era.body}</p>
+                  </div>
+                  {era.album ? <Album eraId={era.album.eraId} wide={era.album.wide} /> : null}
                 </div>
-                {era.album ? <Album eraId={era.album.eraId} wide={era.album.wide} /> : null}
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
-    </div>,
-    host,
+    </div>
   )
 }

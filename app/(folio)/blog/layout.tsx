@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
+import { DetailFrame } from '../DetailFrame'
 import { FolioChrome } from '../FolioChrome'
-import { BlogChrome } from './BlogChrome'
-import './blog.css'
+import { PassedBlurbPrefix } from '../PassedBlurbPrefix'
 
 export const metadata: Metadata = {
   title: 'Blog by Maximillian Piras',
@@ -19,8 +19,12 @@ export default function BlogLayout({ children }: { children: React.ReactNode }) 
   return (
     <>
       <FolioChrome />
-      <BlogChrome />
-      <div className="blog-layout">{children}</div>
+      <DetailFrame detailView="article">
+        <div className="folio-detail">
+          <PassedBlurbPrefix />
+          {children}
+        </div>
+      </DetailFrame>
     </>
   )
 }

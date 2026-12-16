@@ -28,7 +28,7 @@ I decided to explore this from three different perspectives:
 
 It seems like [every platform is copying TikTok's interface](https://www.reddit.com/r/mildlyinfuriating/comments/nx2qkc/why_is_everything_trying_to_be_like_tiktok/)& there's a good reason. TikTok's success lies in its efficiency for training recommendation algorithms. This is thanks to the clarity with which its interface defines where a user is focusing. A notion of focus enables the backend to localize interactions (or lack thereof) to specific content as measures of quality. I've discussed this in depth in an article called [Designing Algorithm-friendly Interfaces](https://medium.com/user-experience-design-1/designing-algorithm-friendly-interfaces-84da3ed076a9), so I'll skip the technical details here. The upshot is that since social media platforms only succeed by engaging users with relevant content, algorithmic efficiency is a massive advantage. So what would happen if Twitter took a similar approach?
 
-<BlogVideo src="/blog/redesigning-a-breaking-twitter/focus-state.mp4" webm="/blog/redesigning-a-breaking-twitter/focus-state.webm" poster="/blog/redesigning-a-breaking-twitter/focus-state.poster.webp" width={800} height={600} caption="Adding a focus state to improve measurement of Tweet engagement" />
+<MarkdownVideo src="/blog/redesigning-a-breaking-twitter/focus-state.mp4" webm="/blog/redesigning-a-breaking-twitter/focus-state.webm" poster="/blog/redesigning-a-breaking-twitter/focus-state.poster.webp" width={800} height={600} caption="Adding a focus state to improve measurement of Tweet engagement" />
 
 An algorithm-friendly interface ensures user actions are translated into clean signals for machine learning models to train off. Content recommendation quality is a direct function of this ability, which is referred to as an algorithm's *vision*. Improvements in content recommendation lead to better engagement & retention, which correspondingly strengthens the business by providing it with more opportunities to monetize users.
 
@@ -36,7 +36,7 @@ An algorithm-friendly interface ensures user actions are translated into clean s
 
 This thinking can be applied to Twitter's core component by introducing a focus state to Tweets. Enhancing backend visibility of how engaging any specific tweet is can drastically enhance the quality of future tweet recommendations. While this change does add friction to the user experience by slowing down the scroll mechanism, the longterm benefits can easily make the tradeoff worth it.
 
-<BlogVideo src="/blog/redesigning-a-breaking-twitter/visibility-comparison.mp4" webm="/blog/redesigning-a-breaking-twitter/visibility-comparison.webm" poster="/blog/redesigning-a-breaking-twitter/visibility-comparison.poster.webp" width={800} height={600} caption="Algorithmic visibility comparison" />
+<MarkdownVideo src="/blog/redesigning-a-breaking-twitter/visibility-comparison.mp4" webm="/blog/redesigning-a-breaking-twitter/visibility-comparison.webm" poster="/blog/redesigning-a-breaking-twitter/visibility-comparison.poster.webp" width={800} height={600} caption="Algorithmic visibility comparison" />
 
 A clear example of this paradigm is apparent in comparing TikTok with Instagram, where the content is almost identical. The graphic above, from [my previous article on the topic](https://medium.com/user-experience-design-1/designing-algorithm-friendly-interfaces-84da3ed076a9), illustrates the differences in efficiency between the two interfaces.
 
@@ -48,7 +48,7 @@ A clear example of this paradigm is apparent in comparing TikTok with Instagram,
 
 Twitter's beauty lies in its simplicity; a singular block of text. The usability & universality of this form allows a clear thought to shine without any distractions. But let's be honest, some of us are on Twitter *to be distracted*… so, could a more visual user experience be more engaging?
 
-<BlogVideo src="/blog/redesigning-a-breaking-twitter/tweets-ai.mp4" webm="/blog/redesigning-a-breaking-twitter/tweets-ai.webm" poster="/blog/redesigning-a-breaking-twitter/tweets-ai.poster.webp" width={800} height={600} caption="Tweets animated with generative AI to grab attention" />
+<MarkdownVideo src="/blog/redesigning-a-breaking-twitter/tweets-ai.mp4" webm="/blog/redesigning-a-breaking-twitter/tweets-ai.webm" poster="/blog/redesigning-a-breaking-twitter/tweets-ai.poster.webp" width={800} height={600} caption="Tweets animated with generative AI to grab attention" />
 
 For the unfamiliar, Twitter's microblogging experience was [born out of SMS](https://blog.twitter.com/en_us/a/2010/introducing-fast-follow-and-other-sms-tips)(short messaging service). Initially the only way to tweet was via text message. Since the constraints of this protocol shaped the form of a Tweet, it was a logical assumption that the viewing experience should also feel like a text message — if only for skeuomorphic reasons. While that decision made sense decades ago, it's an interesting assumption to challenge now that [support for SMS compatibility is shrinking](https://www.theverge.com/2020/4/27/21238131/twitter-sms-notifications-disabled-jack-dorsey-hack). While other media is allowed on Twitter, the core feature is still a block of text & that shapes product perception. But with all the text-to-speech & text-to-image AI available today, there's no longer a technical requirement for a text input to remain a text output.
 
@@ -64,13 +64,13 @@ If you consider the latest technological advancements in generative AI alongside
 
 I saved the least controversial perspective for last, if only for anchoring. This change seems so simple that there must be a reason why it isn't available. It's likely an artifact from Twitter's SMS origins, so let's consider text messaging for a second. How many times have you texted something sarcastic only for someone to take it literally? Now, imagine the same thing happening with a message you send to millions of people — not great, Bob! Well, we already invented some pretty useful text controls to communicate tone. They're called (\*sighs deeply\*) **bold** & *italic.*
 
-<BlogVideo src="/blog/redesigning-a-breaking-twitter/text-styling.mp4" webm="/blog/redesigning-a-breaking-twitter/text-styling.webm" poster="/blog/redesigning-a-breaking-twitter/text-styling.poster.webp" width={800} height={600} caption="Tweet composer with simple text styling" />
+<MarkdownVideo src="/blog/redesigning-a-breaking-twitter/text-styling.mp4" webm="/blog/redesigning-a-breaking-twitter/text-styling.webm" poster="/blog/redesigning-a-breaking-twitter/text-styling.poster.webp" width={800} height={600} caption="Tweet composer with simple text styling" />
 
 Text styling is actually absent across all social media & Twitter may have set the precedent. Somewhere in the transition from blogging to microblogging, these controls went missing. It may have been an effort for SMS interoperability, but backwards compatibility is easily solved by using un-styled versions as a fallback. It seems like an asymmetrical change, the ones that are low risk but have potential for high reward. These opportunities are usually no brainers. Especially with validation in the form of [third-party websites](https://yaytext.com/how-to/bold-text-twitter/) popping up to serve your users' needs.
 
 That said, I know what you're thinking… that feature is *underwhelming*. Let's leave on a higher note, throw some AI at the problem — **the tweets write themselves!**
 
-<BlogVideo src="/blog/redesigning-a-breaking-twitter/ai-composer.mp4" webm="/blog/redesigning-a-breaking-twitter/ai-composer.webm" poster="/blog/redesigning-a-breaking-twitter/ai-composer.poster.webp" width={800} height={600} caption="Tweet composer with AI assistance" />
+<MarkdownVideo src="/blog/redesigning-a-breaking-twitter/ai-composer.mp4" webm="/blog/redesigning-a-breaking-twitter/ai-composer.webm" poster="/blog/redesigning-a-breaking-twitter/ai-composer.poster.webp" width={800} height={600} caption="Tweet composer with AI assistance" />
 
 Use a Large Language Model like GPT-3 to [combat writer's block](https://www.youtube.com/watch?v=7Cao0oy1CBg) & analyze Twitter's proprietary data so the copy is optimized for trending topics. Isn't this what we all *really* want: **less work, more reach!** What could go wrong by making it even easier to Tweet without thinking…
 

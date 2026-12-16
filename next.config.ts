@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
         destination: '/',
         permanent: true,
       },
+      {
+        source: '/blog',
+        destination: '/',
+        permanent: true,
+      },
     ];
   },
 };

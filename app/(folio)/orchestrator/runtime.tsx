@@ -10,6 +10,14 @@ import {
 } from '@/content/folio/catalog'
 import { openLightbox } from '../lightbox'
 import {
+  folioDetailView,
+  folioEntranceSettled,
+  folioIntraNavigation,
+  isFolioPath,
+  markFolioEntranceSettled,
+  markFolioVisit,
+} from '../page-load-flags'
+import {
   applyCardSurface,
   cardShadowForSize,
   createCardElement,
@@ -124,7 +132,10 @@ function openCard(card: FolioCard, el: HTMLElement) {
 
   if (card.action === 'link' || card.action === 'read') {
     if (!href) return
-    if (href.startsWith('/')) window.location.assign(href)
+    if (href.startsWith('/')) {
+      if (isFolioPath(href)) markFolioVisit()
+      window.location.assign(href)
+    }
     else window.open(href, '_blank', 'noopener,noreferrer')
     return
   }
@@ -873,7 +884,7 @@ export function Orchestrator() {
     }
 
     function parkOrbIntro() {
-      if (document.body.classList.contains('folio-in')) return
+      if (folioEntranceSettled() || folioIntraNavigation() || folioDetailView()) return
       if (orbEntranceTimer) {
         window.clearTimeout(orbEntranceTimer)
         orbEntranceTimer = 0
@@ -945,8 +956,7 @@ export function Orchestrator() {
           orbEntranceTimer = 0
           orbVeil.clear()
           resetGradeFront()
-          // folio-in drops the CSS z:660 boost — apply only after REST is parked under.
-          document.body.classList.add('folio-in')
+          markFolioEntranceSettled()
           const loader = document.querySelector<HTMLElement>('.IntroLoader')
           if (loader) loader.style.display = 'none'
           setOrbIntroLock(false)
@@ -971,7 +981,7 @@ export function Orchestrator() {
       orbHeadline.style.visibility = ''
       orbHeadline.style.transform = ''
       resetGradeFront()
-      document.body.classList.add('folio-in')
+      markFolioEntranceSettled()
       const loader = document.querySelector<HTMLElement>('.IntroLoader')
       if (loader) loader.style.display = 'none'
       setOrbIntroLock(false)
@@ -1083,7 +1093,7 @@ export function Orchestrator() {
       if (stage.parentElement !== root) root.append(stage)
       mountOrbActors()
       document.documentElement.classList.add('folio-orb-active')
-      window.scrollTo(0, 0)
+      if (!folioDetailView()) window.scrollTo(0, 0)
     }
 
     function attachStagePiles() {
@@ -1673,6 +1683,36 @@ export function Orchestrator() {
       orbAtmosphere = 1
     }
 
+    // Same gather as about → orb: cards ease into the sphere, then the mark grows.
+    function playOrbReturn() {
+      if (currentStage() !== 'orb') return
+      if (orbEntranceTimer) {
+        window.clearTimeout(orbEntranceTimer)
+        orbEntranceTimer = 0
+      }
+      orbVeil.clear()
+      orbIntroLocked = false
+      orbEntrancePlaying = false
+      orbMark.classList.remove('is-in')
+      orbLogoAnim.goToAndStop(0, true)
+      orbAtmosphere = 0
+      stage.style.pointerEvents = 'none'
+      const layout = orbLayoutPoses()
+      const from = new Map<string, Pose>()
+      for (const [id, pose] of layout) {
+        from.set(id, {
+          ...pose,
+          opacity: 0,
+          scale: Math.max(0.01, pose.scale * 0.01),
+        })
+      }
+      if (!from.size) {
+        settleOrbIntro()
+        return
+      }
+      return morphIntoOrb(from)
+    }
+
     async function enterOrb(
       from: FolioStage,
       entry: {
@@ -1692,7 +1732,11 @@ export function Orchestrator() {
       orbHoverId = null
       applyHoverChrome(null, hitEls, pileEls)
       const awaitingIntro =
-        !fromPoses && from !== 'orb' && !document.body.classList.contains('folio-in')
+        !fromPoses &&
+        from !== 'orb' &&
+        !folioEntranceSettled() &&
+        !folioIntraNavigation() &&
+        !folioDetailView()
       // resetGradeFront writes inline z-index:2 — that buries the bloom under the veil.
       if (!awaitingIntro) resetGradeFront()
       // Cover before folio-orb-active reveals the stage, or one frame flashes.
@@ -1739,7 +1783,8 @@ export function Orchestrator() {
       orbVeil.clear()
       orbMark.classList.add('is-in')
       orbLogoAnim.goToAndStop(0, true)
-      setOrbIntroLock(false)
+      // A detail keeps the sphere locked so it neither spins nor captures scroll.
+      setOrbIntroLock(Boolean(folioDetailView()))
       paintOrb(from !== 'orb')
     }
 
@@ -1896,7 +1941,7 @@ export function Orchestrator() {
       orbCarouselLock = true
       const token = ++stageToken
       try {
-        const afterIntro = document.body.classList.contains('folio-in')
+        const afterIntro = folioEntranceSettled() || folioIntraNavigation()
         const fromPoses = await leaveStage(from, opts.to, token, afterIntro)
         if (token !== stageToken) return
 
@@ -2144,6 +2189,8 @@ export function Orchestrator() {
 
     const onOrbWheel = (event: WheelEvent) => {
       if (currentStage() !== 'orb' || orbIntroLocked) return
+      const rootEl = document.documentElement
+      if (folioDetailView() && !rootEl.classList.contains('folio-loading')) return
       event.preventDefault()
       nudgeOrbCam(-event.deltaX * 0.12, event.deltaY * 0.12)
     }
@@ -2236,12 +2283,16 @@ export function Orchestrator() {
     }
 
     // Raise the veil immediately: cards exist in the DOM before intro.
-    content.append(title, chrome)
+    const pilesReply = document.createElement('div')
+    pilesReply.className = 'folio-piles-reply'
+    content.append(pilesReply, title, chrome)
     workPane.append(content, aboutHost, stage)
     root.append(workPane, orbVeil.el, orbHeadline)
     const removeCarouselHeadline = installCarouselHeadline()
-    orbVeil.el.style.display = 'block'
-    orbVeil.arm()
+    if (!folioEntranceSettled() && !folioIntraNavigation() && !folioDetailView()) {
+      orbVeil.el.style.display = 'block'
+      orbVeil.arm()
+    }
 
     installFolioBridge({
       __folioTransition: transition,
@@ -2249,6 +2300,7 @@ export function Orchestrator() {
       __folioRevealOrbMark: revealOrbMark,
       __folioHandoffOrbMark: handoffOrbMark,
       __folioPlayOrbEntrance: playOrbEntrance,
+      __folioPlayOrbReturn: playOrbReturn,
       __folioSettleOrbIntro: settleOrbIntro,
       __folioLockStageOffset: () => {
         lockedStageOffset = stageOffset()

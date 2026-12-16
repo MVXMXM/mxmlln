@@ -81,7 +81,7 @@
   opacity: 0.6;
 }
 
-/* Prose — mirrors .blog-prose so MDX reads consistently */
+/* Prose — mirrors .folio-detail-copy so MDX reads consistently */
 .system-prose {
   font-size: var(--text-body);
   line-height: var(--leading-body);

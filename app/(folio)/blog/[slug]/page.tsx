@@ -10,8 +10,7 @@ import {
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import type { MDXComponents } from 'mdx/types';
 import { ampString, ampText, plainText } from '@/app/components/AmpText';
-import BlogImage from './BlogImage';
-import BlogVideo from './BlogVideo';
+import { MarkdownImage, MarkdownVideo } from '../markdown';
 import Minimap from '../Minimap';
 
 function slugify(text: string): string {
@@ -26,13 +25,12 @@ function HeadingWithId(Tag: 'h2' | 'h3') {
 }
 
 const mdxComponents: MDXComponents = {
-  img: BlogImage,
-  video: BlogVideo,
-  BlogVideo,
+  img: MarkdownImage,
+  video: MarkdownVideo,
+  MarkdownVideo,
   h2: HeadingWithId('h2'),
   h3: HeadingWithId('h3'),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  a: ({ href, children, ...rest }: any) => {
+  a: ({ href, children, ...rest }: ComponentPropsWithoutRef<'a'>) => {
     const isExternal = (href || '').startsWith('http') || (href || '').startsWith('//');
     return (
       <a
@@ -44,18 +42,16 @@ const mdxComponents: MDXComponents = {
       </a>
     );
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  p: (props: any) => {
-    const children = props.children;
+  p: ({ children, ...rest }: ComponentPropsWithoutRef<'p'>) => {
     if (
-      children &&
+      children != null &&
       typeof children === 'object' &&
       'type' in children &&
-      (children.type === BlogImage || children.type === BlogVideo)
+      (children.type === MarkdownImage || children.type === MarkdownVideo)
     ) {
       return <>{children}</>;
     }
-    return <p {...props} />;
+    return <p {...rest}>{children}</p>;
   },
 };
 
@@ -91,19 +87,19 @@ export default async function BlogPostPage({ params }: PageProps) {
   const readNext = getSuggestedNextPosts(slug, 2);
 
   return (
-    <article className="blog-post">
+    <article className="folio-detail-body">
       <Minimap />
       <header
-        className="blog-post-header"
+        className="folio-detail-header"
         id="introduction"
         data-minimap-label="Introduction"
       >
-        <div className="blog-post-header-meta">
+        <div className="folio-detail-header-meta">
           Maximillian Piras{'  •  '}<time dateTime={post.date}>{formatDate(post.date)}</time>{'  •  '}{post.location ?? 'NYC'}
         </div>
         <h1>{ampString(post.title)}</h1>
         {post.originalPublication && (
-          <p className="originally-published">
+          <p className="folio-detail-note">
             Originally published in{' '}
             <a href={post.originalPublication.url} target="_blank" rel="noopener noreferrer">
               {post.originalPublication.name}
@@ -119,26 +115,23 @@ export default async function BlogPostPage({ params }: PageProps) {
           </p>
         )}
       </header>
-      <div className="blog-prose">
+      <div className="folio-detail-copy">
         <MDXRemote source={post.content} components={mdxComponents} />
       </div>
       {readNext.length > 0 && (
         <>
-          <hr className="blog-read-next-hr" />
-          <aside className="blog-read-next" aria-label="Suggested articles">
-            <div className="blog-post-list">
-              {readNext.map((next) => (
-                <Link
-                  key={next.slug}
-                  href={`/blog/${next.slug}`}
-                  className="blog-post-preview"
-                >
-                  <time dateTime={next.date}>{formatBlogDate(next.date)}</time>
-                  <h2>{ampString(next.title)}</h2>
-                  {next.description ? <p>{next.description}</p> : null}
-                </Link>
-              ))}
-            </div>
+          <hr />
+          <aside className="folio-detail-index" aria-label="Suggested articles">
+            {readNext.map((next) => (
+              <Link
+                key={next.slug}
+                href={`/blog/${next.slug}`}
+              >
+                <time dateTime={next.date}>{formatBlogDate(next.date)}</time>
+                <h2>{ampString(next.title)}</h2>
+                {next.description ? <p>{next.description}</p> : null}
+              </Link>
+            ))}
           </aside>
         </>
       )}

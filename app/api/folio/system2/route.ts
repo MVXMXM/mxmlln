@@ -14,6 +14,10 @@ const blurbSchema = z.object({
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
   const query = typeof body?.query === 'string' ? body.query.trim() : ''
+  const detailView =
+    body?.detailView === 'article' || body?.detailView === 'about' || body?.detailView === 'collage'
+      ? body.detailView
+      : undefined
   const rawIds = Array.isArray(body?.cardIds) ? body.cardIds : []
   const cardIds = rawIds
     .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0)
@@ -50,10 +54,13 @@ export async function POST(req: NextRequest) {
       prompt: [
         `User request:\n${query}`,
         '',
+        detailView ? `Detail view: ${detailView}.` : '',
         shortlist.length
           ? `Selected works (JSON):\n${JSON.stringify(shortlist)}`
           : 'Selected works: none.',
-      ].join('\n'),
+      ]
+        .filter(Boolean)
+        .join('\n'),
       providerOptions: {
         openai: { reasoningEffort: 'none' },
       },

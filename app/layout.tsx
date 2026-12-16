@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Homemade_Apple } from "next/font/google";
+import { pageLoadFlagsHeadScript } from "./(folio)/page-load-flags";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -33,7 +34,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${archivo.variable} ${homemadeApple.variable}`}>
+    <html
+      lang="en"
+      className={`${archivo.variable} ${homemadeApple.variable}`}
+      // Head script adds folio-visit before paint. Without this, hydration
+      // rebuilds <html> and the dock drop-and-rise plays on the next folio page.
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: pageLoadFlagsHeadScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

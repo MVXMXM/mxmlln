@@ -10,11 +10,29 @@ import './folio-dock.css';
 
 export type DockItem = 'about' | 'work' | 'orb' | 'chat';
 type Panel = 'info' | 'contact';
-type ModeItem = 'about' | 'work';
+export type ModeItem = 'about' | 'work';
 
-const MODE_ITEMS: { id: ModeItem; label: string }[] = [
-  { id: 'about', label: 'Tell me about yourself' },
-  { id: 'work', label: 'Give me a work overview' },
+export const FOLIO_SUGGESTIONS: {
+  id: ModeItem;
+  label: string;
+  blurb: string;
+  detailView: 'about' | 'pile';
+  path: string;
+}[] = [
+  {
+    id: 'about',
+    label: 'Tell me about yourself',
+    blurb: 'Product design for AI, with roots in branding, animation & illustration.',
+    detailView: 'about',
+    path: '/about',
+  },
+  {
+    id: 'work',
+    label: 'Give me a work overview',
+    blurb: "Here's the work, grouped into the chapters it came from.",
+    detailView: 'pile',
+    path: '/',
+  },
 ];
 
 /** Sig2026 holds the signature between face morphs (~frames 45–90). */
@@ -86,6 +104,7 @@ export function FolioDock({
   activeItem: activeItemProp,
   onActiveItemChange,
   onSend,
+  onSuggest,
   onComposerFocus,
   onComposerBlur,
   onBack,
@@ -94,6 +113,7 @@ export function FolioDock({
   activeItem?: DockItem;
   onActiveItemChange?: (item: DockItem) => void;
   onSend?: (value: string) => void;
+  onSuggest?: (item: ModeItem) => void;
   onComposerFocus?: () => void;
   onComposerBlur?: () => void;
   /** Swaps the Info orb for a Back chevron in the same slot. */
@@ -114,7 +134,7 @@ export function FolioDock({
   const showComposerGlass = !panelOpen;
   const composerExpanded = composerFocused && !panelOpen;
   const canSend = draft.trim().length > 0;
-  const modeSuggestions = MODE_ITEMS.filter((item) => item.id !== activeItem);
+  const modeSuggestions = FOLIO_SUGGESTIONS.filter((item) => item.id !== activeItem);
 
   const closePanel = useCallback(() => {
     setPanel(null);
@@ -200,9 +220,13 @@ export function FolioDock({
   const showBack = Boolean(onBack);
 
   function selectMode(item: ModeItem) {
-    const next: DockItem = activeItem === item ? 'orb' : item;
     setComposerFocused(false);
     inputRef.current?.blur();
+    if (onSuggest) {
+      onSuggest(item);
+      return;
+    }
+    const next: DockItem = activeItem === item ? 'orb' : item;
     setUncontrolledItem(next);
     onActiveItemChange?.(next);
   }
