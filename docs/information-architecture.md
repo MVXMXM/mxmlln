@@ -2,7 +2,8 @@
 
 MVXMXM is an 'intelligent' design portfolio, which functions like a digital assistant who's sole focus is to pitch visitors on Maximillian Piras' design skills. It's essentially Maximillian's agent, in the sense that it leverages AI to autonomously function as an authorized representative on his behalf.
 
-**Implementation roadmap** (gap vs today, PR-sized workstreams): [`folio-ia-progression.md`](./folio-ia-progression.md).
+**Implementation roadmap** (gap vs today, PR-sized workstreams): [`folio-ia-progression.md`](./folio-ia-progression.md).  
+**ResolveDetailView** (choose the detail view and open its URL): [`ia-resolve-detail-view.md`](./ia-resolve-detail-view.md).
 
 ## Behavior
 

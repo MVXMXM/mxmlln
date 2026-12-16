@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import type { Viewport } from 'next'
 import { Inter, Playfair_Display } from 'next/font/google'
 import localFont from 'next/font/local'
+import { FolioTranscript } from './FolioTranscript'
+import { FolioVisit } from './FolioVisit'
 import './folio.css'
 
 /** Same face as /system — Google subset drops the `zero` (slashed zero) feature. */
@@ -48,6 +50,8 @@ export default function FolioLayout({ children }: { children: ReactNode }) {
         href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&family=Homemade+Apple&family=Playfair+Display+SC:ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&display=swap"
       />
       {children}
+      <FolioVisit />
+      <FolioTranscript />
     </div>
   )
 }

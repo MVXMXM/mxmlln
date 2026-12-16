@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import type { FolioIntroLottie } from './orchestrator/bridge'
 import { initIntroAnimation, skipIntroAnimation } from './intro'
+import { continuingFolioVisit } from './visit'
 import { installLightboxGlobals } from './lightbox'
 
 declare global {
@@ -90,9 +91,33 @@ export function FolioScripts() {
     window.__folioBootStarted = true
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const continueVisit = continuingFolioVisit()
 
     async function boot() {
       await waitForContent()
+      if (window.location.pathname === '/about') {
+        const start = Date.now()
+        while (document.body.dataset.folioView !== 'orb' && Date.now() - start < 8000) {
+          await new Promise((resolve) => window.setTimeout(resolve, 40))
+        }
+        await window.__folioTransition?.({ to: 'about' })
+        const loader = document.querySelector<HTMLElement>('.IntroLoader')
+        if (loader) loader.style.display = 'none'
+        document.body.classList.add('folio-in')
+        document.querySelector('.folio-dock')?.classList.add('is-in')
+        return
+      }
+      if (continueVisit) {
+        const start = Date.now()
+        while (
+          !document.documentElement.classList.contains('folio-orb-active') &&
+          Date.now() - start < 8000
+        ) {
+          await new Promise((resolve) => window.setTimeout(resolve, 40))
+        }
+        skipIntroAnimation()
+        return
+      }
       if (reduced) {
         skipIntroAnimation()
         return

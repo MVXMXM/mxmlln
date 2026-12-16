@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import lottie from 'lottie-web';
+import { FOLIO_VISIT_CLASS } from '../(folio)/visit';
 
 const SCROLL_PAUSE_MS = 120;
 
@@ -35,13 +36,19 @@ export function SiteLogo({
   useEffect(() => {
     if (!lottieRef.current) return;
 
-    animRef.current = lottie.loadAnimation({
+    const settled = !spin && document.documentElement.classList.contains(FOLIO_VISIT_CLASS);
+    const anim = lottie.loadAnimation({
       container: lottieRef.current,
       path: spin ? '/assets/LogoSpin2026.json' : '/assets/Sig2026.json',
       renderer: 'svg',
       loop: spin,
-      autoplay: !spin,
+      autoplay: !spin && !settled,
     });
+    animRef.current = anim;
+    if (settled) {
+      const park = () => anim.goToAndStop(Math.max(0, anim.totalFrames - 1), true);
+      anim.addEventListener('DOMLoaded', park);
+    }
 
     return () => {
       animRef.current?.destroy();

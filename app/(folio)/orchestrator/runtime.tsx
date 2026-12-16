@@ -9,6 +9,7 @@ import {
   type FolioCard,
 } from '@/content/folio/catalog'
 import { openLightbox } from '../lightbox'
+import { isFolioPath, markFolioVisit } from '../visit'
 import {
   applyCardSurface,
   cardShadowForSize,
@@ -124,7 +125,10 @@ function openCard(card: FolioCard, el: HTMLElement) {
 
   if (card.action === 'link' || card.action === 'read') {
     if (!href) return
-    if (href.startsWith('/')) window.location.assign(href)
+    if (href.startsWith('/')) {
+      if (isFolioPath(href)) markFolioVisit()
+      window.location.assign(href)
+    }
     else window.open(href, '_blank', 'noopener,noreferrer')
     return
   }

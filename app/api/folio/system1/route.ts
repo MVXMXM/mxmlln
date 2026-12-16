@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { folioCatalogCompact, getFolioCard } from '@/content/folio/catalog'
+import {
+  folioAuthoredDetailsCompact,
+  folioCatalogCompact,
+  getAuthoredDetail,
+  getFolioCard,
+} from '@/content/folio/catalog'
+import { resolveDetailView } from '@/content/folio/resolve-detail-view'
 
 export const runtime = 'nodejs'
 
 const MODEL = 'gpt-6-luna'
-const MAX_CARDS = 6
 const MIN_PROBABILITY = 0.42
 
 type PredicateAnswer = {
@@ -26,11 +31,19 @@ export async function POST(req: NextRequest) {
   }
 
   const cards = folioCatalogCompact()
-  const questions = cards.map((card) => ({
-    type: 'predicate' as const,
-    name: card.id,
-    instructions: `Does portfolio card "${card.id}" answer or strongly relate to the user's request? Use that card's header, description, and tags in the cards JSON.`,
-  }))
+  const arrangements = folioAuthoredDetailsCompact()
+  const questions = [
+    ...cards.map((card) => ({
+      type: 'predicate' as const,
+      name: card.id,
+      instructions: `Does portfolio card "${card.id}" answer or strongly relate to the user's request? Use that card's header, description, and tags in the cards JSON.`,
+    })),
+    ...arrangements.map((entry) => ({
+      type: 'predicate' as const,
+      name: entry.id,
+      instructions: `Does the authored arrangement "${entry.id}" (${entry.kind}) answer the user's request as a whole destination, rather than one card inside it? Use that arrangement's description in the arrangements JSON.`,
+    })),
+  ]
 
   try {
     const res = await fetch('https://api.openai.com/v1/decisions', {
@@ -51,7 +64,7 @@ export async function POST(req: NextRequest) {
               },
               {
                 type: 'input_json',
-                data: { cards },
+                data: { cards, arrangements },
               },
             ],
           },
@@ -81,13 +94,24 @@ export async function POST(req: NextRequest) {
       )
       .sort((a, b) => b.probability - a.probability)
 
-    const cardIds = ranked
+    const cleared = ranked
       .filter((answer) => answer.probability >= MIN_PROBABILITY)
-      .slice(0, MAX_CARDS)
-      .map((answer) => answer.name)
-      .filter((id) => Boolean(getFolioCard(id)))
+      .filter((answer) => getFolioCard(answer.name) || getAuthoredDetail(answer.name))
+      .map((answer) => ({ id: answer.name, probability: answer.probability }))
 
-    return NextResponse.json({ cardIds })
+    const resolution = resolveDetailView(cleared)
+    const cardIds =
+      resolution.detailView === 'collage'
+        ? resolution.artifactIds
+        : resolution.detailView === 'article'
+          ? [resolution.id]
+          : []
+
+    return NextResponse.json({
+      cardIds,
+      detailView: resolution.detailView,
+      detailId: 'id' in resolution ? resolution.id : undefined,
+    })
   } catch (error) {
     console.error(error)
     return NextResponse.json({ error: 'Failed to select cards' }, { status: 500 })

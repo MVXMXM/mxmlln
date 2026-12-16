@@ -1,8 +1,12 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { usePathname } from 'next/navigation'
 import lottie from 'lottie-web'
 import { FolioDock, type DockItem } from './FolioDock'
+import { resolutionPath, type DetailResolution } from '@/content/folio/resolve-detail-view'
+import { markFolioVisit } from './visit'
+import { writeFolioTurn } from './turn'
 import {
   bindDockViewport,
   bindFolioVisualViewport,
@@ -167,6 +171,12 @@ function MissBlurb({ text }: { text: string }) {
   )
 }
 
+function leaveFor(path: string) {
+  // Stage DOM lives outside React, so a client transition throws on unmount.
+  markFolioVisit()
+  window.location.assign(path)
+}
+
 function dockCapsuleRect() {
   return document.querySelector<HTMLElement>('.mx-dock .dockDynamicContainer')?.getBoundingClientRect() ?? null
 }
@@ -281,8 +291,9 @@ async function presentLoadingTurn(frame: HTMLElement, text: string, origin: DOMR
 }
 
 export function HomeDock() {
+  const pathname = usePathname()
   useLayoutEffect(bindDockViewport, [])
-  const [dockItem, setDockItem] = useState<DockItem>('orb')
+  const [dockItem, setDockItem] = useState<DockItem>(pathname === '/about' ? 'about' : 'orb')
   const turn = useRef<FolioTurn | null>(null)
   const turnId = useRef(0)
   const busy = useRef(false)
@@ -518,7 +529,7 @@ export function HomeDock() {
     else leaveFormationMobile()
     if (item === 'orb') void window.__folioTransition?.({ to: 'orb' })
     else if (item === 'work') void window.__folioTransition?.({ to: 'piles' })
-    else if (item === 'about') void window.__folioTransition?.({ to: 'about' })
+    else if (item === 'about') leaveFor('/about')
   }
 
   async function send(value: string) {
@@ -592,16 +603,36 @@ export function HomeDock() {
         body: JSON.stringify({ query: value }),
       })
       if (turnId.current !== id) return
-      const selectData = (await selectRes.json()) as { cardIds?: unknown; error?: string }
+      const selectData = (await selectRes.json()) as {
+        cardIds?: unknown
+        detailView?: unknown
+        detailId?: unknown
+        error?: string
+      }
       if (!selectRes.ok) throw new Error(selectData.error ?? 'system1 failed')
       const chosen = Array.isArray(selectData.cardIds)
         ? selectData.cardIds.filter((item): item is string => typeof item === 'string')
         : []
+      const detailView = selectData.detailView
+      const detailId = typeof selectData.detailId === 'string' ? selectData.detailId : undefined
+      const resolution: DetailResolution =
+        detailView === 'article' && detailId
+          ? { detailView: 'article', id: detailId }
+          : detailView === 'about' && detailId
+            ? { detailView: 'about', id: detailId }
+            : detailView === 'pile' && detailId
+              ? { detailView: 'pile', id: detailId }
+              : { detailView: 'collage', artifactIds: chosen }
+      const path = resolutionPath(resolution)
 
       const blurbRes = await fetch('/api/folio/system2', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: value, cardIds: chosen }),
+        body: JSON.stringify({
+          query: value,
+          cardIds: chosen,
+          detailView: resolution.detailView,
+        }),
       })
       if (turnId.current !== id) return
       const blurbData = (await blurbRes.json()) as { blurb?: unknown; error?: string }
@@ -609,6 +640,18 @@ export function HomeDock() {
         throw new Error(blurbData.error ?? 'system2 failed')
       }
       const blurb = blurbData.blurb.trim()
+      if (path && resolution.detailView !== 'collage') {
+        writeFolioTurn({
+          userMessage: value,
+          blurb,
+          detailView: resolution.detailView,
+          id: resolution.id,
+          path,
+        })
+        setOrbitLoading(false)
+        leaveFor(path)
+        return
+      }
       const miss = !chosen.length && !blurb
 
       turn.current = {
@@ -694,7 +737,17 @@ export function HomeDock() {
           onSend={send}
           onComposerFocus={armMobileChatShell}
           onComposerBlur={releaseComposerShell}
-          onBack={backSource ? runFolioBack : undefined}
+          onBack={
+            backSource
+              ? () => {
+                  if (pathname === '/about') {
+                    leaveFor('/')
+                    return
+                  }
+                  runFolioBack()
+                }
+              : undefined
+          }
         />
       </div>
     </>

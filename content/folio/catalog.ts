@@ -978,6 +978,40 @@ export function folioAboutCardIds() {
   return FOLIO_ABOUT_SLOTS.map((slot) => slot.cardId)
 }
 
+export type FolioAuthoredDetail = {
+  id: string
+  kind: 'about' | 'pile'
+  description: string
+  memberIds: string[]
+  href: string
+}
+
+/** Arrangements Select can pick as a destination. Not FolioCards. */
+export const FOLIO_AUTHORED_DETAILS: FolioAuthoredDetail[] = [
+  {
+    id: 'about',
+    kind: 'about',
+    description:
+      'Biography and career timeline for Maximillian Piras: who he is, his background, and the arc of his work. Matches asks to introduce himself or tell his story. Does not match a specific project, discipline, or essay.',
+    memberIds: folioAboutCardIds(),
+    href: '/about',
+  },
+]
+
+const authoredById = new Map(FOLIO_AUTHORED_DETAILS.map((entry) => [entry.id, entry]))
+
+export function getAuthoredDetail(id: string): FolioAuthoredDetail | undefined {
+  return authoredById.get(id)
+}
+
+export function folioAuthoredDetailsCompact() {
+  return FOLIO_AUTHORED_DETAILS.map((entry) => ({
+    id: entry.id,
+    kind: entry.kind,
+    description: entry.description,
+  }))
+}
+
 export function folioAboutSlotsForEra(eraId: string) {
   return FOLIO_ABOUT_SLOTS.filter((slot) => slot.eraId === eraId)
 }

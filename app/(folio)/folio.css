@@ -395,6 +395,57 @@ html.folio-orb-active .folio-orb-headline {
   max-width: 90%;
 }
 
+.folio-transcript {
+  position: fixed;
+  z-index: 940;
+  left: 50%;
+  bottom: calc(var(--folio-dock-bottom, 24px) + 88px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.folio-transcript-toggle,
+.folio-transcript-panel {
+  pointer-events: auto;
+}
+
+.folio-transcript-toggle {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: 500 14px/1 var(--font-sans), Inter, sans-serif;
+  cursor: pointer;
+}
+
+.folio-transcript-panel {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 12px 40px oklch(0.2 0.02 260 / 0.12);
+}
+
+.folio-transcript-panel p {
+  margin: 0;
+  font: 400 16px/1.5 var(--font-sans), Inter, sans-serif;
+}
+
+.folio-transcript-panel .folio-transcript-user {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .IntroLoader,
 .folio-page .IntroLoader {
   background: transparent;
@@ -424,6 +475,16 @@ body > .IntroLoader svg {
 
 .folio-dock.is-in .dockCluster {
   animation: folio-dock-rise 250ms ease-in-out 250ms backwards;
+}
+
+/* Intra-folio load: the dock is already on screen, so don't drop and rise it. */
+html.folio-visit .folio-dock .dockCluster,
+html.folio-visit .folio-dock .dockComposerShell,
+html.folio-visit .folio-dock .dockOrbButton {
+  visibility: visible;
+  transform: none;
+  animation: none;
+  opacity: 1;
 }
 
 @keyframes folio-dock-rise {
