@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "thumbs": "node scripts/generate-thumbs.mjs",
     "videos:from-gif": "node scripts/convert-gif-videos.mjs",
+    "videos:blog": "node scripts/convert-gif-videos.mjs --blog",
     "fulls": "node scripts/generate-fulls.mjs",
     "aspects": "node scripts/write-catalog-aspects.mjs"
   },

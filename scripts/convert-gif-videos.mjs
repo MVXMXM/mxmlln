@@ -1,15 +1,19 @@
 /**
- * Convert catalog face GIFs → looped webm + mp4 + poster.webp (Bangkok-style).
- * Usage: node scripts/convert-gif-videos.mjs
+ * Convert GIFs → looped webm + mp4 + poster.webp.
+ *
+ *   node scripts/convert-gif-videos.mjs          catalog face GIFs
+ *   node scripts/convert-gif-videos.mjs --blog   GIFs referenced by articles
  */
-import { execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CATALOG = path.join(ROOT, 'content/folio/catalog.ts')
+const WRITING = path.join(ROOT, 'content/folio/writing')
 const PUBLIC = path.join(ROOT, 'public')
 
 function catalogGifFaces() {
@@ -21,6 +25,17 @@ function catalogGifFaces() {
   return [...new Set(faces)]
 }
 
+function blogGifUrls() {
+  const urls = []
+  for (const name of fs.readdirSync(WRITING)) {
+    if (!name.endsWith('.mdx')) continue
+    const text = fs.readFileSync(path.join(WRITING, name), 'utf8')
+    for (const match of text.matchAll(/\((\/blog\/[^)\s"]+\.gif)\)/g)) urls.push(match[1])
+    for (const match of text.matchAll(/src="(\/blog\/[^"]+\.gif)"/g)) urls.push(match[1])
+  }
+  return [...new Set(urls)]
+}
+
 function publicFile(urlPath) {
   return path.join(PUBLIC, urlPath.replace(/^\//, ''))
 }
@@ -30,16 +45,26 @@ function stemUrl(gifUrl) {
 }
 
 function ffmpeg(args) {
-  execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', ...args], {
-    stdio: ['ignore', 'inherit', 'inherit'],
+  return new Promise((resolve, reject) => {
+    const child = spawn('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', ...args], {
+      stdio: ['ignore', 'inherit', 'inherit'],
+    })
+    child.on('error', reject)
+    child.on('close', (code) => {
+      if (code === 0) resolve()
+      else reject(new Error(`ffmpeg exited ${code}`))
+    })
   })
 }
 
 async function writePoster(gifFile, posterFile) {
-  await sharp(gifFile, { animated: false, pages: 1 })
-    .rotate()
-    .webp({ quality: 82, effort: 4 })
-    .toFile(posterFile)
+  const frame = path.join(os.tmpdir(), `gif-frame-${process.pid}-${path.basename(gifFile)}.png`)
+  try {
+    await ffmpeg(['-i', gifFile, '-frames:v', '1', frame])
+    await sharp(frame).rotate().webp({ quality: 82, effort: 4 }).toFile(posterFile)
+  } finally {
+    fs.rmSync(frame, { force: true })
+  }
 }
 
 async function convertGif(gifUrl) {
@@ -56,7 +81,7 @@ async function convertGif(gifUrl) {
   console.log('→', gifUrl)
   // Even dims + yuv420p — GIF/gbrap sources otherwise fail VP9/H.264.
   const vf = 'scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos,format=yuv420p'
-  ffmpeg([
+  await ffmpeg([
     '-i',
     gifFile,
     '-an',
@@ -74,7 +99,7 @@ async function convertGif(gifUrl) {
     '0',
     webmFile,
   ])
-  ffmpeg([
+  await ffmpeg([
     '-i',
     gifFile,
     '-an',
@@ -102,12 +127,24 @@ async function convertGif(gifUrl) {
   return true
 }
 
+async function pool(items, limit, fn) {
+  const queue = [...items]
+  const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) {
+      const item = queue.shift()
+      await fn(item)
+    }
+  })
+  await Promise.all(workers)
+}
+
 async function main() {
-  const faces = catalogGifFaces()
+  const blog = process.argv.includes('--blog')
+  const faces = blog ? blogGifUrls() : catalogGifFaces()
   let ok = 0
-  for (const face of faces) {
+  await pool(faces, blog ? 2 : 1, async (face) => {
     if (await convertGif(face)) ok += 1
-  }
+  })
   console.log(`\nconverted ${ok}/${faces.length}`)
 }
 
