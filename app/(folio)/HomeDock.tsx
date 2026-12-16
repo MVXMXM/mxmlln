@@ -2,11 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { usePathname } from 'next/navigation'
-import lottie from 'lottie-web'
-import { FolioDock, type DockItem } from './FolioDock'
+import { ChatResponseMark } from './ChatResponseMark'
+import { FolioDock, FOLIO_SUGGESTIONS, type DockItem, type ModeItem } from './FolioDock'
 import { resolutionPath, type DetailResolution } from '@/content/folio/resolve-detail-view'
 import { markFolioOpen, markFolioVisit } from './visit'
-import { writeFolioTurn } from './turn'
+import { writeFolioTurn, writeReplyOrigin } from './turn'
 import {
   bindDockViewport,
   bindFolioVisualViewport,
@@ -47,80 +47,8 @@ const NO_CARD_LINK = 'follow along on X for updates'
 const X_PROFILE = 'https://x.com/MVXMXM'
 /** Outlasts reorbit so the pop can meet the ring. */
 const LOGO_POP_MS = 720
-
-function ChatResponseMark({ spinning }: { spinning: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const animRef = useRef<ReturnType<typeof lottie.loadAnimation> | null>(null)
-  const spinningRef = useRef(spinning)
-  const stopOnFrontRef = useRef(false)
-  const [ready, setReady] = useState(false)
-  spinningRef.current = spinning
-
-  useEffect(() => {
-    const container = ref.current
-    if (!container) return
-    const anim = lottie.loadAnimation({
-      container,
-      path: '/assets/LogoSpin2026.json',
-      renderer: 'svg',
-      loop: true,
-      autoplay: spinningRef.current,
-    })
-    animRef.current = anim
-    const settleFront = () => {
-      stopOnFrontRef.current = false
-      anim.goToAndStop(0, true)
-    }
-    const onReady = () => {
-      setReady(true)
-      if (!spinningRef.current) settleFront()
-    }
-    // Front face is frame 0 — finish the current turn, then land there.
-    const onFrame = () => {
-      if (!stopOnFrontRef.current) return
-      if (anim.currentFrame < 1) settleFront()
-    }
-    const onLoop = () => {
-      if (stopOnFrontRef.current) settleFront()
-    }
-    anim.addEventListener('DOMLoaded', onReady)
-    anim.addEventListener('enterFrame', onFrame)
-    anim.addEventListener('loopComplete', onLoop)
-    return () => {
-      anim.removeEventListener('DOMLoaded', onReady)
-      anim.removeEventListener('enterFrame', onFrame)
-      anim.removeEventListener('loopComplete', onLoop)
-      anim.destroy()
-      animRef.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    const anim = animRef.current
-    if (!anim) return
-    if (spinning) {
-      stopOnFrontRef.current = false
-      anim.loop = true
-      anim.play()
-      return
-    }
-    if (anim.currentFrame < 1) {
-      stopOnFrontRef.current = false
-      anim.goToAndStop(0, true)
-      return
-    }
-    // Keep playing until the face seam; loopComplete is the reliable land.
-    stopOnFrontRef.current = true
-    if (anim.isPaused) anim.play()
-  }, [spinning])
-
-  return (
-    <div className="chatResponseLogo">
-      <div ref={ref} className="chatResponseLogoLottie" aria-hidden />
-      {!ready && <img src="/assets/LogoMark.fallback.png" alt="" />}
-    </div>
-  )
-}
+/** Suggestions already know where they land. Long enough for the loading state to read. */
+const SUGGESTION_BEAT_MS = 800
 
 function reducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -134,6 +62,17 @@ function afterPaint() {
   return new Promise<void>((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
   })
+}
+
+async function waitForReadingStage(live: () => boolean) {
+  const deadline = performance.now() + 8000
+  for (;;) {
+    if (!live()) return false
+    const cards = window.__folioSessionCards?.() ?? []
+    if (document.body.dataset.folioView === 'orb' && cards.length > 0) return true
+    if (performance.now() >= deadline) return false
+    await wait(40)
+  }
 }
 
 async function streamBlurb(
@@ -470,6 +409,7 @@ export function HomeDock() {
     setDockLaunch(false)
     setLogoIn(false)
     setOrbitLoading(false)
+    document.documentElement.classList.remove('folio-loading')
   }
 
   function clearTurn() {
@@ -524,39 +464,14 @@ export function HomeDock() {
     }
   }, [])
 
-  function selectItem(item: DockItem) {
-    setDockItem(item)
-    if (item === 'chat') {
-      armMobileChatShell()
-      return
-    }
-    // Keep stage ownership — don't restore orb when leaving chat for about/work.
-    cancelPendingShell()
-    setChatMounted(false)
-    resetTurnState()
-    if (formationOpen()) clearFormation()
-    else leaveFormationMobile()
-    if (item === 'orb') void window.__folioTransition?.({ to: 'orb' })
-    else if (item === 'work') {
-      if (pathname === '/' || pathname === '/about') void window.__folioTransition?.({ to: 'piles' })
-      else {
-        markFolioOpen('piles')
-        leaveFor('/')
-      }
-    } else if (item === 'about') leaveFor('/about')
-  }
-
-  async function send(value: string) {
-    if (busy.current) return
-    busy.current = true
+  async function openLoadingTurn(value: string, id: number) {
     // Drop the software keyboard before loading/results reflow.
     document.querySelector<HTMLInputElement>('.dockComposerField')?.blur()
-    const id = ++turnId.current
     if (!formationOpen()) {
       const restoring = document.body.dataset.folioCarouselSource === 'carousel-pile'
       clearFormation()
-      if (restoring) await new Promise((resolve) => window.setTimeout(resolve, 420))
-      if (turnId.current !== id) return
+      if (restoring) await wait(420)
+      if (turnId.current !== id) return false
     }
     if (revealTimer.current) window.clearTimeout(revealTimer.current)
     revealTimer.current = 0
@@ -567,49 +482,135 @@ export function HomeDock() {
     const frame = column.current
     const fromResult = !!grid?.classList.contains('is-result')
 
-    try {
-      // Skip the column-exit wait on follow-ups — it read as input lag.
-      if (fromResult && frame) {
-        frame.classList.remove('is-answered', 'is-miss')
-        frame.style.transition = 'none'
-        frame.style.transform = ''
-        frame.style.opacity = '1'
-        frame.style.top = ''
-        frame.style.left = ''
-        frame.style.bottom = ''
-        frame.style.width = ''
-      }
+    // Skip the column-exit wait on follow-ups — it read as input lag.
+    if (fromResult && frame) {
+      frame.classList.remove('is-answered', 'is-miss')
+      frame.style.transition = 'none'
+      frame.style.transform = ''
+      frame.style.opacity = '1'
+      frame.style.top = ''
+      frame.style.left = ''
+      frame.style.bottom = ''
+      frame.style.width = ''
+    }
 
-      const cards = fromResult && grid ? reorbitSession(grid) : Promise.resolve()
+    const cards = fromResult && grid ? reorbitSession(grid) : Promise.resolve()
 
-      skipBegin.current = true
-      if (!chatMountedRef.current) {
-        setChatMounted(true)
-        setLogoIn(true)
-      }
-      setDockLaunch(true)
-      setAnswers(null)
-      setUserMessage(value)
-      setAssistantMessage(null)
-      setFailure(null)
-      setEmptyMiss(false)
-      if (!fromResult) armOrbitHold()
+    skipBegin.current = true
+    if (!chatMountedRef.current) {
+      setChatMounted(true)
+      setLogoIn(true)
+    }
+    setDockLaunch(true)
+    setAnswers(null)
+    setUserMessage(value)
+    setAssistantMessage(null)
+    setFailure(null)
+    setEmptyMiss(false)
+    if (!fromResult) armOrbitHold()
+    setOrbitLoading(true)
+
+    await afterPaint()
+    if (turnId.current !== id) return false
+
+    const onArticle = pathname.startsWith('/blog/')
+    if (onArticle && !fromResult && !masonry.current?.classList.contains('is-orbit')) {
+      const ready = await waitForReadingStage(() => turnId.current === id)
+      if (turnId.current !== id) return false
+      if (!ready) throw new Error('stage')
+    }
+
+    const nextFrame = column.current
+    const nextGrid = masonry.current
+    if (!fromResult && nextGrid && !nextGrid.classList.contains('is-orbit')) {
+      if (onArticle) document.documentElement.classList.add('folio-loading')
+      enterOrbit(nextGrid)
       setOrbitLoading(true)
+    }
+    if (nextFrame) await presentLoadingTurn(nextFrame, value, origin)
+    setDockLaunch(false)
+    if (turnId.current !== id) return false
+    await cards
+    return turnId.current === id
+  }
 
-      await afterPaint()
-      if (turnId.current !== id) return
+  function rememberTurn(spec: (typeof FOLIO_SUGGESTIONS)[number]) {
+    const bubble = document.querySelector('.folio-focus-column .chatQuery')
+    if (bubble) writeReplyOrigin(bubble.getBoundingClientRect())
+    writeFolioTurn({
+      userMessage: spec.label,
+      blurb: spec.blurb,
+      detailView: spec.detailView,
+      id: spec.id,
+      path: spec.path,
+    })
+  }
 
-      const nextFrame = column.current
-      const nextGrid = masonry.current
-      if (!fromResult && nextGrid && !nextGrid.classList.contains('is-orbit')) {
-        enterOrbit(nextGrid)
-        setOrbitLoading(true)
+  async function revealSuggestedPiles() {
+    setDockItem('work')
+    const frame = column.current
+    const assistant = frame?.querySelector<HTMLElement>('.folio-assistant-msg')
+    if (assistant) assistant.style.visibility = 'hidden'
+    const handoff = (async () => {
+      if (reducedMotion()) return
+      const start = performance.now()
+      while (!document.querySelector('.folio-reply-fly') && performance.now() - start < 2000) {
+        await wait(32)
       }
-      if (nextFrame) await presentLoadingTurn(nextFrame, value, origin)
-      setDockLaunch(false)
+      const bubble = frame?.querySelector<HTMLElement>('.chatQuery')
+      if (bubble) bubble.style.opacity = '0'
+    })()
+    await window.__folioTransition?.({ to: 'piles' })
+    await handoff
+    chatMountedRef.current = false
+    setChatMounted(false)
+    setOrbitLoading(false)
+  }
+
+  async function suggest(item: ModeItem) {
+    if (busy.current) return
+    busy.current = true
+    const spec = FOLIO_SUGGESTIONS.find((entry) => entry.id === item)
+    if (!spec) {
+      busy.current = false
+      return
+    }
+    const id = ++turnId.current
+    cancelPendingShell()
+    try {
+      const opened = await openLoadingTurn(spec.label, id)
+      if (!opened || turnId.current !== id) return
+      await wait(reducedMotion() ? 400 : SUGGESTION_BEAT_MS)
       if (turnId.current !== id) return
-      await cards
+      const stayOnPiles = spec.detailView === 'pile' && pathname === '/' && !!window.__folioTransition
+      if (stayOnPiles) {
+        // Class before the write, so the in-page reply sees an armed arrival.
+        document.documentElement.classList.add('folio-reply')
+        if (!reducedMotion()) document.documentElement.classList.add('folio-reply-enter')
+      }
+      rememberTurn(spec)
+      if (stayOnPiles) {
+        await revealSuggestedPiles()
+        return
+      }
+      setOrbitLoading(false)
+      if (spec.detailView === 'pile') markFolioOpen('piles')
+      leaveFor(spec.path)
+    } catch {
       if (turnId.current !== id) return
+      setFailure(FAILURE)
+    } finally {
+      busy.current = false
+    }
+  }
+
+  async function send(value: string) {
+    if (busy.current) return
+    busy.current = true
+    const id = ++turnId.current
+    try {
+      const opened = await openLoadingTurn(value, id)
+      if (!opened || turnId.current !== id) return
 
       const selectRes = await fetch('/api/folio/system1', {
         method: 'POST',
@@ -662,6 +663,8 @@ export function HomeDock() {
           id: resolution.id,
           path,
         })
+        const bubble = document.querySelector('.folio-focus-column .chatQuery')
+        if (bubble) writeReplyOrigin(bubble.getBoundingClientRect())
         setOrbitLoading(false)
         leaveFor(path)
         return
@@ -747,8 +750,8 @@ export function HomeDock() {
       <div className="folio-dock">
         <FolioDock
           activeItem={dockItem}
-          onActiveItemChange={selectItem}
           onSend={send}
+          onSuggest={suggest}
           onComposerFocus={armMobileChatShell}
           onComposerBlur={releaseComposerShell}
           onBack={

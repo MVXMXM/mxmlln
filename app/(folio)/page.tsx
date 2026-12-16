@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import { AboutView } from './AboutView'
+import { PilesReply } from './FolioReply'
 import { FolioChrome } from './FolioChrome'
 import { FolioScripts } from './FolioScripts'
 import { HomeDock } from './HomeDock'
@@ -28,6 +29,7 @@ export default function Page() {
     <>
       <FolioChrome />
       <Orchestrator />
+      <PilesReply />
       <AboutView />
       <HomeDock />
       <FolioScripts />

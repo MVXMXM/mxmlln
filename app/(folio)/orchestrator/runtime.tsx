@@ -1087,7 +1087,7 @@ export function Orchestrator() {
       if (stage.parentElement !== root) root.append(stage)
       mountOrbActors()
       document.documentElement.classList.add('folio-orb-active')
-      window.scrollTo(0, 0)
+      if (!document.documentElement.classList.contains('folio-reading')) window.scrollTo(0, 0)
     }
 
     function attachStagePiles() {
@@ -1743,7 +1743,8 @@ export function Orchestrator() {
       orbVeil.clear()
       orbMark.classList.add('is-in')
       orbLogoAnim.goToAndStop(0, true)
-      setOrbIntroLock(false)
+      // Reading pages keep the sphere locked so it neither spins nor captures scroll.
+      setOrbIntroLock(document.documentElement.classList.contains('folio-reading'))
       paintOrb(from !== 'orb')
     }
 
@@ -2148,6 +2149,8 @@ export function Orchestrator() {
 
     const onOrbWheel = (event: WheelEvent) => {
       if (currentStage() !== 'orb' || orbIntroLocked) return
+      const rootEl = document.documentElement
+      if (rootEl.classList.contains('folio-reading') && !rootEl.classList.contains('folio-loading')) return
       event.preventDefault()
       nudgeOrbCam(-event.deltaX * 0.12, event.deltaY * 0.12)
     }
@@ -2240,12 +2243,16 @@ export function Orchestrator() {
     }
 
     // Raise the veil immediately: cards exist in the DOM before intro.
-    content.append(title, chrome)
+    const pilesReply = document.createElement('div')
+    pilesReply.className = 'folio-piles-reply'
+    content.append(pilesReply, title, chrome)
     workPane.append(content, aboutHost, stage)
     root.append(workPane, orbVeil.el, orbHeadline)
     const removeCarouselHeadline = installCarouselHeadline()
-    orbVeil.el.style.display = 'block'
-    orbVeil.arm()
+    if (!document.body.classList.contains('folio-in')) {
+      orbVeil.el.style.display = 'block'
+      orbVeil.arm()
+    }
 
     installFolioBridge({
       __folioTransition: transition,

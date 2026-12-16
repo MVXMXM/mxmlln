@@ -81,7 +81,7 @@ ResolveDetailView is one deterministic pass after SelectArtifacts and before Wri
 
 Empty select stays the hello / miss lane. An about-you prompt should clear the `about` row, so that ask no longer depends on the lane.
 
-**Open.** WriteBlurb receives `detailView`. The client stores the turn, then opens the destination in the contract table. The About dock pill and a pile click call those same opens, so the GUI and the agent share a destination.
+**Open.** WriteBlurb receives `detailView`. The client stores the turn, then opens the destination in the contract table. The suggestion pills play the same user line and loading beat as a typed prompt, then open that destination with a fixed blurb. A pile click calls the same open.
 
 A pile or a case study is another index row (`kind`, `memberIds`, destination). Resolve and open already branch on `kind`. They do not grow a second pipeline.
 
@@ -101,6 +101,6 @@ One transcript store in the folio shell, written when WriteBlurb returns and bef
 
 On `/` the focus column can stay. The stage leaves room, and the blurb is the short answer.
 
-An article or about page is the content, and there is no free band across the top. On those routes the transcript collapses to a control in the shell chrome. Expanding it overlays the page. Collapsing it returns the page to the content. It does not insert a block above the article or the timeline. Default on those pages is collapsed, with the reply one action away.
+An article or about page keeps a slot above the content. A direct visit leaves it blank. A visit that continues from the prompt — the same signal that skips the intro — fills it: the user line, the blurb beside the same spinning mark that answers on the stage, a rule, then the page. On that arrival the user line slides up from where the loading state left it, the blurb streams while the mark turns, and the page fades and rises in under the rule. The mark lands on its front face when the stream ends. Back and forward show the settled exchange without replaying the entrance. A shared or pasted link stays the page without the reply.
 
-Article pages use the same dock as `/about`: composer, contact, and back. The blog index keeps the logo and the contact orb. The transcript hangs in the folio shell, above that dock.
+Article pages use the same dock as `/about`: composer, contact, and back. The blog index keeps the logo and the contact orb.

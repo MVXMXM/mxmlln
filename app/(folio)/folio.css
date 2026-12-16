@@ -122,6 +122,37 @@ html.folio-orb-active .folio-orb-headline {
   display: flex;
 }
 
+/* Article pages boot the sphere under the essay and reveal it only while a prompt is loading. */
+html.folio-reading .folio-orchestrator {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html.folio-reading:not(.folio-loading),
+html.folio-reading:not(.folio-loading) body {
+  overflow: auto;
+  overscroll-behavior: auto;
+  height: auto;
+  max-height: none;
+}
+
+html.folio-reading .folio-orb-headline {
+  display: none;
+}
+
+html.folio-reading.folio-loading .folio-orchestrator {
+  visibility: visible;
+  overflow: visible;
+}
+
+html.folio-reading.folio-loading .blog-layout {
+  visibility: hidden;
+}
+
 .folio-orb-mark {
   width: 300px;
   height: 300px;
@@ -395,55 +426,185 @@ html.folio-orb-active .folio-orb-headline {
   max-width: 90%;
 }
 
-.folio-transcript {
-  position: fixed;
-  z-index: 940;
-  left: 50%;
-  bottom: calc(var(--folio-dock-bottom, 24px) + 88px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
+/* Chat arrival sits in the page: user line, blurb, rule, then the content.
+   Direct visits leave the slot empty. folio-reply-enter holds the page
+   down until the blurb has streamed. */
+.folio-reply-slot:not(:empty) {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 48px 24px 0;
+}
+
+.folio-about > .folio-reply-slot:not(:empty) {
+  max-width: none;
+  margin: 0;
+  padding: 96px 0 0;
+}
+
+html.folio-reply .blog-post {
+  padding-top: 0;
+}
+
+html.folio-reply .folio-about-body > .folio-detail-header,
+html.folio-reply .ContentContainer > .folio-detail-header {
+  margin-top: 0;
+}
+
+.folio-piles-reply {
+  width: 100%;
+}
+
+.folio-piles-reply > .folio-reply-slot:not(:empty) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 96px 24px 0;
+}
+
+@media (max-width: 768px) {
+  .blog-layout .folio-reply-slot:not(:empty),
+  .folio-about > .folio-reply-slot:not(:empty),
+  .folio-piles-reply > .folio-reply-slot:not(:empty) {
+    padding-top: 104px;
+  }
+}
+
+.folio-reply-user {
   display: flex;
-  flex-direction: column;
+  justify-content: flex-end;
+  margin: 0 0 20px;
+}
+
+.folio-reply-slot[data-phase='fly'] .folio-reply-user {
+  opacity: 0;
+}
+
+.folio-reply-user .chatQuery,
+.folio-reply-fly {
+  border-radius: 24px 24px 4px 24px;
+  background-color: var(--accent);
+  color: #fff;
+  padding: 10px 20px;
+}
+
+.folio-reply-fly {
+  position: fixed;
+  z-index: 890;
+  box-sizing: border-box;
+  margin: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.folio-reply-user .chatQuery p,
+.folio-reply-fly p {
+  margin: 0;
+  padding: 0;
+  color: #fff;
+  font-family: var(--font-sans), Archivo, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.folio-reply-assistant {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
   align-items: center;
-  gap: 8px;
-  width: min(420px, calc(100vw - 32px));
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-sans), Archivo, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.folio-reply-assistant p {
+  margin: 0;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.folio-reply-assistant .chatResponseLogoContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  min-width: 60px;
+  min-height: 60px;
+  margin: 0;
+  overflow: hidden;
+}
+
+.folio-reply-assistant .chatResponseLogo {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  filter: brightness(0);
+}
+
+.folio-reply-assistant .chatResponseLogoLottie,
+.folio-reply-assistant .chatResponseLogo img,
+.folio-reply-assistant .chatResponseLogo svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.folio-reply-rule {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  margin: 48px 0;
+}
+
+html.folio-reply .blog-post,
+html.folio-reply .folio-about-body,
+html.folio-reply .folio-reply-rule,
+html.folio-reply .folio-card-stage,
+html.folio-reply .ContentContainer > .folio-detail-header,
+html.folio-reply .folio-work-chrome {
+  transition:
+    opacity 640ms ease,
+    transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.folio-reply-enter .blog-post,
+html.folio-reply-enter .folio-about-body,
+html.folio-reply-enter .folio-reply-rule,
+html.folio-reply-enter .folio-card-stage,
+html.folio-reply-enter .ContentContainer > .folio-detail-header,
+html.folio-reply-enter .folio-work-chrome {
+  opacity: 0;
+  transform: translateY(28px);
   pointer-events: none;
 }
 
-.folio-transcript-toggle,
-.folio-transcript-panel {
-  pointer-events: auto;
+html.folio-reply-enter,
+html.folio-reply-enter body,
+html.folio-reading.folio-reply-enter,
+html.folio-reading.folio-reply-enter body {
+  overflow: hidden;
 }
 
-.folio-transcript-toggle {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-  border-radius: 999px;
-  padding: 8px 14px;
-  font: 500 14px/1 var(--font-sans), Inter, sans-serif;
-  cursor: pointer;
-}
-
-.folio-transcript-panel {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--foreground);
-  box-shadow: 0 12px 40px oklch(0.2 0.02 260 / 0.12);
-}
-
-.folio-transcript-panel p {
-  margin: 0;
-  font: 400 16px/1.5 var(--font-sans), Inter, sans-serif;
-}
-
-.folio-transcript-panel .folio-transcript-user {
-  margin-bottom: 8px;
-  color: var(--muted);
-  font-size: 13px;
+@media (prefers-reduced-motion: reduce) {
+  html.folio-reply .blog-post,
+  html.folio-reply .folio-about-body,
+  html.folio-reply .folio-reply-rule,
+  html.folio-reply .ContentContainer > .folio-detail-header,
+  html.folio-reply .folio-work-chrome {
+    transition: none;
+  }
 }
 
 .IntroLoader,

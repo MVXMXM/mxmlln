@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { usePathname } from 'next/navigation'
 import {
   Baby,
   Cat,
@@ -14,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { folioAboutSlotsForEra } from '@/content/folio/catalog'
+import { FolioReply } from './FolioReply'
 
 const ICON_SIZE = 26
 const ICON_STROKE = 1.75
@@ -190,6 +192,7 @@ const ERAS: Era[] = [
 ]
 
 export function AboutView() {
+  const pathname = usePathname()
   const [host, setHost] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -217,6 +220,8 @@ export function AboutView() {
 
   return createPortal(
     <div className="folio-about">
+      {pathname === '/about' ? <FolioReply /> : null}
+      <div className="folio-about-body">
       <header className="folio-detail-header">
         <div className="folio-detail-header-meta">Maximillian Piras</div>
         <h1>A brief history of my time</h1>
@@ -248,6 +253,7 @@ export function AboutView() {
             </div>
           )
         })}
+      </div>
       </div>
     </div>,
     host,
