@@ -21,7 +21,7 @@ const REVERB_AMPLITUDE = 30;
 const REVERB_FALLOFF = 0.5;
 
 export default function Minimap({
-  selector = '.blog-post-header[id], .blog-prose h2[id], .blog-prose h3[id]',
+  selector = '.folio-detail-header[id], .folio-detail-copy h2[id], .folio-detail-copy h3[id]',
 }: MinimapProps) {
   const [sections, setSections] = useState<Section[]>([]);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);

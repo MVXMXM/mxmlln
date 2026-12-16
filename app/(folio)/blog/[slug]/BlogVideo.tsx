@@ -34,10 +34,10 @@ export default function BlogVideo({ caption, className, poster, src, webm, width
   }, [])
 
   return (
-    <figure className={className ? `blog-figure ${className}` : 'blog-figure'}>
+    <figure className={className ? `folio-detail-figure ${className}` : 'folio-detail-figure'}>
       <div
         ref={frameRef}
-        className="blog-media-frame"
+        className="folio-detail-media"
         onClick={() => {
           if (!playbackSrc) return
           openLightbox({

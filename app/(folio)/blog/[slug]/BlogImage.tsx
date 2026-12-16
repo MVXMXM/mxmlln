@@ -8,10 +8,10 @@ export default function BlogImage(props: any) {
   const frameRef = useRef<HTMLDivElement>(null)
 
   return (
-    <figure className="blog-figure">
+    <figure className="folio-detail-figure">
       <div
         ref={frameRef}
-        className="blog-media-frame"
+        className="folio-detail-media"
         onClick={() => {
           if (!props.src) return
           openLightbox({

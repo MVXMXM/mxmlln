@@ -27,7 +27,7 @@
   --font-sans: var(--font-archivo), 'Archivo', sans-serif;
   --font-handwritten: var(--font-homemade-apple), 'Homemade Apple', cursive;
   /* Resolved on :root, so these cannot reference fonts loaded lower in the tree.
-     .system-layout and .blog-layout (under folio) override mono once faces are present. */
+     .system-layout and .folio-detail override mono once faces are present. */
   --font-serif: Georgia, serif;
   --font-mono: ui-monospace, monospace;
 
@@ -57,10 +57,9 @@
   --leading-scrawl: 1.5;
 }
 
-.blog-post-header .description,
 .system-header-desc,
-.originally-published,
-.blog-figure figcaption {
+.folio-detail-note,
+.folio-detail-figure figcaption {
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   text-wrap: pretty;

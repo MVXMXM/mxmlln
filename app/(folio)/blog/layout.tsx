@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next'
 import { DetailFrame } from '../DetailFrame'
 import { FolioChrome } from '../FolioChrome'
 import { FolioReply } from '../FolioReply'
-import './blog.css'
 
 export const metadata: Metadata = {
   title: 'Blog by Maximillian Piras',
@@ -21,7 +20,7 @@ export default function BlogLayout({ children }: { children: React.ReactNode }) 
     <>
       <FolioChrome />
       <DetailFrame detailView="article">
-        <div className="blog-layout folio-detail">
+        <div className="folio-detail">
           <FolioReply />
           {children}
         </div>

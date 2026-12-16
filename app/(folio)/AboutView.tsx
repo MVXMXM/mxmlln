@@ -199,7 +199,7 @@ export function AboutView() {
   return (
     <div className="folio-about folio-detail">
       <FolioReply />
-      <div className="folio-about-body">
+      <div className="folio-detail-body">
         <header className="folio-detail-header">
           <div className="folio-detail-header-meta">Maximillian Piras</div>
           <h1>A brief history of my time</h1>
@@ -221,7 +221,7 @@ export function AboutView() {
                   {isLast ? null : <div className="timeline-rail-segment" aria-hidden="true" />}
                 </div>
                 <div className="timelineContent" style={era.contentStyle}>
-                  <div className="timelineCopy">
+                  <div className="timelineCopy folio-detail-copy">
                     <div className="folio-about-era">{era.era}</div>
                     <h2>{era.title}</h2>
                     <p>{era.body}</p>

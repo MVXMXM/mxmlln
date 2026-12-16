@@ -91,19 +91,19 @@ export default async function BlogPostPage({ params }: PageProps) {
   const readNext = getSuggestedNextPosts(slug, 2);
 
   return (
-    <article className="blog-post">
+    <article className="folio-detail-body">
       <Minimap />
       <header
-        className="blog-post-header"
+        className="folio-detail-header"
         id="introduction"
         data-minimap-label="Introduction"
       >
-        <div className="blog-post-header-meta">
+        <div className="folio-detail-header-meta">
           Maximillian Piras{'  •  '}<time dateTime={post.date}>{formatDate(post.date)}</time>{'  •  '}{post.location ?? 'NYC'}
         </div>
         <h1>{ampString(post.title)}</h1>
         {post.originalPublication && (
-          <p className="originally-published">
+          <p className="folio-detail-note">
             Originally published in{' '}
             <a href={post.originalPublication.url} target="_blank" rel="noopener noreferrer">
               {post.originalPublication.name}
@@ -119,26 +119,23 @@ export default async function BlogPostPage({ params }: PageProps) {
           </p>
         )}
       </header>
-      <div className="blog-prose">
+      <div className="folio-detail-copy">
         <MDXRemote source={post.content} components={mdxComponents} />
       </div>
       {readNext.length > 0 && (
         <>
-          <hr className="blog-read-next-hr" />
-          <aside className="blog-read-next" aria-label="Suggested articles">
-            <div className="blog-post-list">
-              {readNext.map((next) => (
-                <Link
-                  key={next.slug}
-                  href={`/blog/${next.slug}`}
-                  className="blog-post-preview"
-                >
-                  <time dateTime={next.date}>{formatBlogDate(next.date)}</time>
-                  <h2>{ampString(next.title)}</h2>
-                  {next.description ? <p>{next.description}</p> : null}
-                </Link>
-              ))}
-            </div>
+          <hr />
+          <aside className="folio-detail-index" aria-label="Suggested articles">
+            {readNext.map((next) => (
+              <Link
+                key={next.slug}
+                href={`/blog/${next.slug}`}
+              >
+                <time dateTime={next.date}>{formatBlogDate(next.date)}</time>
+                <h2>{ampString(next.title)}</h2>
+                {next.description ? <p>{next.description}</p> : null}
+              </Link>
+            ))}
           </aside>
         </>
       )}

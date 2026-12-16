@@ -163,7 +163,7 @@ export function FolioReply() {
     if (phase !== 'settled') return
     if (!document.documentElement.classList.contains('folio-reply-enter')) return
     // Slots moved while the blurb streamed. Repaint before the stage fades in.
-    if (document.querySelector('.folio-about-body')) {
+    if (document.querySelector('.folio-detail')) {
       window.dispatchEvent(new Event('resize'))
     }
     document.documentElement.classList.remove('folio-reply-enter')
