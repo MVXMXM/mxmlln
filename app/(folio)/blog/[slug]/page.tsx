@@ -10,8 +10,7 @@ import {
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import type { MDXComponents } from 'mdx/types';
 import { ampString, ampText, plainText } from '@/app/components/AmpText';
-import BlogImage from './BlogImage';
-import BlogVideo from './BlogVideo';
+import { MarkdownImage, MarkdownVideo } from '../markdown';
 import Minimap from '../Minimap';
 
 function slugify(text: string): string {
@@ -26,13 +25,12 @@ function HeadingWithId(Tag: 'h2' | 'h3') {
 }
 
 const mdxComponents: MDXComponents = {
-  img: BlogImage,
-  video: BlogVideo,
-  BlogVideo,
+  img: MarkdownImage,
+  video: MarkdownVideo,
+  MarkdownVideo,
   h2: HeadingWithId('h2'),
   h3: HeadingWithId('h3'),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  a: ({ href, children, ...rest }: any) => {
+  a: ({ href, children, ...rest }: ComponentPropsWithoutRef<'a'>) => {
     const isExternal = (href || '').startsWith('http') || (href || '').startsWith('//');
     return (
       <a
@@ -44,18 +42,16 @@ const mdxComponents: MDXComponents = {
       </a>
     );
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  p: (props: any) => {
-    const children = props.children;
+  p: ({ children, ...rest }: ComponentPropsWithoutRef<'p'>) => {
     if (
-      children &&
+      children != null &&
       typeof children === 'object' &&
       'type' in children &&
-      (children.type === BlogImage || children.type === BlogVideo)
+      (children.type === MarkdownImage || children.type === MarkdownVideo)
     ) {
       return <>{children}</>;
     }
-    return <p {...props} />;
+    return <p {...rest}>{children}</p>;
   },
 };
 

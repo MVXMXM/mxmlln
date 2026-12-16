@@ -1,10 +1,51 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
-import { openLightbox } from '../../lightbox'
+import { useEffect, useRef, type ComponentPropsWithoutRef } from 'react'
+import { openLightbox } from '../lightbox'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export default function BlogVideo({ caption, className, poster, src, webm, width, height }: any) {
+export function MarkdownImage(props: ComponentPropsWithoutRef<'img'>) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const src = typeof props.src === 'string' ? props.src : undefined
+
+  return (
+    <figure className="folio-detail-figure">
+      <div
+        ref={frameRef}
+        className="folio-detail-media"
+        onClick={() => {
+          if (!src) return
+          openLightbox({
+            kind: 'image',
+            src,
+            title: props.alt || undefined,
+            sourceEl: frameRef.current,
+          })
+        }}
+      >
+        <img {...props} />
+      </div>
+      {props.alt ? <figcaption>{props.alt}</figcaption> : null}
+    </figure>
+  )
+}
+
+export function MarkdownVideo({
+  caption,
+  className,
+  poster,
+  src,
+  webm,
+  width,
+  height,
+}: {
+  caption?: string
+  className?: string
+  poster?: string
+  src?: string
+  webm?: string
+  width?: number
+  height?: number
+}) {
   const frameRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const playbackSrc = src || webm
@@ -70,3 +111,4 @@ export default function BlogVideo({ caption, className, poster, src, webm, width
     </figure>
   )
 }
+
