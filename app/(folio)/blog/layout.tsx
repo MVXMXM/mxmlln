@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { FolioChrome } from '../FolioChrome'
-import { BlogChrome } from './BlogChrome'
+import { BlogFrame } from './BlogFrame'
 import './blog.css'
 
 export const metadata: Metadata = {
@@ -19,8 +19,7 @@ export default function BlogLayout({ children }: { children: React.ReactNode }) 
   return (
     <>
       <FolioChrome />
-      <BlogChrome />
-      <div className="blog-layout">{children}</div>
+      <BlogFrame>{children}</BlogFrame>
     </>
   )
 }

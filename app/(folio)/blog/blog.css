@@ -170,7 +170,7 @@ html:has(.blog-layout) {
 .blog-post {
   max-width: 700px;
   margin: 0 auto;
-  padding: 48px 24px 80px;
+  padding: 48px 24px calc(24px + 96px + env(safe-area-inset-bottom, 0px));
 }
 
 .blog-post-header {
@@ -442,7 +442,9 @@ html:has(.blog-layout) {
   .blog-index {
     padding-top: 104px;
   }
+}
 
+@media (max-width: 768px) {
   .blog-post {
     padding-top: 104px;
   }

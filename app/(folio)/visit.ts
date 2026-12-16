@@ -20,6 +20,27 @@ export function continuingFolioVisit() {
   return document.documentElement.classList.contains(FOLIO_VISIT_CLASS)
 }
 
+const FOLIO_OPEN_KEY = 'folio-open'
+
+/** Home should open this stage after an authored page leaves for `/`. */
+export function markFolioOpen(view: 'piles') {
+  try {
+    sessionStorage.setItem(FOLIO_OPEN_KEY, view)
+  } catch {
+    /* private mode */
+  }
+}
+
+export function consumeFolioOpen() {
+  try {
+    const view = sessionStorage.getItem(FOLIO_OPEN_KEY)
+    sessionStorage.removeItem(FOLIO_OPEN_KEY)
+    return view
+  } catch {
+    return null
+  }
+}
+
 // Runs in <head> before paint. Back/forward has no click to mark, so the
 // navigation type counts too. The key is cleared here so a refresh is a new entrance.
 export const folioVisitHeadScript = `(function(){try{var path=location.pathname;if(path.length>1&&path.endsWith('/'))path=path.slice(0,-1);var folio=path==='/'||path==='/about'||path==='/blog'||path.indexOf('/blog/')===0;if(!folio)return;var nav=performance.getEntriesByType('navigation')[0];var type=nav&&nav.type;var flagged=sessionStorage.getItem('${FOLIO_VISIT_KEY}')==='1';if(type!=='reload'&&(flagged||type==='back_forward'))document.documentElement.classList.add('${FOLIO_VISIT_CLASS}');sessionStorage.removeItem('${FOLIO_VISIT_KEY}')}catch(e){}})()`

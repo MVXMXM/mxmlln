@@ -89,7 +89,7 @@ A pile or a case study is another index row (`kind`, `memberIds`, destination). 
 
 The IA runs WriteBlurb for both authored details and collage. The user prompt and the blurb have to be available on the page that opens.
 
-Today both lines live in [`HomeDock`](../app/(folio)/HomeDock.tsx) state on `/`, in `.folio-focus-column`. [`/blog/[slug]`](../app/(folio)/blog/layout.tsx) mounts `FolioChrome` and `BlogChrome` only, so a navigation drops the turn. [`(folio)/layout.tsx`](../app/(folio)/layout.tsx) stays mounted across client transitions inside the group, and it holds no transcript.
+Today both lines live in [`HomeDock`](../app/(folio)/HomeDock.tsx) state on `/`, in `.folio-focus-column`. The folio shell keeps the turn for the destination. [`(folio)/layout.tsx`](../app/(folio)/layout.tsx) stays mounted across client transitions inside the group.
 
 ### Carrying the turn
 
@@ -103,4 +103,4 @@ On `/` the focus column can stay. The stage leaves room, and the blurb is the sh
 
 An article or about page is the content, and there is no free band across the top. On those routes the transcript collapses to a control in the shell chrome. Expanding it overlays the page. Collapsing it returns the page to the content. It does not insert a block above the article or the timeline. Default on those pages is collapsed, with the reply one action away.
 
-Blog chrome today is the logo and the contact orb, not the home dock. That control has to live in shell chrome every folio route renders, so the article and about pages have somewhere to hang the transcript.
+Article pages use the same dock as `/about`: composer, contact, and back. The blog index keeps the logo and the contact orb. The transcript hangs in the folio shell, above that dock.

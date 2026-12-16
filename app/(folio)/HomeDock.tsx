@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import lottie from 'lottie-web'
 import { FolioDock, type DockItem } from './FolioDock'
 import { resolutionPath, type DetailResolution } from '@/content/folio/resolve-detail-view'
-import { markFolioVisit } from './visit'
+import { markFolioOpen, markFolioVisit } from './visit'
 import { writeFolioTurn } from './turn'
 import {
   bindDockViewport,
@@ -175,6 +175,10 @@ function leaveFor(path: string) {
   // Stage DOM lives outside React, so a client transition throws on unmount.
   markFolioVisit()
   window.location.assign(path)
+}
+
+function authoredDetail(pathname: string) {
+  return pathname === '/about' || pathname.startsWith('/blog/')
 }
 
 function dockCapsuleRect() {
@@ -438,6 +442,11 @@ export function HomeDock() {
     }
   }, [])
 
+  useLayoutEffect(() => {
+    if (!pathname.startsWith('/blog/')) return
+    document.querySelector('.folio-dock')?.classList.add('is-in')
+  }, [pathname])
+
   useEffect(() => {
     const id = window.setTimeout(() => {
       document.querySelector('.folio-dock')?.classList.add('is-in')
@@ -528,8 +537,13 @@ export function HomeDock() {
     if (formationOpen()) clearFormation()
     else leaveFormationMobile()
     if (item === 'orb') void window.__folioTransition?.({ to: 'orb' })
-    else if (item === 'work') void window.__folioTransition?.({ to: 'piles' })
-    else if (item === 'about') leaveFor('/about')
+    else if (item === 'work') {
+      if (pathname === '/' || pathname === '/about') void window.__folioTransition?.({ to: 'piles' })
+      else {
+        markFolioOpen('piles')
+        leaveFor('/')
+      }
+    } else if (item === 'about') leaveFor('/about')
   }
 
   async function send(value: string) {
@@ -738,9 +752,9 @@ export function HomeDock() {
           onComposerFocus={armMobileChatShell}
           onComposerBlur={releaseComposerShell}
           onBack={
-            backSource
+            backSource || authoredDetail(pathname)
               ? () => {
-                  if (pathname === '/about') {
+                  if (authoredDetail(pathname)) {
                     leaveFor('/')
                     return
                   }

@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import type { FolioIntroLottie } from './orchestrator/bridge'
 import { initIntroAnimation, skipIntroAnimation } from './intro'
-import { continuingFolioVisit } from './visit'
+import { consumeFolioOpen, continuingFolioVisit } from './visit'
 import { installLightboxGlobals } from './lightbox'
 
 declare global {
@@ -116,6 +116,10 @@ export function FolioScripts() {
           await new Promise((resolve) => window.setTimeout(resolve, 40))
         }
         skipIntroAnimation()
+        if (consumeFolioOpen() === 'piles') {
+          await window.__folioTransition?.({ to: 'piles' })
+          window.__folioSyncDock?.('work')
+        }
         return
       }
       if (reduced) {
