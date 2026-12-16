@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { isFolioPath, markFolioVisit } from './visit'
+import { isFolioPath, markFolioVisit } from './page-load-flags'
 
 export function FolioVisit() {
   useEffect(() => {

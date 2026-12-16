@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Homemade_Apple } from "next/font/google";
-import { folioVisitHeadScript } from "./(folio)/visit";
+import { pageLoadFlagsHeadScript } from "./(folio)/page-load-flags";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -42,7 +42,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: folioVisitHeadScript }} />
+        <script dangerouslySetInnerHTML={{ __html: pageLoadFlagsHeadScript }} />
       </head>
       <body>{children}</body>
     </html>

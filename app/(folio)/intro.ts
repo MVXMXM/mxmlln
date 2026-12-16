@@ -1,5 +1,5 @@
 import type { FolioIntroLottie } from './orchestrator/bridge'
-import { continuingFolioVisit, markFolioEntranceSettled, markIntraFolioNavigation } from './visit'
+import { continuingFolioVisit, markFolioEntranceSettled, markIntraFolioNavigation } from './page-load-flags'
 
 function orbIntroActive() {
   return document.documentElement.classList.contains('folio-orb-active')

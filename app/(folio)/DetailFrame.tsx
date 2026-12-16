@@ -8,7 +8,7 @@ import {
   continuingFolioVisit,
   markIntraFolioNavigation,
   type FolioDetailView,
-} from './visit'
+} from './page-load-flags'
 
 const Orchestrator = dynamic(
   () => import('./orchestrator').then((mod) => mod.Orchestrator),

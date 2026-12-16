@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import lottie from 'lottie-web';
-import { FOLIO_VISIT_CLASS } from '../(folio)/visit';
+import { FOLIO_VISIT_CLASS } from '../(folio)/page-load-flags';
 
 const SCROLL_PAUSE_MS = 120;
 

@@ -11,7 +11,7 @@ import {
   type FolioReplyOrigin,
   type PassedBlurb,
 } from './pass-blurb-to-page'
-import { continuingFolioVisit } from './visit'
+import { continuingFolioVisit } from './page-load-flags'
 
 const SLIDE_MS = 680
 const REVEAL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'

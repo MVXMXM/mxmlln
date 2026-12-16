@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import type { FolioIntroLottie } from './orchestrator/bridge'
 import { initIntroAnimation, skipIntroAnimation } from './intro'
-import { consumeFolioOpen, continuingFolioVisit } from './visit'
+import { consumeFolioOpen, continuingFolioVisit } from './page-load-flags'
 import { installLightboxGlobals } from './lightbox'
 
 declare global {

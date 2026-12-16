@@ -16,7 +16,7 @@ import {
   isFolioPath,
   markFolioEntranceSettled,
   markFolioVisit,
-} from '../visit'
+} from '../page-load-flags'
 import {
   applyCardSurface,
   cardShadowForSize,

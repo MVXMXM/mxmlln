@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { ChatResponseMark } from './ChatResponseMark'
 import { FolioDock, FOLIO_SUGGESTIONS, type DockItem, type ModeItem } from './FolioDock'
 import { resolutionPath, type DetailResolution } from '@/content/folio/resolve-detail-view'
-import { folioDetailView, markFolioOpen, markFolioVisit } from './visit'
+import { folioDetailView, markFolioOpen, markFolioVisit } from './page-load-flags'
 import { passBlurbToPage, writeReplyOrigin } from './pass-blurb-to-page'
 import {
   bindDockViewport,
