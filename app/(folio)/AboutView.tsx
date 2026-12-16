@@ -185,8 +185,12 @@ const ERAS: Era[] = [
         <Link href="https://www.smashingmagazine.com/author/maximillian-piras/">Smashing Magazine</Link>
         {' & '}
         <Link href="https://uxmag.com/contributors/maximillian-piras">UX Mag</Link>
-        . Then a series of side projects, such as{' '}
+        . Then a series of side projects —{' '}
+        <Link href="https://elix.fyi">ELIX</Link>
+        {', '}
         <Link href="https://www.conceptcalculator.ai">CC-1 Concept Calculator</Link>
+        {', & '}
+        <Link href="https://zoomer.ink">Zoomer</Link>
         . Now I&apos;m working on something new at <Link href="https://yutori.com">Yutori</Link>
         . Follow me on <Link href="https://x.com/MVXMXM">X</Link> for updates!
       </>
