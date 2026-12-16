@@ -1,4 +1,4 @@
-export type FolioPile = 'animation' | 'illustration' | 'painting' | 'branding' | 'speaking' | 'writing' | 'about'
+export type FolioPile = 'animation' | 'illustration' | 'painting' | 'branding' | 'speaking' | 'writing' | 'apps' | 'about'
 
 export type FolioCardAction = 'link' | 'zoom' | 'play' | 'read'
 
@@ -904,15 +904,40 @@ export const FOLIO_CARDS: FolioCard[] = [
     description: "Mobile UI screens from Headliner.",
   },
   {
+    id: "elix",
+    pile: "apps",
+    title: "ELIX",
+    badge: "App",
+    media: { kind: 'image', src: "/assets/Elix.full.webp", aspect: 1 },
+    action: "link",
+    href: "https://elix.fyi",
+    header: "ELIX",
+    description:
+      "A Chrome extension that explains highlighted text or a selected part of a picture, right on the page, at the level you choose.",
+  },
+  {
     id: "cc-1-concept-calculator",
-    pile: "about",
+    pile: "apps",
     title: "CC-1 Concept Calculator",
-    badge: "Side project",
+    badge: "App",
     media: { kind: 'image', src: "/assets/CC1.full.webp", aspect: 1 },
     action: "link",
     href: "https://www.conceptcalculator.ai",
     header: "CC-1 Concept Calculator",
-    description: "A side project exploring AI UX — the CC-1 Concept Calculator.",
+    description:
+      "An AI calculator for word arithmetic, built to explore bias in large language model training data.",
+  },
+  {
+    id: "zoomer",
+    pile: "apps",
+    title: "Zoomer",
+    badge: "App",
+    media: { kind: 'image', src: "/assets/Zoomer.full.webp", aspect: 1 },
+    action: "link",
+    href: "https://zoomer.ink",
+    header: "Zoomer",
+    description:
+      "An AI text editor for semantic zoom — expand or contract writing while keeping the meaning.",
   },
 ]
 
@@ -925,6 +950,7 @@ const pileCounts: Record<FolioPile, number> = {
   branding: 0,
   speaking: 0,
   writing: 0,
+  apps: 0,
   about: 0,
 }
 for (const card of FOLIO_CARDS) pileCounts[card.pile]++
@@ -937,13 +963,14 @@ export const FOLIO_CARD_COUNTS = {
 const byId = new Map(FOLIO_CARDS.map((card) => [card.id, card]))
 
 /** Work face piles (About albums own the `about` cards separately). */
-export const FOLIO_WORK_PILES = ['animation', 'branding', 'illustration', 'painting', 'speaking', 'writing'] as const
+export const FOLIO_WORK_PILES = ['animation', 'apps', 'branding', 'illustration', 'painting', 'speaking', 'writing'] as const
 export type FolioWorkPile = (typeof FOLIO_WORK_PILES)[number]
 export const FOLIO_HOME_PILES = FOLIO_WORK_PILES
 export type FolioHomePile = FolioWorkPile
 
 export const FOLIO_PILE_LABELS: Record<FolioWorkPile, string> = {
   animation: 'animation',
+  apps: 'apps',
   branding: 'branding',
   illustration: 'illustration',
   painting: 'paintings',
