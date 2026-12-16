@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
-import { PilesReply } from './FolioReply'
+import { PilesPassedBlurbPrefix } from './PassedBlurbPrefix'
 import { FolioChrome } from './FolioChrome'
 import { FolioScripts } from './FolioScripts'
 import { HomeDock } from './HomeDock'
@@ -28,7 +28,7 @@ export default function Page() {
     <>
       <FolioChrome />
       <Orchestrator />
-      <PilesReply />
+      <PilesPassedBlurbPrefix />
       <HomeDock />
       <FolioScripts />
       <Script src="https://www.googletagmanager.com/gtag/js?id=UA-36917341-6" strategy="afterInteractive" />

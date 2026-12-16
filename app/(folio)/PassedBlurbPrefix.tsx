@@ -76,7 +76,7 @@ async function streamText(full: string, write: (value: string) => void, live: ()
   if (live()) write(full)
 }
 
-export function FolioReply() {
+export function PassedBlurbPrefix() {
   const pathname = usePathname()
   const [passed, setPassed] = useState<PassedBlurb | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
@@ -215,7 +215,7 @@ export function FolioReply() {
   )
 }
 
-export function PilesReply() {
+export function PilesPassedBlurbPrefix() {
   const [host, setHost] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -240,5 +240,5 @@ export function PilesReply() {
   }, [])
 
   if (!host) return null
-  return createPortal(<FolioReply />, host)
+  return createPortal(<PassedBlurbPrefix />, host)
 }

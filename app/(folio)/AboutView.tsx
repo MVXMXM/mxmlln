@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { folioAboutSlotsForEra, getFolioCard } from '@/content/folio/catalog'
-import { FolioReply } from './FolioReply'
+import { PassedBlurbPrefix } from './PassedBlurbPrefix'
 
 const ICON_SIZE = 26
 const ICON_STROKE = 1.75
@@ -198,7 +198,7 @@ const ERAS: Era[] = [
 export function AboutView() {
   return (
     <div className="folio-about folio-detail">
-      <FolioReply />
+      <PassedBlurbPrefix />
       <div className="folio-detail-body">
         <header className="folio-detail-header">
           <div className="folio-detail-header-meta">Maximillian Piras</div>
