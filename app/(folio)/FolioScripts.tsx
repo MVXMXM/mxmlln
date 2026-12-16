@@ -108,6 +108,8 @@ export function FolioScripts() {
         return
       }
       if (continueVisit) {
+        const openPiles = consumeFolioOpen() === 'piles'
+        const home = window.location.pathname === '/'
         const start = Date.now()
         while (
           !document.documentElement.classList.contains('folio-orb-active') &&
@@ -115,8 +117,8 @@ export function FolioScripts() {
         ) {
           await new Promise((resolve) => window.setTimeout(resolve, 40))
         }
-        skipIntroAnimation()
-        if (consumeFolioOpen() === 'piles') {
+        skipIntroAnimation({ animateOrb: home && !openPiles && !reduced })
+        if (openPiles) {
           await window.__folioTransition?.({ to: 'piles' })
           window.__folioSyncDock?.('work')
         }

@@ -1677,6 +1677,36 @@ export function Orchestrator() {
       orbAtmosphere = 1
     }
 
+    // Same gather as about → orb: cards ease into the sphere, then the mark grows.
+    function playOrbReturn() {
+      if (currentStage() !== 'orb') return
+      if (orbEntranceTimer) {
+        window.clearTimeout(orbEntranceTimer)
+        orbEntranceTimer = 0
+      }
+      orbVeil.clear()
+      orbIntroLocked = false
+      orbEntrancePlaying = false
+      orbMark.classList.remove('is-in')
+      orbLogoAnim.goToAndStop(0, true)
+      orbAtmosphere = 0
+      stage.style.pointerEvents = 'none'
+      const layout = orbLayoutPoses()
+      const from = new Map<string, Pose>()
+      for (const [id, pose] of layout) {
+        from.set(id, {
+          ...pose,
+          opacity: 0,
+          scale: Math.max(0.01, pose.scale * 0.01),
+        })
+      }
+      if (!from.size) {
+        settleOrbIntro()
+        return
+      }
+      return morphIntoOrb(from)
+    }
+
     async function enterOrb(
       from: FolioStage,
       entry: {
@@ -2260,6 +2290,7 @@ export function Orchestrator() {
       __folioRevealOrbMark: revealOrbMark,
       __folioHandoffOrbMark: handoffOrbMark,
       __folioPlayOrbEntrance: playOrbEntrance,
+      __folioPlayOrbReturn: playOrbReturn,
       __folioSettleOrbIntro: settleOrbIntro,
       __folioLockStageOffset: () => {
         lockedStageOffset = stageOffset()

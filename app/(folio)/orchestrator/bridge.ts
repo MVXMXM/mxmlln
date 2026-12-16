@@ -41,6 +41,7 @@ export type FolioBridge = {
   __folioRevealOrbMark?: () => void
   __folioHandoffOrbMark?: (onCovered?: () => void | Promise<void>) => Promise<void>
   __folioPlayOrbEntrance?: (durationMs?: number) => void
+  __folioPlayOrbReturn?: () => void | Promise<void>
   __folioSettleOrbIntro?: () => void
   __folioIntroLottie?: FolioIntroLottie
   __folioSetViewportPoses?: (targets: Map<string, Pose>, options?: FolioPoseOptions) => void
@@ -73,6 +74,7 @@ const BRIDGE_KEYS = [
   '__folioRevealOrbMark',
   '__folioHandoffOrbMark',
   '__folioPlayOrbEntrance',
+  '__folioPlayOrbReturn',
   '__folioSettleOrbIntro',
   '__folioIntroLottie',
   '__folioSetViewportPoses',
