@@ -555,6 +555,49 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   color: rgba(60, 60, 67, 0.6);
 }
 
+.mx-dock .dockComposerHint {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  white-space: nowrap;
+  user-select: none;
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #1a1a1a;
+}
+
+.mx-dock .dockComposerHint .maxos-kbd {
+  line-height: 1.3;
+}
+
+@media (min-width: 769px) {
+  .mx-dock:not([data-composer-focus='true'])
+    .dockComposer:has(.dockComposerField:placeholder-shown):not(:focus-within)
+    .dockComposerHint {
+    display: flex;
+  }
+
+  .mx-dock:not([data-composer-focus='true'])
+    .dockComposer:has(.dockComposerField:placeholder-shown):not(:focus-within)
+    .dockComposerField::placeholder {
+    color: transparent;
+    transition: none;
+  }
+
+  .mx-dock[data-composer-focus='true'] .dockComposerField::placeholder {
+    transition: none;
+  }
+}
+
 .mx-dock .dockComposer:has(.dockComposerField:placeholder-shown) .dockComposerField {
   caret-color: transparent;
 }

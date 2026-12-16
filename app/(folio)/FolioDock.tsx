@@ -3,10 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import lottie from 'lottie-web';
 import { ChevronLeft, CircleArrowUp, Info } from 'lucide-react';
+import { Kbd } from '@mvxmxm/maxos';
+import '@mvxmxm/maxos/kbd.css';
 import folioVersion from '@/folio-version.json';
 import { DockGlass } from '@/app/components/Dock/DockGlass';
 import { CONTACT_ROWS } from './contact-links';
 import './folio-dock.css';
+
+const COMPOSER_PLACEHOLDER = 'Ask me about design';
+/** Dock mobile layout is max-width: 768px in folio-dock.css. */
+const DESKTOP_DOCK_QUERY = '(min-width: 769px)';
 
 export type DockItem = 'about' | 'work' | 'orb' | 'chat';
 type Panel = 'info' | 'contact';
@@ -129,6 +135,7 @@ export function FolioDock({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const slashHeld = useRef(false);
   const activeItem = activeItemProp ?? uncontrolledItem;
   const panelOpen = Boolean(panel) || closing;
   const showComposerGlass = !panelOpen;
@@ -216,6 +223,42 @@ export function FolioDock({
       if (closeTimer.current) clearTimeout(closeTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    const desktop = window.matchMedia(DESKTOP_DOCK_QUERY);
+
+    function isTextEntry(target: EventTarget | null) {
+      if (!(target instanceof HTMLElement)) return false;
+      if (target.isContentEditable || target.getAttribute('role') === 'textbox') return true;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      if (!desktop.matches || event.defaultPrevented || isTextEntry(event.target)) return;
+      if (document.querySelector('.lightbox')) return;
+      const shell = inputRef.current?.closest<HTMLElement>('.dockComposerShell');
+      if (shell?.dataset.dockScrolling === 'true') return;
+      // Keep the slash out of the field this shortcut is about to focus.
+      event.preventDefault();
+      if (event.repeat) return;
+      slashHeld.current = true;
+      if (panel) closePanel();
+      inputRef.current?.focus({ preventScroll: true });
+    }
+
+    function onKeyUp(event: KeyboardEvent) {
+      if (event.key === '/') slashHeld.current = false;
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [panel, closePanel]);
 
   const showBack = Boolean(onBack);
 
@@ -322,8 +365,9 @@ export function FolioDock({
                 ref={inputRef}
                 className="dockComposerField"
                 value={draft}
-                placeholder="Ask me about design"
+                placeholder={COMPOSER_PLACEHOLDER}
                 aria-label="Message"
+                aria-keyshortcuts="/"
                 autoComplete="off"
                 spellCheck={false}
                 enterKeyHint="send"
@@ -337,11 +381,19 @@ export function FolioDock({
                 }}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
+                  if (event.key === '/' && event.repeat && slashHeld.current) {
+                    event.preventDefault();
+                    return;
+                  }
                   if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
                   event.preventDefault();
                   event.currentTarget.form?.requestSubmit();
                 }}
               />
+              <span className="dockComposerHint" aria-hidden="true">
+                <span className="dockComposerHintLabel">{COMPOSER_PLACEHOLDER}</span>
+                <Kbd>/</Kbd>
+              </span>
               <button
                 type="submit"
                 className="dockComposerSend"
