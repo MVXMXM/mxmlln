@@ -12,7 +12,9 @@ import {
   Wifi,
   type LucideIcon,
 } from 'lucide-react'
-import { folioAboutSlotsForEra, getFolioCard } from '@/content/folio/catalog'
+import { folioAboutSlotsForEra, getFolioCard, type FolioCard } from '@/content/folio/catalog'
+import { openLightbox } from './lightbox'
+import { isFolioPath, markFolioVisit } from './page-load-flags'
 import { PassedBlurbPrefix } from './PassedBlurbPrefix'
 
 const ICON_SIZE = 26
@@ -29,6 +31,31 @@ type Era = {
   contentStyle?: CSSProperties
 }
 
+function openAboutCard(card: FolioCard, sourceEl: HTMLElement) {
+  const href = card.href
+  if (href && openLightbox({ kind: 'youtube', src: href, title: card.title, sourceEl })) return
+
+  if (card.action === 'link' || card.action === 'read') {
+    if (!href) return
+    if (href.startsWith('/')) {
+      if (isFolioPath(href)) markFolioVisit()
+      window.location.assign(href)
+    } else window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+
+  if (card.action === 'play' && href) {
+    window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+
+  if (card.media.kind === 'video') {
+    openLightbox({ kind: 'video', src: card.media.src, title: card.title, sourceEl })
+    return
+  }
+  openLightbox({ kind: 'image', src: card.media.src, title: card.title, sourceEl })
+}
+
 function Album({ eraId, wide }: { eraId: string; wide?: boolean }) {
   const slots = folioAboutSlotsForEra(eraId)
   if (!slots.length) return null
@@ -38,13 +65,20 @@ function Album({ eraId, wide }: { eraId: string; wide?: boolean }) {
         const card = getFolioCard(slot.cardId)
         const src = card ? (card.media.kind === 'video' ? card.media.poster : card.media.src) : undefined
         return (
-          <div
+          <button
             key={slot.cardId}
+            type="button"
             className={`about-card-slot${wide ? ' is-wide' : ''}`}
             data-card-id={slot.cardId}
+            style={card ? { aspectRatio: String(card.media.aspect) } : undefined}
+            aria-label={card?.title}
+            onClick={(event) => {
+              if (!card) return
+              openAboutCard(card, event.currentTarget)
+            }}
           >
-            {src ? <img src={src} alt={card?.title ?? ''} /> : null}
-          </div>
+            {src ? <img src={src} alt="" /> : null}
+          </button>
         )
       })}
     </div>
