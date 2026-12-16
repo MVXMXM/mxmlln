@@ -6,7 +6,7 @@ import { ChatResponseMark } from './ChatResponseMark'
 import { FolioDock, FOLIO_SUGGESTIONS, type DockItem, type ModeItem } from './FolioDock'
 import { resolutionPath, type DetailResolution } from '@/content/folio/resolve-detail-view'
 import { folioDetailView, markFolioOpen, markFolioVisit } from './visit'
-import { writeFolioTurn, writeReplyOrigin } from './turn'
+import { passBlurbToPage, writeReplyOrigin } from './pass-blurb-to-page'
 import {
   bindDockViewport,
   bindFolioVisualViewport,
@@ -537,7 +537,7 @@ export function HomeDock() {
   function rememberTurn(spec: (typeof FOLIO_SUGGESTIONS)[number]) {
     const bubble = document.querySelector('.folio-focus-column .chatQuery')
     if (bubble) writeReplyOrigin(bubble.getBoundingClientRect())
-    writeFolioTurn({
+    passBlurbToPage({
       userMessage: spec.label,
       blurb: spec.blurb,
       detailView: spec.detailView,
@@ -656,7 +656,7 @@ export function HomeDock() {
       }
       const blurb = blurbData.blurb.trim()
       if (path && resolution.detailView !== 'collage') {
-        writeFolioTurn({
+        passBlurbToPage({
           userMessage: value,
           blurb,
           detailView: resolution.detailView,

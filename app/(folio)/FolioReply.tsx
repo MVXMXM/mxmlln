@@ -4,7 +4,13 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname } from 'next/navigation'
 import { ChatResponseMark } from './ChatResponseMark'
-import { readFolioTurn, readReplyOrigin, type FolioReplyOrigin, type FolioTurnRecord } from './turn'
+import {
+  PASS_BLURB_TO_PAGE_EVENT,
+  readPassedBlurb,
+  readReplyOrigin,
+  type FolioReplyOrigin,
+  type PassedBlurb,
+} from './pass-blurb-to-page'
 import { continuingFolioVisit } from './visit'
 
 const SLIDE_MS = 680
@@ -20,12 +26,12 @@ function wait(ms: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 }
 
-function replyForPath(pathname: string): FolioTurnRecord | null {
-  const turn = readFolioTurn()
-  if (!turn || turn.path !== pathname || !turn.blurb.trim()) return null
+function passedBlurbForPath(pathname: string): PassedBlurb | null {
+  const passed = readPassedBlurb()
+  if (!passed || passed.path !== pathname || !passed.blurb.trim()) return null
   // A continued visit is armed in the head. A suggestion arms the class in place.
   if (!continuingFolioVisit() && !document.documentElement.classList.contains('folio-reply')) return null
-  return turn
+  return passed
 }
 
 function scaledOrigin(origin: FolioReplyOrigin) {
@@ -72,23 +78,23 @@ async function streamText(full: string, write: (value: string) => void, live: ()
 
 export function FolioReply() {
   const pathname = usePathname()
-  const [turn, setTurn] = useState<FolioTurnRecord | null>(null)
+  const [passed, setPassed] = useState<PassedBlurb | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
   const [blurb, setBlurb] = useState('')
 
   useLayoutEffect(() => {
     const root = document.documentElement
     const sync = () => {
-      const record = replyForPath(pathname)
+      const record = passedBlurbForPath(pathname)
       if (!record) {
         root.classList.remove('folio-reply', 'folio-reply-enter')
-        setTurn(null)
+        setPassed(null)
         setBlurb('')
         setPhase('idle')
         return
       }
       root.classList.add('folio-reply')
-      setTurn(record)
+      setPassed(record)
       if (root.classList.contains('folio-reply-enter') && !reducedMotion()) {
         setBlurb('')
         setPhase('fly')
@@ -99,12 +105,12 @@ export function FolioReply() {
       setPhase('settled')
     }
     sync()
-    window.addEventListener('folio-turn', sync)
-    return () => window.removeEventListener('folio-turn', sync)
+    window.addEventListener(PASS_BLURB_TO_PAGE_EVENT, sync)
+    return () => window.removeEventListener(PASS_BLURB_TO_PAGE_EVENT, sync)
   }, [pathname])
 
   useLayoutEffect(() => {
-    if (phase !== 'fly' || !turn) return
+    if (phase !== 'fly' || !passed) return
     let cancelled = false
     let timer = 0
     const fly = document.createElement('div')
@@ -127,7 +133,7 @@ export function FolioReply() {
       fly.className = 'folio-reply-fly'
       fly.setAttribute('aria-hidden', 'true')
       const line = document.createElement('p')
-      line.textContent = turn.userMessage
+      line.textContent = passed.userMessage
       fly.appendChild(line)
       fly.style.left = `${start.left}px`
       fly.style.top = `${start.top}px`
@@ -157,7 +163,7 @@ export function FolioReply() {
       window.clearTimeout(timer)
       if (appended) fly.remove()
     }
-  }, [phase, turn])
+  }, [phase, passed])
 
   useLayoutEffect(() => {
     if (phase !== 'settled') return
@@ -170,9 +176,9 @@ export function FolioReply() {
   }, [phase])
 
   useLayoutEffect(() => {
-    if (phase !== 'stream' || !turn) return
+    if (phase !== 'stream' || !passed) return
     let live = true
-    void streamText(turn.blurb, (value) => {
+    void streamText(passed.blurb, (value) => {
       if (live) setBlurb(value)
     }, () => live).then(() => {
       if (!live) return
@@ -181,15 +187,15 @@ export function FolioReply() {
     return () => {
       live = false
     }
-  }, [phase, turn])
+  }, [phase, passed])
 
   return (
     <div className="folio-reply-slot" data-phase={phase === 'idle' ? undefined : phase}>
-      {turn ? (
+      {passed ? (
         <>
           <div className="folio-reply-user">
             <div className="chatQuery">
-              <p>{turn.userMessage}</p>
+              <p>{passed.userMessage}</p>
             </div>
           </div>
           {phase === 'fly' ? null : (

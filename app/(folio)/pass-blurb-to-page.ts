@@ -1,4 +1,4 @@
-export type FolioTurnRecord = {
+export type PassedBlurb = {
   userMessage: string
   blurb: string
   detailView: 'article' | 'about' | 'pile'
@@ -6,16 +6,18 @@ export type FolioTurnRecord = {
   path: string
 }
 
-export const FOLIO_TURN_KEY = 'folio-turn'
+export const PASS_BLURB_TO_PAGE_KEY = 'pass-blurb-to-page'
+export const PASS_BLURB_TO_PAGE_EVENT = 'pass-blurb-to-page'
+
 const ORIGIN_KEY = 'folio-reply-origin'
 
-export function writeFolioTurn(turn: FolioTurnRecord) {
+export function passBlurbToPage(record: PassedBlurb) {
   try {
-    sessionStorage.setItem(FOLIO_TURN_KEY, JSON.stringify(turn))
+    sessionStorage.setItem(PASS_BLURB_TO_PAGE_KEY, JSON.stringify(record))
   } catch {
     return
   }
-  window.dispatchEvent(new Event('folio-turn'))
+  window.dispatchEvent(new Event(PASS_BLURB_TO_PAGE_EVENT))
 }
 
 export type FolioReplyOrigin = {
@@ -57,14 +59,14 @@ export function readReplyOrigin(): FolioReplyOrigin | null {
   }
 }
 
-export function readFolioTurn(): FolioTurnRecord | null {
+export function readPassedBlurb(): PassedBlurb | null {
   try {
-    const raw = sessionStorage.getItem(FOLIO_TURN_KEY)
+    const raw = sessionStorage.getItem(PASS_BLURB_TO_PAGE_KEY)
     if (!raw) return null
-    const turn = JSON.parse(raw) as FolioTurnRecord
-    if (!turn || typeof turn.path !== 'string' || typeof turn.blurb !== 'string') return null
-    if (typeof turn.userMessage !== 'string') return null
-    return turn
+    const passed = JSON.parse(raw) as PassedBlurb
+    if (!passed || typeof passed.path !== 'string' || typeof passed.blurb !== 'string') return null
+    if (typeof passed.userMessage !== 'string') return null
+    return passed
   } catch {
     return null
   }
