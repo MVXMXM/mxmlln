@@ -266,6 +266,108 @@ export function selectOrbCards(
   return ordered
 }
 
+const CENTER_PILES = new Set<FolioCard['pile']>(['writing', 'apps', 'speaking'])
+
+function pileGroups(cards: FolioCard[]): FolioCard[][] {
+  const order: FolioCard['pile'][] = []
+  const groups = new Map<FolioCard['pile'], FolioCard[]>()
+  for (const card of cards) {
+    let group = groups.get(card.pile)
+    if (!group) {
+      group = []
+      groups.set(card.pile, group)
+      order.push(card.pile)
+    }
+    group.push(card)
+  }
+  return order.map((pile) => groups.get(pile)!)
+}
+
+/** Larger piles land first, in even gaps, so a discipline doesn't clump along a ring. */
+function dealEven(groups: FolioCard[][], slots: number[], placed: FolioCard[]) {
+  let open = slots
+  const ordered = groups.filter((group) => group.length > 0).sort((a, b) => b.length - a.length)
+  for (const group of ordered) {
+    const picks = pickEven(open, group.length)
+    const taken = new Set(picks)
+    group.forEach((card, index) => {
+      placed[picks[index]!] = card
+    })
+    open = open.filter((slot) => !taken.has(slot))
+  }
+}
+
+function spreadPiles(cards: FolioCard[]): FolioCard[] {
+  if (cards.length <= 1) return cards.slice()
+  const placed: FolioCard[] = new Array(cards.length)
+  dealEven(
+    pileGroups(cards),
+    Array.from({ length: cards.length }, (_, index) => index),
+    placed,
+  )
+  return placed
+}
+
+/**
+ * Writing, speaking, and apps take the latitudes nearest the resting pitch — those
+ * bands cross the middle as the orb spins. The nearer half stays illustration-free.
+ */
+function seatOrbFace(
+  face: FolioCard[],
+  rowLats: number[],
+  rowCounts: number[],
+  latMax: number,
+): FolioCard[] {
+  const pitch = orbCameraHome().pitch
+  const bands: { lat: number; slots: number[] }[] = []
+  let cursor = 0
+  for (let row = 0; row < rowCounts.length; row += 1) {
+    const slots: number[] = []
+    const count = rowCounts[row]!
+    for (let i = 0; i < count; i += 1) slots.push(cursor++)
+    bands.push({ lat: rowLats[row]!, slots })
+  }
+  const byCenter = [...bands].sort(
+    (a, b) => Math.abs(a.lat - pitch) - Math.abs(b.lat - pitch) || a.lat - b.lat,
+  )
+
+  const featured = spreadPiles(face.filter((card) => CENTER_PILES.has(card.pile)))
+  const support = spreadPiles(
+    face.filter((card) => !CENTER_PILES.has(card.pile) && card.pile !== 'illustration'),
+  )
+  const illustrations = face.filter((card) => card.pile === 'illustration')
+  const placed: FolioCard[] = new Array(face.length)
+  const middleLimit = latMax * 0.5
+
+  let featuredIndex = 0
+  for (const band of byCenter) {
+    if (featuredIndex >= featured.length) break
+    const picks = pickEven(band.slots, Math.min(band.slots.length, featured.length - featuredIndex))
+    for (const slot of picks) placed[slot] = featured[featuredIndex++]!
+  }
+
+  const openMiddle: number[] = []
+  const openOuter: number[] = []
+  for (const band of byCenter) {
+    const middle = Math.abs(band.lat - pitch) <= middleLimit
+    for (const slot of band.slots) {
+      if (placed[slot]) continue
+      if (middle) openMiddle.push(slot)
+      else openOuter.push(slot)
+    }
+  }
+
+  const supportInMiddle = Math.min(support.length, openMiddle.length)
+  for (let i = 0; i < supportInMiddle; i += 1) placed[openMiddle[i]!] = support[i]!
+
+  const restSlots = [...openMiddle.slice(supportInMiddle), ...openOuter]
+  const rest = spreadPiles([...support.slice(supportInMiddle), ...illustrations])
+  restSlots.forEach((slot, index) => {
+    placed[slot] = rest[index]!
+  })
+  return placed
+}
+
 function slotDirection(
   lat: number,
   lon: number,
@@ -310,18 +412,24 @@ export function buildOrbSlots(
     return ((0.5 - t) * 2 * latMax * Math.PI) / 180
   }
 
+  const rowLats: number[] = []
+  const rowCounts: number[] = []
+  for (let row = 0; row < totalRows; row += 1) {
+    rowLats.push((latAt(row) * 180) / Math.PI)
+    rowCounts.push(base + (row < extra ? 1 : 0))
+  }
+  const seated = seatOrbFace(face, rowLats, rowCounts, latMax)
+
   const slots: OrbSlot[] = []
   let cursor = 0
-  const take = () => face[cursor++]!
-
   for (let row = 0; row < totalRows; row += 1) {
-    const count = base + (row < extra ? 1 : 0)
+    const count = rowCounts[row]!
     if (count <= 0) continue
     const lat = latAt(row)
     // Half-slot phase so meridians don’t read as tidy columns.
     const phase = row % 2 === 1 ? 0.5 : 0
     for (let i = 0; i < count; i += 1) {
-      const card = take()
+      const card = seated[cursor++]!
       const lon = ((i + 0.5 + phase) / count) * Math.PI * 2
       slots.push({ id: card.id, ...slotDirection(lat, lon, rand) })
     }
