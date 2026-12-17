@@ -165,7 +165,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 .mx-dock .dockGlassHost,
 .mx-dock .dockModeChip,
 .mx-dock .dockOrbButton,
-.mx-dock .dockDynamicContainer {
+.mx-dock .dockDynamicContainer,
+.folio-cursor-disc {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -184,7 +185,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 .mx-dock .dockGlassHost::after,
 .mx-dock .dockModeChip::after,
 .mx-dock .dockOrbButton::after,
-.mx-dock .dockDynamicContainer::after {
+.mx-dock .dockDynamicContainer::after,
+.folio-cursor-disc::after {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -349,14 +351,16 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
     box-shadow 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.mx-dock .dockGlassDefs {
+.mx-dock .dockGlassDefs,
+.folio-cursor-disc .dockGlassDefs {
   position: absolute;
   width: 0;
   height: 0;
   pointer-events: none;
 }
 
-.mx-dock .dockGlassBackdrop {
+.mx-dock .dockGlassBackdrop,
+.folio-cursor-disc .dockGlassBackdrop {
   display: none;
   position: absolute;
   inset: 0;
@@ -365,7 +369,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   pointer-events: none;
 }
 
-.mx-dock .dockGlassTint {
+.mx-dock .dockGlassTint,
+.folio-cursor-disc .dockGlassTint {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -380,7 +385,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
   background-color: rgba(255, 255, 255, 0.8);
 }
 
-.mx-dock .dockGlassTint::before {
+.mx-dock .dockGlassTint::before,
+.folio-cursor-disc .dockGlassTint::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -401,7 +407,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 }
 
 .mx-dock .dockGlassHost[data-dock-moving='true'] .dockGlassTint,
-.mx-dock .dockDynamicContainer[data-dock-moving='true'] .dockGlassTint {
+.mx-dock .dockDynamicContainer[data-dock-moving='true'] .dockGlassTint,
+.folio-cursor-disc[data-dock-moving='true'] .dockGlassTint {
   background-color: rgba(255, 255, 255, 0.95);
   transition-duration: 0.05s;
 }
@@ -413,7 +420,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 }
 
 .mx-dock .dockGlassHost[data-dock-moving='true'] .dockGlassTint::before,
-.mx-dock .dockDynamicContainer[data-dock-moving='true'] .dockGlassTint::before {
+.mx-dock .dockDynamicContainer[data-dock-moving='true'] .dockGlassTint::before,
+.folio-cursor-disc[data-dock-moving='true'] .dockGlassTint::before {
   opacity: 1;
   transition-duration: 0.05s;
 }
@@ -432,7 +440,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 .mx-dock .dockGlassHost[data-dock-moving='true'],
 .mx-dock .dockGlassHost[data-dock-scrolling='true'],
 .mx-dock .dockDynamicContainer[data-dock-moving='true'],
-.mx-dock .dockDynamicContainer[data-dock-scrolling='true'] {
+.mx-dock .dockDynamicContainer[data-dock-scrolling='true'],
+.folio-cursor-disc[data-dock-moving='true'] {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     inset 0 0 28px rgba(255, 255, 255, 0.45),
@@ -440,20 +449,23 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 }
 
 .mx-dock .dockGlassHost[data-dock-native='true'],
-.mx-dock .dockDynamicContainer[data-dock-native='true'] {
+.mx-dock .dockDynamicContainer[data-dock-native='true'],
+.folio-cursor-disc[data-dock-native='true'] {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 .mx-dock .dockGlassHost[data-dock-glass='live']:not([data-dock-moving='true']):not([data-dock-scrolling='true']):not([data-dock-paging='true']),
-.mx-dock .dockDynamicContainer[data-dock-glass='live']:not([data-dock-moving='true']):not([data-dock-scrolling='true']):not([data-dock-paging='true']) {
+.mx-dock .dockDynamicContainer[data-dock-glass='live']:not([data-dock-moving='true']):not([data-dock-scrolling='true']):not([data-dock-paging='true']),
+.folio-cursor-disc[data-dock-glass='live']:not([data-dock-moving='true']):not([data-dock-scrolling='true']):not([data-dock-paging='true']) {
   backdrop-filter: saturate(1.6);
   -webkit-backdrop-filter: saturate(1.6);
 }
 
 /* Frost — blur only; Safari/FF/mobile. Chromium keeps the SVG lens. */
 .mx-dock .dockGlassHost[data-dock-glass='frost'],
-.mx-dock .dockDynamicContainer[data-dock-glass='frost'] {
+.mx-dock .dockDynamicContainer[data-dock-glass='frost'],
+.folio-cursor-disc[data-dock-glass='frost'] {
   backdrop-filter: blur(12px) saturate(1.6);
   -webkit-backdrop-filter: blur(12px) saturate(1.6);
 }
@@ -461,7 +473,9 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 .mx-dock .dockGlassHost[data-dock-glass='frost'] .dockGlassBackdrop,
 .mx-dock .dockGlassHost[data-dock-glass='frost'] .dockGlassDefs,
 .mx-dock .dockDynamicContainer[data-dock-glass='frost'] .dockGlassBackdrop,
-.mx-dock .dockDynamicContainer[data-dock-glass='frost'] .dockGlassDefs {
+.mx-dock .dockDynamicContainer[data-dock-glass='frost'] .dockGlassDefs,
+.folio-cursor-disc[data-dock-glass='frost'] .dockGlassBackdrop,
+.folio-cursor-disc[data-dock-glass='frost'] .dockGlassDefs {
   display: none !important;
 }
 
@@ -476,7 +490,8 @@ body[data-folio-formation='orbit'] .mx-dock .dockModeRail {
 }
 
 .mx-dock .dockGlassHost[data-dock-native='true'] .dockGlassBackdrop,
-.mx-dock .dockDynamicContainer[data-dock-native='true'] .dockGlassBackdrop {
+.mx-dock .dockDynamicContainer[data-dock-native='true'] .dockGlassBackdrop,
+.folio-cursor-disc[data-dock-native='true'] .dockGlassBackdrop {
   display: block;
 }
 

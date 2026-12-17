@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { folioAboutSlotsForEra, getFolioCard, type FolioCard } from '@/content/folio/catalog'
+import { folioCursorKind } from './cursor-kind'
 import { openLightbox } from './lightbox'
 import { isFolioPath, markFolioVisit } from './page-load-flags'
 import { PassedBlurbPrefix } from './PassedBlurbPrefix'
@@ -70,6 +71,7 @@ function Album({ eraId, wide }: { eraId: string; wide?: boolean }) {
             type="button"
             className={`about-card-slot${wide ? ' is-wide' : ''}`}
             data-card-id={slot.cardId}
+            data-folio-cursor={card ? folioCursorKind(card.action) : undefined}
             style={card ? { aspectRatio: String(card.media.aspect) } : undefined}
             aria-label={card?.title}
             onClick={(event) => {

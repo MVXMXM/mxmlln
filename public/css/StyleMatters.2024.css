@@ -391,28 +391,11 @@ h3 {
 	border: #ffffff 8px solid;
 	box-shadow: 0 4px 12px oklch(0.25 0.04 260 / 0.12);
 	width: 35%;
-	cursor: url('../assets/icons/plus_cursor-48.png') 24 24, pointer;
 	transition: box-shadow 0.25s ease;
 }
 
 .timelinePhoto:hover {
 	box-shadow: 0 14px 36px oklch(0.25 0.04 260 / 0.18);
-}
-
-/* Safari won't inherit cursor:url(); hover hits .CardInnerContainer / .card-cursor-hit. */
-#cardZoom,
-#cardZoom * {
-	cursor: url('../assets/icons/plus_cursor-48.png') 24 24, pointer;
-}
-
-#cardPlay,
-#cardPlay * {
-	cursor: url('../assets/icons/PlayFill50-48.png') 24 24, pointer;
-}
-
-#cardLinkOut,
-#cardLinkOut * {
-	cursor: url('../assets/icons/LinkOutFill50-48.png') 24 24, pointer;
 }
 
 .card-blog-link {

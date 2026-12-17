@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Viewport } from 'next'
 import { Inter, Playfair_Display } from 'next/font/google'
 import localFont from 'next/font/local'
+import { FolioCursor } from './FolioCursor'
 import { FolioVisit } from './FolioVisit'
 import './folio.css'
 
@@ -50,6 +51,7 @@ export default function FolioLayout({ children }: { children: ReactNode }) {
       />
       {children}
       <FolioVisit />
+      <FolioCursor />
     </div>
   )
 }

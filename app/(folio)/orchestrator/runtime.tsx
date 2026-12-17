@@ -879,7 +879,6 @@ export function Orchestrator() {
       orbIntroLocked = locked
       if (currentStage() === 'orb') {
         stage.style.pointerEvents = locked ? 'none' : 'auto'
-        stage.style.cursor = locked ? 'default' : 'grab'
         if (!locked) ensureOrbIdle()
       }
     }
@@ -1006,7 +1005,6 @@ export function Orchestrator() {
       dehydrateOrbCard(orbHoverId)
       orbHoverId = next
       hydrateOrbCard(next)
-      stage.style.cursor = orbDrag ? 'grabbing' : next ? 'pointer' : 'grab'
       const hoverEl = next ? actors.get(next)?.el : null
       if (hoverEl) {
         orbHoverEaseUntil = 0
@@ -1087,7 +1085,6 @@ export function Orchestrator() {
         inset: '0',
         zIndex: '600',
         pointerEvents: 'auto',
-        cursor: 'grab',
         overflow: 'hidden',
         transformStyle: 'preserve-3d',
       })
@@ -1193,7 +1190,6 @@ export function Orchestrator() {
         label.style.overflow = 'visible'
         hit.style.width = `${ORCH.pile}px`
         hit.style.height = `${ORCH.pile}px`
-        hit.style.cursor = 'pointer'
       }
       chrome.style.maxWidth = '700px'
       chrome.style.gap = '0'
@@ -1679,7 +1675,6 @@ export function Orchestrator() {
         if (actor) actor.el.style.pointerEvents = 'auto'
       }
       stage.style.pointerEvents = 'auto'
-      stage.style.cursor = 'grab'
       ensureOrbIdle()
       orbAtmosphere = 1
     }
@@ -2070,7 +2065,6 @@ export function Orchestrator() {
         padding: '32px 0',
         flexShrink: '0',
         gap: '24px',
-        cursor: 'pointer',
         transition: 'all 0.25s ease',
         boxSizing: 'border-box',
       })
@@ -2083,7 +2077,6 @@ export function Orchestrator() {
         width: `${ORCH.pile}px`,
         height: `${ORCH.pile}px`,
         flexShrink: '0',
-        cursor: 'pointer',
         margin: '0px',
         overflow: 'visible',
       })
@@ -2218,7 +2211,6 @@ export function Orchestrator() {
         card: cardId ? byId.get(cardId) ?? null : null,
       }
       stage.setPointerCapture?.(event.pointerId)
-      stage.style.cursor = 'grabbing'
     }
     const onOrbPointerMove = (event: PointerEvent) => {
       if (currentStage() !== 'orb' || orbIntroLocked) return
@@ -2228,6 +2220,7 @@ export function Orchestrator() {
         if (Math.hypot(dx, dy) > 4) {
           if (!orbDrag.moved) {
             orbDrag.moved = true
+            document.documentElement.dataset.folioDragging = 'true'
             clearOrbHoverIntent()
             if (orbHoverId) setOrbHover(null)
             presenter.stop(true)
@@ -2252,6 +2245,7 @@ export function Orchestrator() {
       if (!orbDrag || event.pointerId !== orbDrag.pointerId) return
       const drag = orbDrag
       orbDrag = null
+      delete document.documentElement.dataset.folioDragging
       try {
         stage.releasePointerCapture?.(drag.pointerId)
       } catch {
@@ -2386,6 +2380,7 @@ export function Orchestrator() {
       window.removeEventListener('pointerup', onOrbPointerUp)
       window.removeEventListener('pointercancel', onOrbPointerUp)
       document.documentElement.classList.remove('folio-orb-active')
+      delete document.documentElement.dataset.folioDragging
       root.replaceChildren()
       removeCarouselHeadline()
       clearFolioBridge()

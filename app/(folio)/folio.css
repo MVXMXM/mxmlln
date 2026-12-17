@@ -1586,3 +1586,174 @@ body:has(.folio-page) .lightbox {
 .folio-empty-miss a:hover {
   opacity: 0.7;
 }
+
+.folio-cursor,
+.folio-cursor * {
+  pointer-events: none !important;
+}
+
+.folio-cursor {
+  position: fixed;
+  z-index: 2147483647;
+  width: 0;
+  height: 0;
+  overflow: visible;
+}
+
+.folio-cursor[data-hidden='true'] {
+  opacity: 0;
+}
+
+.folio-cursor > .folio-cursor-disc {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  left: -11px;
+  top: -11px;
+  border-radius: 999px;
+  transition:
+    width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-cursor[data-kind='zoom'] > .folio-cursor-disc,
+.folio-cursor[data-kind='play'] > .folio-cursor-disc,
+.folio-cursor[data-kind='link'] > .folio-cursor-disc,
+.folio-cursor[data-kind='read'] > .folio-cursor-disc {
+  width: 64px;
+  height: 64px;
+  left: -32px;
+  top: -32px;
+}
+
+.folio-cursor[data-kind='label'] > .folio-cursor-disc {
+  width: var(--folio-cursor-w, 22px);
+  height: 40px;
+  left: calc(var(--folio-cursor-w, 22px) * -0.5);
+  top: -20px;
+  padding: 0 16px;
+}
+
+.folio-cursor-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  color: inherit;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.62);
+  transition:
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-cursor-icon svg {
+  display: block;
+}
+
+.folio-cursor-icon[data-icon='play'] svg {
+  transform: translateX(1px);
+}
+
+.folio-cursor[data-kind='zoom'] .folio-cursor-icon[data-icon='zoom'],
+.folio-cursor[data-kind='play'] .folio-cursor-icon[data-icon='play'],
+.folio-cursor[data-kind='link'] .folio-cursor-icon[data-icon='link'],
+.folio-cursor[data-kind='read'] .folio-cursor-icon[data-icon='read'] {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.folio-cursor-label,
+.folio-cursor-measure {
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-label);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.folio-cursor-measure {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+}
+
+.folio-cursor-label {
+  position: absolute;
+  z-index: 3;
+  left: 16px;
+  top: 50%;
+  width: max-content;
+  max-width: 240px;
+  line-height: 1.35;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateY(-40%) scale(0.92);
+  transition:
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-cursor[data-kind='label'] .folio-cursor-label {
+  width: var(--folio-cursor-text, max-content);
+  opacity: 1;
+  transform: translateY(-50%);
+}
+
+html.has-folio-cursor body:has(.folio-page) .lightbox {
+  z-index: 2147483646;
+}
+
+html.has-folio-cursor .lightbox,
+html.has-folio-cursor .lightbox * {
+  cursor: pointer !important;
+}
+
+html.has-folio-cursor .lightbox-player,
+html.has-folio-cursor .lightbox-player * {
+  cursor: default !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html.has-folio-cursor,
+  html.has-folio-cursor * {
+    cursor: none !important;
+  }
+
+  html.has-folio-cursor :is(input, textarea, select, [contenteditable='true']),
+  html.has-folio-cursor :is(input, textarea, select, [contenteditable='true']) * {
+    cursor: text !important;
+  }
+
+  html.has-folio-cursor .scrollThumb {
+    cursor: grab !important;
+  }
+
+  html.has-folio-cursor .scrollThumb:active {
+    cursor: grabbing !important;
+  }
+
+  html.has-folio-cursor[data-folio-dragging='true'],
+  html.has-folio-cursor[data-folio-dragging='true'] * {
+    cursor: grabbing !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-cursor > .folio-cursor-disc,
+  .folio-cursor-icon,
+  .folio-cursor-label {
+    transition: none;
+  }
+}
