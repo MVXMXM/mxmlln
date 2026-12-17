@@ -1504,6 +1504,10 @@ input:focus {
 	color: #1a1a1a;
 }
 
+.lightbox-hint span {
+	text-shadow: 0 3px 10px rgba(0, 0, 0, 0.25), 0 0 12px rgba(0, 0, 0, 0.45);
+}
+
 .lightbox.is-hint .lightbox-hint {
 	opacity: 1;
 }
