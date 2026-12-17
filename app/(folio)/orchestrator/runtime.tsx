@@ -96,22 +96,23 @@ const ORB_DETAIL_HOST_MS = 280
 const LABEL_VALUE_REST: Partial<CSSStyleDeclaration> = {
   opacity: '1',
   zIndex: '50',
-  filter: 'blur(0px)',
+  filter: 'none',
   fontFamily: '"Homemade Apple", cursive',
   fontWeight: '500',
   letterSpacing: '1.5px',
   fontSize: '18px',
+  // The p descender draws outside the em box. A filter or flex item clips that ink.
+  lineHeight: '2.5',
   color: '#000000',
-  padding: '0px',
+  padding: '0.35em 0 0.35em 1.7em',
+  marginLeft: '-1.7em',
   height: 'auto',
   width: 'auto',
   flex: '0 0 auto',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-start',
+  display: 'block',
   overflow: 'visible',
   textTransform: 'lowercase',
-  transition: 'all 0.15s ease',
+  transition: 'opacity 0.3s ease, filter 0.3s ease',
 }
 
 function stackHoverEnabled() {
@@ -240,7 +241,7 @@ export function Orchestrator() {
         if (row) focusGradeFront(row)
         applyHoverChrome(pile, hitEls, pileEls)
       } else {
-        resetGradeFront()
+        resetGradeFront({ animate: true })
         applyHoverChrome(null, hitEls, pileEls)
       }
       paint()
@@ -2030,6 +2031,10 @@ export function Orchestrator() {
     }
 
 
+    function stillInWorkList(target: EventTarget | null) {
+      return target instanceof Element && Boolean(target.closest('.folio-work-chrome'))
+    }
+
     let pileRowIndex = 0
     for (const pile of PILES) {
       const group = cardsInPile(cards, pile)
@@ -2115,10 +2120,8 @@ export function Orchestrator() {
 
       label.addEventListener('mouseenter', (event) => {
         if (currentStage() !== 'piles' || !stackHoverEnabled()) return
-        const fromPile =
-          event.relatedTarget instanceof Element &&
-          Boolean(event.relatedTarget.closest('.folio-pile'))
-        if (state.hoverPile || fromPile) {
+        const fromList = stillInWorkList(event.relatedTarget)
+        if (state.hoverPile || fromList) {
           clearPileHoverIntent()
           applyPileHover(pile)
           return
@@ -2133,14 +2136,19 @@ export function Orchestrator() {
       })
       label.addEventListener('mouseleave', (event) => {
         if (currentStage() !== 'piles' || !stackHoverEnabled()) return
-        const toPile =
-          event.relatedTarget instanceof Element &&
-          Boolean(event.relatedTarget.closest('.folio-pile'))
         clearPileHoverIntent()
-        if (toPile) return
+        // Rules sit between rows. Leaving onto one must not blow the spotlight back out.
+        if (stillInWorkList(event.relatedTarget)) return
         if (state.hoverPile === pile) applyPileHover(null)
       })
     }
+
+    chrome.addEventListener('mouseleave', (event) => {
+      if (currentStage() !== 'piles' || !stackHoverEnabled()) return
+      if (stillInWorkList(event.relatedTarget)) return
+      clearPileHoverIntent()
+      if (state.hoverPile) applyPileHover(null)
+    })
 
     for (const card of orbCards) {
       if (actors.has(card.id)) continue
