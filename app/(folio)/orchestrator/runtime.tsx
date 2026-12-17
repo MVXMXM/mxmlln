@@ -2036,6 +2036,10 @@ export function Orchestrator() {
     }
 
 
+    function stillInWorkList(target: EventTarget | null) {
+      return target instanceof Element && Boolean(target.closest('.folio-work-chrome'))
+    }
+
     let pileRowIndex = 0
     for (const pile of PILES) {
       const group = cardsInPile(cards, pile)
@@ -2123,10 +2127,8 @@ export function Orchestrator() {
 
       label.addEventListener('mouseenter', (event) => {
         if (currentStage() !== 'piles' || !stackHoverEnabled()) return
-        const fromPile =
-          event.relatedTarget instanceof Element &&
-          Boolean(event.relatedTarget.closest('.folio-pile'))
-        if (state.hoverPile || fromPile) {
+        const fromList = stillInWorkList(event.relatedTarget)
+        if (state.hoverPile || fromList) {
           clearPileHoverIntent()
           applyPileHover(pile)
           return
@@ -2141,14 +2143,19 @@ export function Orchestrator() {
       })
       label.addEventListener('mouseleave', (event) => {
         if (currentStage() !== 'piles' || !stackHoverEnabled()) return
-        const toPile =
-          event.relatedTarget instanceof Element &&
-          Boolean(event.relatedTarget.closest('.folio-pile'))
         clearPileHoverIntent()
-        if (toPile) return
+        // Rules sit between rows. Leaving onto one must not blow the spotlight back out.
+        if (stillInWorkList(event.relatedTarget)) return
         if (state.hoverPile === pile) applyPileHover(null)
       })
     }
+
+    chrome.addEventListener('mouseleave', (event) => {
+      if (currentStage() !== 'piles' || !stackHoverEnabled()) return
+      if (stillInWorkList(event.relatedTarget)) return
+      clearPileHoverIntent()
+      if (state.hoverPile) applyPileHover(null)
+    })
 
     for (const card of orbCards) {
       if (actors.has(card.id)) continue
