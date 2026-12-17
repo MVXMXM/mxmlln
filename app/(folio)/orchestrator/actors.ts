@@ -1,4 +1,5 @@
 import type { FolioCard } from '@/content/folio/catalog'
+import { folioCursorKind } from '../cursor-kind'
 import { ORCH } from './metrics'
 
 const isSafariVideo = /^((?!chrome|android).)*safari/i.test(
@@ -28,12 +29,6 @@ export function thumbPath(src: string) {
   if (/\.full\.webp$/i.test(clean)) return clean.replace(/\.full\.webp$/i, '.thumb.webp')
   if (/\.poster\.webp$/i.test(clean)) return clean.replace(/\.poster\.webp$/i, '.thumb.webp')
   return clean.replace(/\.(webp|png|jpe?g|gif|avif)$/i, '.thumb.webp')
-}
-
-function actionId(card: FolioCard) {
-  if (card.action === 'play') return 'cardPlay'
-  if (card.action === 'link' || card.action === 'read') return 'cardLinkOut'
-  return 'cardZoom'
 }
 
 export function applyCardPoster(
@@ -109,7 +104,6 @@ export function applyCardSurface(
     card.style.border = `${ORCH.pileBorder}px solid #ffffff`
     card.style.borderRadius = `${ORCH.pileRadius}px`
     card.style.pointerEvents = 'none'
-    card.style.cursor = ''
     applyCardPoster(card, card.dataset.videoSrc, { variant: 'thumb' })
     return
   }
@@ -118,7 +112,6 @@ export function applyCardSurface(
     card.style.border = `${ORCH.border}px solid #ffffff`
     card.style.borderRadius = `${ORCH.radius}px`
     card.style.pointerEvents = 'auto'
-    card.style.cursor = 'pointer'
     applyCardPoster(card, card.dataset.videoSrc, { variant: 'thumb' })
     return
   }
@@ -127,7 +120,6 @@ export function applyCardSurface(
     card.style.border = `${ORCH.border}px solid #ffffff`
     card.style.borderRadius = `${ORCH.radius}px`
     card.style.pointerEvents = 'auto'
-    card.style.cursor = 'pointer'
     applyCardPoster(card, card.dataset.videoSrc, { variant: 'thumb' })
     return
   }
@@ -139,7 +131,6 @@ export function applyCardSurface(
   card.style.border = 'none'
   card.style.borderRadius = `${radius}px`
   card.style.pointerEvents = 'none'
-  card.style.cursor = ''
   applyCardPoster(card, card.dataset.videoSrc, { variant: 'thumb' })
 }
 
@@ -149,7 +140,7 @@ export function createCardElement(card: FolioCard) {
   el.dataset.cardId = card.id
   el.dataset.badge = card.badge
   el.dataset.title = card.title
-  el.id = actionId(card)
+  el.dataset.folioCursor = folioCursorKind(card.action)
 
   if (card.media.kind === 'video') {
     el.dataset.videoSrc = card.media.src.replace(/^\//, '')

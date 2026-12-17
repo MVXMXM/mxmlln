@@ -12,6 +12,7 @@ export function MarkdownImage(props: ComponentPropsWithoutRef<'img'>) {
       <div
         ref={frameRef}
         className="folio-detail-media"
+        data-folio-cursor="zoom"
         onClick={() => {
           if (!src) return
           openLightbox({
@@ -79,6 +80,7 @@ export function MarkdownVideo({
       <div
         ref={frameRef}
         className="folio-detail-media"
+        data-folio-cursor="play"
         onClick={() => {
           if (!playbackSrc) return
           openLightbox({
